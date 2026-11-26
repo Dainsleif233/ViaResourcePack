@@ -64,7 +64,8 @@ final class ModernPackUpgrades {
     private ModernPackUpgrades() {
     }
 
-    static void apply(PackFormat entered, UpgradeWorkspace workspace) throws IOException {
+    static void apply(PackFormat entered, PackFormat from, PackFormat target, UpgradeWorkspace workspace)
+            throws IOException {
         int major = entered.major();
         int minor = entered.minor();
         if (major == 70 && minor == 0) {
@@ -105,7 +106,9 @@ final class ModernPackUpgrades {
         }
 
         if (minor == 0 && (major == 85 || major == 93 || major == 96)) {
-            ShaderBoundaryDiagnostics.inspect(major, workspace);
+            String migrated = major == 93 && target.equals(PackFormat.of(97, 1))
+                    && LegacyItemShaderUpgrade.apply(from, workspace) ? LegacyItemShaderUpgrade.ITEM : null;
+            ShaderBoundaryDiagnostics.inspect(major, workspace, migrated);
         }
         if ((major == 65 && minor == 0) || (major == 69 && minor == 0)
                 || (major == 75 && minor == 0) || (major == 84 && minor == 0)

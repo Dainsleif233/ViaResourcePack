@@ -36,7 +36,9 @@ ViaResourcePack 2.0 只向上迁移，本文目标为 26.3 正式版（97.1）�
 
 **宏也要核对实际拼写。** 93.0 说明将深度宏写成 `B3D_IS_ZERO_TO_ONE` → `RENDERPEARL_IS_ZERO_TO_ONE`；检查的编译路径实际注入的是 92.0 的 `B3D_DEPTH_IS_ZERO_TO_ONE` 与 93.0／97.1 的 `RENDERPEARL_DEPTH_IS_ZERO_TO_ONE`，后者按设备特性注入；`RENDERPEARL_INSTANCE_INDEX_INCLUDES_BASE_INSTANCE` 也按设备能力注入（`e79868855:client/com/mojang/renderpearl/backend/opengl/GlDevice.java:150`；`e79868855:client/com/mojang/renderpearl/backend/vulkan/glsl/GlslCompiler.java:43`；`3a325c395:client/com/mojang/renderpearl/frontend/shaders/GlslCompiler.java:77–89`；`634debadb:client/com/mojang/renderpearl/frontend/shaders/GlslCompiler.java:97–113`）。只作人工核对提示，不据此改宏名或实例索引。
 
-## 迁移诊断（不改变资源）
+## 97.1 的受限自动迁移与诊断
+
+跨越 93.0 并最终到达 97.1 时，ViaResourcePack 对来源 88.0 至 93.0 之前的旧原版 `item.vsh` 接口提供独立的结构化迁移，只适配已识别的顶点颜色与光照逻辑；未识别路径或依赖不满足时仍保留并诊断。见[规则范围与实测](26.2-to-26.3-server-pack-shaders.md)。下列通用诊断不改素材。
 
 - **越过 85.0**（源声明上界 < 85.0 ≤ 目标）：按表中六个精确旧原版 stage 路径匹配，不用宽泛前缀，也不把别的 namespace 同名文件判为已失效。报实际路径、共享入口的变体冲突；97.1 的背景报独立入口已移除。保护显式新文件；不新增、改名或删除旧文件。若源声明已跨过 85、但仍有废旧路径，不把它误报为此次跨界。
 - **越过 93.0**（同样按源声明上界与目标判定）：仅把非注释的 `#moj_import` 指令（包括 stage 与可能被引入的 `.glsl`）报为可定位的迁移线索，列文件与行号、必要时带引用路径。单文件里“没看见 `location`”不是编译失败证据：宏、include、条件分支、内建接口，以及用户只覆写一阶段都影响判断。通用提示仅说核对目标 pipeline 的顶点输入名、双阶段 locations／类型／插值和绑定；也不要把盘上文件存在当成已被原版或 mod 引用。

@@ -35,7 +35,7 @@ import top.syshub.viarp.pack.PackMetadata;
 final class ResourcePackUpgrader {
 
     // 产物、源视图或缓存内诊断有变化时递增；不得重用旧规则的结果。
-    static final String RULES_VERSION = "builtin-32";
+    static final String RULES_VERSION = "builtin-33";
 
     private ResourcePackUpgrader() {
     }
@@ -77,7 +77,7 @@ final class ResourcePackUpgrader {
             } else if (entered.major() < 65) {
                 IntermediatePackUpgrades.apply(entered, pack);
             } else {
-                ModernPackUpgrades.apply(entered, pack);
+                ModernPackUpgrades.apply(entered, from, target, pack);
             }
             if (paintingBoundary <= 5 && entered.major() == paintingBoundary) {
                 ClassicPaintingUpgrades.apply(pack);

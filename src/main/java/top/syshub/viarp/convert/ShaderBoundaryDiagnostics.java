@@ -41,7 +41,7 @@ final class ShaderBoundaryDiagnostics {
     private ShaderBoundaryDiagnostics() {
     }
 
-    static void inspect(int boundary, UpgradeWorkspace workspace) throws IOException {
+    static void inspect(int boundary, UpgradeWorkspace workspace, String migratedStage) throws IOException {
         if (boundary == 85 || boundary == 96) {
             String[] names = boundary == 85 ? OLD_TEXT : new String[] {"text_background"};
             String message = boundary == 85
@@ -62,7 +62,7 @@ final class ShaderBoundaryDiagnostics {
             int remainingFiles = SCAN_FILES;
             long remainingBytes = SCAN_BYTES;
             for (String file : workspace.files()) {
-                if (!file.startsWith("assets/")) {
+                if (file.equals(migratedStage) || !file.startsWith("assets/")) {
                     continue;
                 }
                 int slash = file.indexOf('/', "assets/".length());
@@ -83,7 +83,7 @@ final class ShaderBoundaryDiagnostics {
                 }
             }
             if (limited) {
-                workspace.warn("93.0: 着色器导入检查超过包内扫描预算，部分文件未检查；原件均保留。");
+                workspace.warn("93.0: 着色器导入检查超过包内扫描预算，部分未迁移文件未检查；原样保留。");
             }
             if (stages) {
                 workspace.warn("93.0: 保留自定义着色器。两种渲染后端都改用 ShaderC；"

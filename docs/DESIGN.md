@@ -199,7 +199,7 @@ mixin 源码不放在各适配器目录下，而是集中在 `adapters/shared/{c
 
 1. 解包或复制到私有工作树；原包只读。解压在写入前检查全部归档路径，也检查未列出的父目录是否大小写冲突或与文件同名；拒绝校验失败和超过预算的包。
 2. 源基准取源包声明闭区间内最新的已发行资源包格式。按该格式物化匹配的客户端 overlay 到 `assets/`；声明靠后的 overlay 覆盖先前内容，只匹配更旧格式的层不再参与。投影前检查目标的大小写和文件/目录冲突；无法原样合并就放弃并交还源包。产物移除 overlay 声明。
-3. 逐个经过目标节点：旧纹理、经典、过渡、现代规则分别处理已验证的改名、JSON 或图像变换。没有迁移规则的节点不修改素材。无法确认对应关系的素材尽量保留并报告已检测到的问题。待改写 JSON 必须可严格解码为 UTF-8、键不重复且在读取预算内；保留无关数值的十进制精度，格式号须为确切的非负整数。切图 PNG 统一检查源文件长度、块结构和尺寸预算。不满足时保留原文件。根格式声明有歧义时整包交还原版。
+3. 逐个经过目标节点：旧纹理、经典、过渡、现代规则分别处理已验证的改名、JSON 或图像变换。93.0 着色器边界只在源为 88.0 至 93.0 之前且最终目标为 97.1 时，迁移满足已核验旧原版 ABI 的 `assets/minecraft/shaders/core/item.vsh`；配套资源、过滤器或语法无法闭合时保留原文件并诊断，不对任意 GLSL 全局替换。没有迁移规则的节点不修改素材。无法确认对应关系的素材尽量保留并报告已检测到的问题。待改写 JSON 必须可严格解码为 UTF-8、键不重复且在读取预算内；保留无关数值的十进制精度，格式号须为确切的非负整数。切图 PNG 统一检查源文件长度、块结构和尺寸预算。不满足时保留原文件。根格式声明有歧义时整包交还原版。
 4. 最后写入目标声明：旧格式用 `pack_format`，现代格式用精确的 `min_format`、`max_format` 数组。工作树失败不发布产物，回退原路径。
 
 ### 3.3 研究索引
@@ -207,7 +207,7 @@ mixin 源码不放在各适配器目录下，而是集中在 `adapters/shared/{c
 - **早期纹理与路径**：[旧纹理](research/legacy-texture-packs.md)、[旧图集共享坐标](research/legacy-atlas-expansion.md)、[跨版重绘格](research/legacy-atlas-semantic.md)、[经典格式](research/classic-pack-formats.md)、[早期纹理名](research/early-texture-names.md)、[格式 4 路径](research/atlas-format-4-paths.md)、[经典 PNG 路径](research/early-png-paths.md)。
 - **经典素材**：[实体纹理](research/classic-entity-textures.md)、[声音](research/classic-sounds.md)、[语言键](research/flatten-language.md)、[方块状态](research/classic-blockstates.md)、[方块模型](research/classic-model-overrides.md)、[绘画](research/classic-paintings.md)、[Unicode 字体](research/classic-unicode-fonts.md)、[经典 GUI 图集](research/classic-gui-sheets.md)、[经典控件](research/classic-widget-details.md)。
 - **过渡与现代素材**：[现代格式](research/modern-pack-formats.md)、[TrueType 度量](research/truetype-font-boundary.md)、[鞍具](research/mount-texture-evidence.md)、[床与告示牌](research/entity-sheet-upgrades.md)、[旧反色后处理](research/old-post-effect-upgrades.md)、[现代后处理](research/post-effect-upgrades.md)、[出生蛋](research/spawn-egg-boundary.md)、[物品分图集](research/item-atlas-split.md)、[特殊物品姿态](research/special-item-transforms.md)、[弓与钓竿](research/classic-item-predicates.md)、[计时与定位拨盘](research/clock-compass-items.md)、[着色器](research/modern-shader-boundaries.md)。
-- **维护记录**：[依赖升级](research/dependency-upgrade.md)、[着色器故障复核](research/user-shader-recheck.md)。
+- **维护记录**：[依赖升级](research/dependency-upgrade.md)、[着色器故障复核](research/user-shader-recheck.md)、[26.2 服务端 shader 在 26.3 的受限迁移](research/26.2-to-26.3-server-pack-shaders.md)。
 
 新增会改变产物或缓存报告的规则时，更新 `ResourcePackUpgrader.RULES_VERSION`。
 
