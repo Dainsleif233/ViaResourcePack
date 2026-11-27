@@ -273,7 +273,7 @@ val verifyUniversalJar = tasks.register("verifyUniversalJar") {
 /**
  * 扫描 core 编译产物的常量池，禁止出现 Minecraft 引用。
  *
- * core 是七个适配器族共用的那一份 Java 8 字节码，一旦引用了 `net/minecraft/`，
+ * core 是八个适配器族共用的那一份 Java 8 字节码，一旦引用了 `net/minecraft/`，
  * 它就只能在某一个版本上加载，整个架构随之失效。
  */
 val checkArchitecture = tasks.register("checkArchitecture") {

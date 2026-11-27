@@ -23,7 +23,7 @@ import java.lang.reflect.Method;
  * 跨版本日志门面。
  *
  * <p>为什么不直接用 SLF4J：Minecraft 1.14.4 – 1.16.5 的运行期**只有 log4j**，
- * {@code org.slf4j.Logger} 根本不在类路径上；1.17 才引入 slf4j-api。core 是这七个
+ * {@code org.slf4j.Logger} 根本不在类路径上；1.17 才引入 slf4j-api。core 是这八个
  * 版本族共用的同一份字节码，任何一处硬引用都会让老版本 {@code NoClassDefFoundError}。
  *
  * <p>因此按 slf4j → log4j → {@code System.out} 的顺序反射解析一次，之后所有调用走

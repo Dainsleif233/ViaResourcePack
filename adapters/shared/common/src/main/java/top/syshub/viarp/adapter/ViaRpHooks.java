@@ -30,7 +30,7 @@ import top.syshub.viarp.convert.ServerPackShortcut;
 /**
  * 各版本 mixin 与 core 之间的唯一桥。
  *
- * <p>mixin 里只允许出现对本类的静态调用：这样七个适配器族的 mixin 都是「取参数 →
+ * <p>mixin 里只允许出现对本类的静态调用：这样八个适配器族的 mixin 都是「取参数 →
  * 调这里 → 用返回值替换参数」的三行代码，行为完全一致，也不会在混淆环境里
  * 引入额外的类引用。
  *
