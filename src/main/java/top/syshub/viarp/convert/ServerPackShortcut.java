@@ -20,6 +20,7 @@ package top.syshub.viarp.convert;
 import java.io.File;
 import java.nio.file.Path;
 import java.util.Map;
+import java.util.function.Function;
 import java.util.concurrent.ConcurrentHashMap;
 
 import top.syshub.viarp.ViaRpLog;
@@ -100,8 +101,12 @@ public final class ServerPackShortcut {
      * @return 传回给原版的值：{@code true} 表示「本地已有，不用下载」
      */
     public static boolean shouldSkipDownload(File file, boolean exists) {
+        return shouldSkipDownload(file, exists, hash -> ConversionService.get().cachedForSourceSha1(hash));
+    }
+
+    static boolean shouldSkipDownload(File file, boolean exists, Function<String, Path> cacheLookup) {
         try {
-            return decide(file, exists);
+            return decide(file, exists, cacheLookup);
         } catch (Throwable failure) {
             // 这里在原版调用栈上，任何异常都必须吞掉，否则连不上服务器。
             ViaRpLog.error("Server pack shortcut failed for {}; falling back to a normal download", file, failure);
@@ -109,7 +114,7 @@ public final class ServerPackShortcut {
         }
     }
 
-    private static boolean decide(File file, boolean exists) {
+    private static boolean decide(File file, boolean exists, Function<String, Path> cacheLookup) {
         String hash = DECLARED_HASH.get();
         DECLARED_HASH.remove();
 
@@ -122,7 +127,7 @@ public final class ServerPackShortcut {
             return false;
         }
 
-        Path artifact = ConversionService.get().cachedForSourceSha1(hash);
+        Path artifact = cacheLookup.apply(hash);
         if (artifact == null) {
             return false;
         }

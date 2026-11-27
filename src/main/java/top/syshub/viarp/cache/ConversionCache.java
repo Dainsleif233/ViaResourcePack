@@ -233,6 +233,10 @@ public final class ConversionCache {
      * 拿不到可靠的「最后使用」时间。
      */
     public void prune() {
+        prune(CACHE_BUDGET_BYTES);
+    }
+
+    void prune(long budgetBytes) {
         if (!Files.isDirectory(cacheDir)) {
             return;
         }
@@ -266,7 +270,7 @@ public final class ConversionCache {
             total += size;
         }
 
-        if (total <= CACHE_BUDGET_BYTES) {
+        if (total <= budgetBytes) {
             return;
         }
 
@@ -279,7 +283,7 @@ public final class ConversionCache {
 
         long freed = 0;
         for (Candidate candidate : candidates) {
-            if (total - freed <= CACHE_BUDGET_BYTES) {
+            if (total - freed <= budgetBytes) {
                 break;
             }
             PathIo.deleteQuietly(candidate.dir);
