@@ -94,7 +94,7 @@ final class ClassicPackUpgrades {
                 upgradeEntityTextures(workspace);
                 break;
             case 6:
-                warnOldWalls(workspace);
+                ClassicWallUpgrade.apply(workspace, 6);
                 break;
             case 7:
                 renameDirtPath(workspace);
@@ -518,45 +518,6 @@ final class ClassicPackUpgrades {
                 warn(workspace, edge, chest + "_double.png", "原版不再从旧双箱图生成缺少的左右纹理");
             }
         }
-    }
-
-    private static void warnOldWalls(UpgradeWorkspace workspace) throws IOException {
-        for (String file : workspace.files()) {
-            if (!file.startsWith(VANILLA + "blockstates/") || !file.endsWith("_wall.json")) {
-                continue;
-            }
-            Map<String, Object> state = readObject(workspace, 6, file);
-            if (state == null) {
-                continue;
-            }
-            if (hasOldWallCondition(state.get("multipart")) || hasOldWallCondition(state.get("variants"))) {
-                warn(workspace, 6, file, "旧墙方向 true/false 已改为 none/low/tall，无法从旧几何确定高低墙；保留原状态和模型");
-            }
-        }
-    }
-
-    private static boolean hasOldWallCondition(Object node) {
-        if (node instanceof List) {
-            for (Object child : (List<?>) node) {
-                if (hasOldWallCondition(child)) {
-                    return true;
-                }
-            }
-        } else if (node instanceof Map) {
-            for (Map.Entry<String, Object> entry : object(node).entrySet()) {
-                for (String side : new String[]{"north", "east", "south", "west"}) {
-                    if ((side.equals(entry.getKey()) && (entry.getValue() instanceof Boolean
-                            || "true".equals(entry.getValue()) || "false".equals(entry.getValue())))
-                            || entry.getKey().matches("(?:.*,)?" + side + "=(?:true|false)(?:,.*)?")) {
-                        return true;
-                    }
-                }
-                if (hasOldWallCondition(entry.getValue())) {
-                    return true;
-                }
-            }
-        }
-        return false;
     }
 
     private static void renameDirtPath(UpgradeWorkspace workspace) throws IOException {

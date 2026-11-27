@@ -208,6 +208,7 @@ mixin 源码不放在各适配器目录下，而是集中在 `adapters/shared/{c
 - **经典素材**：[实体纹理](research/classic-entity-textures.md)、[声音](research/classic-sounds.md)、[语言键](research/flatten-language.md)、[方块状态](research/classic-blockstates.md)、[方块模型](research/classic-model-overrides.md)、[绘画](research/classic-paintings.md)、[Unicode 字体](research/classic-unicode-fonts.md)、[经典 GUI 图集](research/classic-gui-sheets.md)、[经典控件](research/classic-widget-details.md)。
 - **过渡与现代素材**：[现代格式](research/modern-pack-formats.md)、[TrueType 度量](research/truetype-font-boundary.md)、[鞍具](research/mount-texture-evidence.md)、[床与告示牌](research/entity-sheet-upgrades.md)、[旧反色后处理](research/old-post-effect-upgrades.md)、[现代后处理](research/post-effect-upgrades.md)、[出生蛋](research/spawn-egg-boundary.md)、[物品分图集](research/item-atlas-split.md)、[特殊物品姿态](research/special-item-transforms.md)、[弓与钓竿](research/classic-item-predicates.md)、[计时与定位拨盘](research/clock-compass-items.md)、[着色器](research/modern-shader-boundaries.md)。
 - **维护记录**：[依赖升级](research/dependency-upgrade.md)、[着色器故障复核](research/user-shader-recheck.md)、[26.2 服务端 shader 在 26.3 的受限迁移](research/26.2-to-26.3-server-pack-shaders.md)、[资源包格式变更史 15 → 104.0](research/resource-pack-versions/README.md)。
+- **缺口清单**：[B 类排除项与 C 类静默失效](research/migration-gaps.md)。
 
 新增会改变产物或缓存报告的规则时，更新 `ResourcePackUpgrader.RULES_VERSION`。
 

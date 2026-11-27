@@ -1,0 +1,138 @@
+# 内置迁移的缺口清单：B 类排除项与 C 类静默失效
+
+本文是工作清单，不是实现承诺。口径与 [资源包格式变更史](resource-pack-versions/README.md) 一致：资源包格式已到 **104.0**（26.4-pre-1），
+但模组的支持上限是 **97.1**（`PackFormatHistory.LAST_CLIENT_TARGET`），可达节点共 104 个；98.0–104.0 这 9 个节点已登记却不可达，单列一节说明。
+节点是否已有分支以 `ClassicPackUpgrades` / `IntermediatePackUpgrades` / `ModernPackUpgrades` 的实际 `case` 与条件为准。
+
+- **B 类**：已确认「不能靠机械改名搬过去」的类别——着色器 ABI、硬编码渲染器、字体内核、渲染通道归属。旧包能加载，但覆盖不再生效或语义已变。
+- **C 类**：能加载、不报错，但旧素材被新路径/新名字彻底取代的缺口。这类是最该补的，因为用户看不到任何错误提示。
+
+现状标记：`缺` 无任何规则；`部分` 有诊断但无迁移；`可做` 前置条件已核清、可安全实现；`不可做` 需要重画或重写素材，不应自动处理。
+
+---
+
+## B 类：着色器与后处理管线
+
+旧包里的 `shaders/core/**`、`shaders/post/**` 不会因为格式号升高而失效——它们只在被原版同名入口引用时才生效。所以这里的缺口不是「加载失败」，而是「作者的着色器覆盖了已改名/已移除的程序，于是静默不生效」。
+唯一会硬失败的是 93.0 起的接口 ABI（`#moj_import` 与缺 `location`），已由 `LegacyItemShaderUpgrade` 按已核验 ABI 处理；其余条目一律只诊断。
+
+| 格式号 | 首发版本 | 变更 | 现状 |
+| --- | --- | --- | --- |
+| 29 | 24w11a | 后处理程序 `blur` 改名 `box_blur`；新增 `use_linear_filter` | 缺 |
+| 34 | 24w21a | 移除 `armor_glint`、`position_color_tex`、`glint_direct`；以 `position_tex_color`、`glint` 替代 | 缺 |
+| 35 | 24w33a | 新增 `lightmap` 核心着色器；后处理配置 `intarget`/`auxtargets` 合并为 `inputs`；`ChunkOffset`→`ModelOffset` | 部分（`PostEffectUpgrades` 只覆盖 52/57 的 `program`→`vertex_shader`/`fragment_shader`） |
+| 58 | 25w17a | `Fog` uniform 块移除 `FOG_IS_SKY` | 缺 |
+| 68.0 | 25w36a | 移除 `position_color_lightmap`、`position_color_tex_lightmap` 两套；`terrain.vsh` 的 lightmap UV 计算改动 | 缺 |
+| 76.0 | 26.1-snapshot-1 | `lightmap.fsh` 大改：`AmbientLightFactor` 并入 `AmbientColor`，`DarkenWorldFactor`→`BossOverlayWorldDarkeningFactor` | 缺 |
+| 80.0 | 26.1-snapshot-6 | `rendertype_item_entity_translucent_cull`→`core/entity`；`rendertype_entity_alpha`/`rendertype_entity_decal` 改为 `DISSOLVE` 宏；物品渲染拆出 `core/item` | 缺 |
+| 90.0 | 26.3-snapshot-2 | `rendertype_clouds`→`clouds`、`rendertype_world_border`→`world_border`；引入 `OIT`、`B3D_IS_ZERO_TO_ONE` 等定义 | 缺（97.1 的 `OIT_*` 变体由 `LegacyItemShaderUpgrade` 在 item 一处覆盖） |
+| 92.0 | 26.3-snapshot-4 | 新增 `oit_depth_bounds_cull.fsh`、`OIT_ALWAYS_WRITE_DEPTH` | 缺 |
+
+核实方式：26.2 与 26.3 客户端 jar 中 `assets/minecraft/shaders/core/` 与 `shaders/post/` 的条目集合直接对比可确认改名与移除，例如 26.3 已无 `rendertype_clouds.vsh`、`rendertype_world_border.vsh`，只剩 `clouds.*` 与 `world_border.*`。
+**为什么不自动改名**：程序名只是入口，顶点格式、uniform 块（`DynamicTransforms`/`ChunkSection`/`Fog`/`LightmapInfo` 的字段集）与管线绑定同时变了；改名后仍会链接失败或读到全零 uniform。这类只能保留原文件并提示作者按目标版本重写。
+
+### B 类：物品模型映射
+
+| 格式号 | 首发版本 | 变更 | 现状 |
+| --- | --- | --- | --- |
+| 45 | 24w46a | 移除 `condition` 的 `xmas`、`shift_down`；`special/head` 新增 `texture`；新增 `standing_sign`/`hanging_sign` 渲染器 | 缺（`shift_down` 语义只能近似映射到 `extended_view`，不能等同） |
+| 46 | 1.21.4-pre1 | `select` 的 `holder_type` 改名 `context_entity_type`；`range_dispatch` 的 `time.natural_only` 移除、新增 `source` | **可做**（`holder_type` 是纯改名；26.3 的 `SelectItemModelProperties.bootstrap` 只注册 `context_entity_type`，旧名在 `byNameCodec` 处直接解码失败） |
+| 63 | 1.21.6-pre1 | 新增 `player_head` 动态模型；`head` 不再从 `profile` 读玩家皮肤 | 缺（旧包的 `head` + `kind: player` 会渲染默认皮肤） |
+
+### B 类：字体
+
+| 格式号 | 首发版本 | 变更 | 现状 |
+| --- | --- | --- | --- |
+| 26 | 24w06a | 字形提供器新增可选 `filter` | 无需迁移（纯新增，旧包不受影响） |
+| 32 | 1.20.5-pre4 | TTF 的 `shift` 被限制在 `[-512, 512]` | 缺（`TrueTypeGlyphProviderDefinition` 用 `Codec.floatRange(-512F, 512F)` 硬校验；越界的提供器在 `FontManager.safeLoad` 处被 catch 跳过，表现为该字形集整段失效而非整份字体失效，可钳制但需标注已改变观感） |
+| 59 | 25w18a | Unifont 16.0.03、新增 `include/unifont_pua`、`unihex.size_overrides` 可选 | 无需迁移（纯新增） |
+
+### B 类：渲染行为（不可迁移）
+
+| 格式号 | 首发版本 | 变更 | 现状 |
+| --- | --- | --- | --- |
+| 78.0 | 26.1-snapshot-3 | 绊线纹理改用 alpha cutout 渲染 | 不可做（同一个 PNG 的渲染通道由引擎决定，旧包的半透明像素会被硬切） |
+| 81.0 | 26.1-snapshot-7 | `textures` 映射的非字符串条目被拒绝；对象形式新增 `force_translucent` | 部分可做（对象形式是新增，不需要改；只有把 sprite 写成非字符串的旧包会被拒） |
+
+---
+
+## C 类：静默失效（旧素材被新路径取代）
+
+| 格式号 | 首发版本 | 缺口 | 现状 | 说明 |
+| --- | --- | --- | --- | --- |
+| 20.0 | 23w43a | 通用音乐文件名 `calm1..3`、`hal1..3`、`nuance1..2` 等改为曲名 | 缺 | 26.3 的 `sounds.json`（asset 对象 `e045ac22…`）`music.game` 只列曲名；旧包覆盖 `sounds.json` 后仍指向已不存在的 `music/game/calm1.ogg`，结果是无声 |
+| 33 | 24w18a | 不祥试炼刷怪笼的激活/环境音效事件改名 | 缺 | 26.3 现存名为 `block.trial_spawner.ambient_ominous`、`block.trial_spawner.ominous_activate`；旧名未从现有索引复原，需查 24w18a 前后的 `sounds.json` 才能补表 |
+| 50 | 25w05a | 温带猪/牛 `pig`→`pig_temperate`、`cow`→`cow_temperate`，尺寸 64×32→64×64 | 缺 | 实测 1.20.1 的 `pig.png` 与 26.3 的 `pig_temperate.png`：重叠区 1274 个不透明像素中 241 个颜色不同；牛 1637 中 604 不同。**只改名会错位**，需要 UV 适配，不宜自动处理 |
+| 51 | 25w06a | 鸡 `entity/chicken.png`→`entity/chicken/chicken_temperate.png` | **可做** | 两者都是 64×32，实测重叠区 0 像素差异，纯路径改名 |
+| 56 | 25w15a | 声音事件 `block.sand.wind`→`block.dry_grass.ambient` | 缺 | 只影响覆盖 `sounds.json` 的包 |
+| 62 | 25w21a | `entity/leashknot/break1..3`→`unleash1..3`、`place1..3`→`leash1..3` | 缺 | 26.3 资产索引里同时存在 `break.ogg`（无编号）与 `unleash1..3`/`leash1..3`；映射是逐位的 |
+| 74.0 | 25w46a | 水/岩浆静止纹理硬编码为 `minecraft:block/water_still`、`lava_still` | 缺 | `FluidStateModelSet` 里写死；旧包只能覆盖这两个名，不是改名问题，属「无替代路径」 |
+| 77.0 | 26.1-snapshot-2 | 48 条实体纹理改名 + 28 条移动 | 缺 | 最大缺口：`bat.png`→`bat/bat.png`、`cat/tabby.png`→`cat/cat_tabby.png`、`armorstand/wood.png`→`armorstand/armorstand.png` 等；26.2 起旧路径已全部不存在 |
+| 79.0 | 26.1-snapshot-5 | `gui/demo_background.png` 移除，改用精灵图 `gui/sprites/popup/background.png` | 缺 | 26.3 只有后者（含 `.png.mcmeta`），旧文件不再被引用 |
+
+### 归类修正（相对早前口头盘点）
+
+- **26、59 从 B 移出**：两者都只是新增可选字段或新增内置字体，旧包不会因此失效。
+- **81 归入「部分可做」**：对象形式是新增；真正会拒包的是「sprite 写成非字符串」，属罕见写法。
+- **50 与 51 必须分开**：鸡是纯改名，猪牛改了 UV 布局，不能同一套规则处理。
+
+---
+
+## 现状：12 个「有分支但只警告」的节点
+
+这 12 个节点在调度器里**有** `case` / 条件分支，但分支内只调 `workspace.warn`，不改任何文件（`ItemAtlasSplitDiagnostics` 与 `ShaderBoundaryDiagnostics` 里没有任何 `writeText`/`moveFiles`/`delete`）。
+其余 42 个有分支的节点都会实际改素材。（节点 6 已从纯警告改为真实迁移，见下表脚注。）
+
+| 节点 | 位置 | 实际行为 |
+| --- | --- | --- |
+| 6 | `ClassicPackUpgrades.java:97` → `ClassicWallUpgrade` | **已实现迁移**：`multipart` 的 `north/east/south/west` 里 `true`→`low|tall`、`false`→`none`，`up` 不动；`variants` 键不支持并集，旧布尔条件拆成 `low`/`tall` 两条变体。取值未知或结构不可解析时保留原文件并警告 |
+| 8 | `:105` `warnFile` | 仅当包内有 `textures/gui/container/inventory.png` 时警告「新版窄布局药效图块需要作者补画」 |
+| 9 | `:107-109` | **空 case**，注释写明「filter 是可选新增的元数据，没有旧资源需要据此移动」。严格说它不是警告节点，只是占了分支位 |
+| 14 | `:122-123` `warnFile` ×2 | `textures/gui/title/minecraft.png`「主菜单 Logo 图块布局已变化，需人工调整坐标」；`assets/realms/textures/gui/realms/invite_icon.png` 同类 |
+| 25 | `IntermediatePackUpgrades.java:71-75` `warnAssets` | 扫 `/shaders/`，命中即警告「原版移除了部分 shader uniform（例如 IViewRotMat），保留着色器，需人工复核」 |
+| 65 | `ModernPackUpgrades.java:113-117` | 除 `warnUnsupportedExtensions` 外**没有任何迁移**。包内有 `shaders/`、`post_effect/` 就警告「Retained custom shaders/post effects…」；有 `optifine/`、`mcpatcher/`、`citresewn/` 就警告「Retained OptiFine/MCPatcher/CIT Resewn assets…」 |
+| 69 | 同上 | 同上（该节点本身无资源包可见变更，纯挂警告） |
+| 73 | `:78-82` | 包内自带 `atlases/blocks.json` 时警告「retained custom blocks atlas; review item sprite sources for the separate items atlas」，再跑 `ItemAtlasSplitDiagnostics.inspect`：只报告能从包内推断的直接生成物品模型，上限 32 条，不改资源 |
+| 75 | `:113-117` | 同 65 |
+| 84 | `:113-117` | 同 65 |
+| 85 | `:108-112` → `ShaderBoundaryDiagnostics.java:31-58` | 只查 6 个旧文本变体（`rendertype_text`、`_intensity`、`_see_through`、`_intensity_see_through`、`_background`、`_background_see_through`）的 `.vsh`/`.fsh`，存在即警告「原版文本变体已合并，顶点格式和绑定不同；保留旧文件，不能直接改名」 |
+| 95 | `:100-101` → `:434-455` | 遍历 `items/*.json` 的 model 节点，`tints` 里出现 `map_color` 就警告「retained removed map_color tint; dynamic map tints cannot be replaced by a constant without changing behavior」 |
+| 96 | `:102-106` + `:108-112` | 真实迁移是 `migrateExplorerMaps(MAP_RENAMES_96)`；诊断部分只查 `shaders/core/text_background.vsh/.fsh`，警告「原版背景着色器入口已移除，改由字形效果绘制」 |
+
+补充：`warnUnsupportedExtensions` 是**全局**判断，不是逐节点区分——同一个包在 65/69/75/84/88/97.1 六个节点上会各报一次同样的警告。
+`93.0` 的 `ShaderBoundaryDiagnostics` 另有一套扫描：预算 `SCAN_FILES = 512`、`SCAN_BYTES = 32MiB`，超预算再追加一条「部分未迁移文件未检查」的警告。
+
+---
+
+## 不可达格式：98.0 – 104.0（26.4 开发期）
+
+当前最高资源包格式是 **104.0**（26.4-pre-1），但模组的上限写死在 `PackFormatHistory.java:32`：`static final PackFormat LAST_CLIENT_TARGET = PackFormat.of(97, 1);`，
+`ResourcePackUpgrader.canUpgrade` 与 `PackFormatHistory.route` 都以它为止点。于是 98.0 之后的 9 个节点虽已登记在 `FORMATS`（:40-41 的 `98 99 100 100.1 100.2 101 102 103 104`）却不可达：
+在 26.4 客户端上，模组会对任何旧包直接走「不转换」分支——用户看到的是「包没升级」，而不是报错。
+
+| 格式号 | 首发版本 | 变更 | 对迁移的意义 |
+| --- | --- | --- | --- |
+| 98.0 | 26.4-snapshot-1 | OIT 从基于小波累积改为基于深度分箱；移除 `OIT_WAVELET_RANK`、`OIT_COEFF_COUNT`，新增 `OIT_NUMBER_OF_DEPTH_BINS`，`OIT_COEFF_ATTACHMENT_COUNT`→`OIT_TRANSMITTANCE_TARGET_COUNT` | 与 97.1 的 `OIT_*` 变体同源，属着色器 ABI；只能诊断 |
+| 99.0 | 26.4-snapshot-2 | 新增 `blit_clouds.fsh`、`sky_occluder.vsh/.fsh`；`screenquad.vsh`→`screentriangle.vsh`；`clouds.fsh` 移除 OIT 支持 | `screenquad` 是纯改名，但依赖的顶点格式已变，不宜机械改名 |
+| 100.0 | 26.4-snapshot-3 | 新增 `minecraft:freezing` 粒子、移除 `minecraft:item_snowball` | 粒子定义在数据包侧，资源包不受影响 |
+| 100.1 | 26.4-snapshot-4 | 仅提升格式号 | 无需迁移 |
+| 100.2 | 26.4-snapshot-5 | 仅提升格式号 | 无需迁移 |
+| 101.0 | 26.4-snapshot-6 | 仅提升格式号 | 无需迁移 |
+| 102.0 | 26.4-snapshot-7 | 更新主菜单全景图（原版素材） | 无需迁移 |
+| 103.0 | 26.4-snapshot-8 | `terrain.vsh` 解码新顶点包；OIT 相关着色器改为依赖子通道（`oit_composite.fsh`、`oit_depth_bounds_cull.fsh`、`include/oit_depth_sample.glsl`、`include/oit_sample.glsl`）；水遮罩改渲染到独立目标，移除 `core/blit_depth.fsh` | 顶点格式再次变动，与 93.0 同类的硬失败风险 |
+| 104.0 | 26.4-snapshot-9 → 26.4-pre-1 | `menu.custom_options*`、`menu.custom_screen_info*` 本地化键不再允许被资源包替换；`core/terrain.fsh` 支持独立迷雾显示设置 | 语言键属「写了也不生效」，且不可检测；terrain 属着色器 ABI |
+
+结论：这 9 个节点里只有 100.1 / 100.2 / 101.0 / 102.0 是纯格式号或无资源包可见变更，其余全是着色器侧改动。
+**要么把客户端支持面推到 26.4 并按 103.0 重做顶点接口，要么就维持 97.1 上限并在日志里明确「本客户端格式超出模组支持面，不做转换」。**
+
+---
+
+## 优先级建议
+
+1. **77.0**：影响面最大（几乎全部实体贴图），且纯路径映射，前置条件是目标路径存在性检查 + 大小写/冲突处理，与现有 `AliasFiles`/`moveTexturePairs` 能力一致。
+2. **51 / 62 / 56 / 33**：都是逐条映射，风险低。51 已用像素比对确认无 UV 变化。
+3. **46 的 `holder_type`**：单条改名，但属于「不解码成功就整份模型失效」，收益明确。
+4. **20.0**：需要先补出旧的曲名映射表（`calm1` 到底对应哪首），否则不能动。
+5. **50.0 / 74.0 / 78.0**：只能诊断，不要尝试自动改素材。
+
+任何一条落地时，都要按 [AGENTS.md](../../AGENTS.md) 的红线：改产物就升 `ResourcePackUpgrader.RULES_VERSION`，改名表放 `viarp/migrations/` 下的 TSV，并在 `docs/DESIGN.md` §3.3 补研究索引。
