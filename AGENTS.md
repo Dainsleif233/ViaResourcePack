@@ -41,8 +41,8 @@ fabric-loader + minecraft + mixin）。
 ```
 src/main/java/top/syshub/viarp/   core：跨 8 个版本族共用的 Java 8 字节码（不引 net.minecraft）
   cache/   内容缓存（ConversionCache、CacheEntryMeta）
-  convert/ 调度（ConversionService）、PackFormatHistory 与内置迁移规则
-           （PackPlaceholder 占位包、ServerPackShortcut 服务器包去重）
+  convert/ 调度（ConversionService）、PackFormatHistory 与公共底座（UpgradeWorkspace/UpgradePng/MigrationTables）
+           及 PackPlaceholder 占位包、ServerPackShortcut 服务器包去重；子包 legacy/、classic/、intermediate/、modern/ 存放各代迁移规则
   io/      PathIo、ZipTool（可复现 zip：条目排序 + 时间戳 0）
   json/    自带 JSON 读写（core 不用 gson，避免 2.8.0–2.14.0 的 API 差异）
   pack/    pack.mcmeta 解析（PackMetadata）、当前版本探测（GameVersion）、

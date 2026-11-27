@@ -31,7 +31,7 @@ import javax.imageio.stream.FileImageInputStream;
 import javax.imageio.stream.MemoryCacheImageOutputStream;
 
 /** 在 JDK PNG 解码前验证文件、尺寸与布局；不重采样图像，也不覆盖目标。 */
-final class UpgradePng {
+public final class UpgradePng {
     private static final int MAX_SIDE = 4096;
     private static final long MAX_PIXELS = (long) MAX_SIDE * MAX_SIDE;
     private static final long MAX_IMAGE_BYTES = 32L * 1024 * 1024;
@@ -45,15 +45,15 @@ final class UpgradePng {
     private UpgradePng() {
     }
 
-    static Png dimensions(Path path) throws IOException {
+    public static Png dimensions(Path path) throws IOException {
         return read(path, null);
     }
 
-    static BufferedImage atlas(Path path, int columns, int rows) throws IOException {
+    public static BufferedImage atlas(Path path, int columns, int rows) throws IOException {
         return read(path, (width, height) -> width % columns == 0 && height % rows == 0).image;
     }
 
-    static BufferedImage scaledSheet(Path path, int baseWidth, int baseHeight) throws IOException {
+    public static BufferedImage scaledSheet(Path path, int baseWidth, int baseHeight) throws IOException {
         return read(path, (width, height) -> width % baseWidth == 0 && height == width / baseWidth * baseHeight).image;
     }
 
@@ -121,7 +121,7 @@ final class UpgradePng {
         throw new IOException("PNG 缺少完整结束块或块过多");
     }
 
-    static void writeNew(Path path, BufferedImage image) throws IOException {
+    public static void writeNew(Path path, BufferedImage image) throws IOException {
         Files.createDirectories(path.getParent());
         try (OutputStream bytes = Files.newOutputStream(path, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE);
                 MemoryCacheImageOutputStream stream = new MemoryCacheImageOutputStream(bytes)) {
@@ -136,10 +136,10 @@ final class UpgradePng {
         boolean accepts(int width, int height);
     }
 
-    static final class Png {
-        final int width;
-        final int height;
-        final BufferedImage image;
+    public static final class Png {
+        public final int width;
+        public final int height;
+        public final BufferedImage image;
 
         Png(int width, int height, BufferedImage image) {
             this.width = width;

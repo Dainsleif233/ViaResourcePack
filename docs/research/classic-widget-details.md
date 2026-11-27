@@ -22,7 +22,7 @@
 | `widget/text_field`、`widget/text_field_highlighted` | `client/net/minecraft/client/gui/components/EditBox.java:364–365 / :361–362` 以两次 `fill` 绘制焦点颜色边框及黑底；`client/net/minecraft/client/gui/components/AbstractScrollWidget.java:147–148` 同样直绘其背景。没有旧 PNG/UV。 | `client/net/minecraft/client/gui/components/EditBox.java:39,359–360`、`client/net/minecraft/client/gui/components/AbstractScrollWidget.java:19,148–149` 改读对应 sprite；两张 PNG 均 200×20，`nine_slice` 的逻辑尺寸 200×20、border 1。 |
 | `widget/scroller` | `client/net/minecraft/client/gui/components/AbstractScrollWidget.java:157–158` 和 `client/net/minecraft/client/gui/components/AbstractSelectionList.java:242–244 / :226–228`，以深浅灰色 `fill` 绘制滚动滑块，选择列表并填充黑色轨道。没有旧 PNG/UV。 | `client/net/minecraft/client/gui/components/AbstractScrollWidget.java:20,152–156`、`client/net/minecraft/client/gui/components/AbstractSelectionList.java:40,228–229` 改读 6×32 sprite，`nine_slice` 的逻辑尺寸 6×32、border 1；选择列表仍直绘黑轨道。 |
 
-三个目标均在格式 15/16 样本缺席，格式 17/18 六个样本的 PNG 和侧车一致。普通滚动条**不是**旧创造模式页签图中的滚动条；后者拥有不同 ID，已由 [ClassicGuiSheets](../../src/main/java/top/syshub/viarp/convert/ClassicGuiSheets.java) 迁移。这里不从 `widgets.png` 猜贴图、不把原版程序绘制固化为包素材，缺失目标留给游戏回退。
+三个目标均在格式 15/16 样本缺席，格式 17/18 六个样本的 PNG 和侧车一致。普通滚动条**不是**旧创造模式页签图中的滚动条；后者拥有不同 ID，已由 [ClassicGuiSheets](../../src/main/java/top/syshub/viarp/convert/classic/ClassicGuiSheets.java) 迁移。这里不从 `widgets.png` 猜贴图、不把原版程序绘制固化为包素材，缺失目标留给游戏回退。
 
 ## 23 个静态一致的独立图块
 
@@ -38,7 +38,7 @@
 | `assets/realms/textures/gui/realms/cross_icon.png`（14×28） | `cross_button`、`cross_button_highlighted` 为 (0,0/14,14,14)。 | `client/com/mojang/realmsclient/RealmsMainScreen.java:105,1365–1370 → :942–955` |
 | `assets/realms/textures/gui/realms/slot_frame.png`（80×80） | `slot_frame` 为 (0,0,80,80)。 | `client/com/mojang/realmsclient/gui/RealmsWorldSlotButton.java:28,141` 两版同位置；旧键命名空间显式为 Realms，新构造不带命名空间而使用 Minecraft。 |
 
-除表中 4 个 tab、2 个 slider，其他 17 个稳定 sprite 均无侧车。不切 [splitGuiAtlas](../../src/main/java/top/syshub/viarp/convert/IntermediatePackUpgrades.java) 或 [ClassicGuiSheets](../../src/main/java/top/syshub/viarp/convert/ClassicGuiSheets.java) 已覆盖的 sprite，也不寻找任意替代命名空间/模组纹理。
+除表中 4 个 tab、2 个 slider，其他 17 个稳定 sprite 均无侧车。不切 [splitGuiAtlas](../../src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java) 或 [ClassicGuiSheets](../../src/main/java/top/syshub/viarp/convert/classic/ClassicGuiSheets.java) 已覆盖的 sprite，也不寻找任意替代命名空间/模组纹理。
 
 ## 同名但尺寸有界变更：滑杆手柄
 
@@ -50,7 +50,7 @@
 
 ## 独立入口与验证
 
-- [ClassicWidgetDetails](../../src/main/java/top/syshub/viarp/convert/ClassicWidgetDetails.java) 的 `apply(UpgradeWorkspace)` 只写上述 23 个格式 16–18 稳定 sprite。可在 16 的 GUI 拆分边界调用，在 18 对名义格式 16/17 但仍使用旧图的输入回补。
+- [ClassicWidgetDetails](../../src/main/java/top/syshub/viarp/convert/classic/ClassicWidgetDetails.java) 的 `apply(UpgradeWorkspace)` 只写上述 23 个格式 16–18 稳定 sprite。可在 16 的 GUI 拆分边界调用，在 18 对名义格式 16/17 但仍使用旧图的输入回补。
 - 若调用方知道**最终格式**，可选 `apply(UpgradeWorkspace, boolean compactSliderHandles)`，一次完成稳定图块和两个缺失手柄（目标 16 传 false，目标 ≥17 传 true）。[ResourcePackUpgrader](../../src/main/java/top/syshub/viarp/convert/ResourcePackUpgrader.java) 在 overlay 投影后、跨入 16/17/18 的第一个节点执行一次；不会在同一条通往 17+ 的路径先写宽版再尝试覆盖。同 ID 的任何现有 PNG 或侧车都不重写。
 - 只读精确旧路径，拒绝无法安全拆分的旧侧车、大小写歧义输入、阻塞目录的文件、尺寸或结构不合要求的 PNG。已有目标 PNG 或侧车（含大小写别名）优先。通过 [UpgradePng](../../src/main/java/top/syshub/viarp/convert/UpgradePng.java) 限制 PNG 为最大 4096 像素边长、4096² 面积、32 MiB 文件并预检块结构，只接受各张图的等比整数倍，不重采样，新文件使用 `CREATE_NEW`。侧车用逻辑单位，不乘像素比例。原图一律保留；不保证 PNG 压缩字节或内嵌元数据复刻。
 - 在 Zulu 8u504 用 `javac -source 8 -target 8 -Xlint:all` 编译类及所需工具，在同版本 Java 上用隔离的 `UpgradeWorkspace` 跑三种调用。临时 Pillow 探针对 23×7（稳定）、25×1（目标 16）、25×6（目标 17/18），共 **336** 次 RGBA 比较，并核对每张 PNG 的侧车存在性与 JSON。另检查原图字节、重复运行、PNG/仅侧车/目录/大小写及旧独立手柄保护、旧侧车、畸形 PNG、错误比例、4097² PNG、占用父路径，以及 2× RGBA 和带 alpha 的索引 PNG（包括隐藏 RGB 和非连续列拼接）。均通过。未运行 Gradle 或游戏客户端，未复制官方素材到仓库。

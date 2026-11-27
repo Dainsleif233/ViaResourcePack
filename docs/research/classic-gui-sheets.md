@@ -30,11 +30,11 @@
 
 - 遮掉映射矩形及原版仍绘制的背景（beacon 230×219、horse 176×166）之后，旧端 `container/beacon.png` 另有 50 个 alpha>0 像素，边界框 `[88,238,132,242)`；不扩大 confirm/cancel 的旧 18×18 UV。旧端 `container/creative_inventory/tabs.png` 的第八列 `[182,0,208,128)` 另有 3328 个 alpha>0 像素；新端只声明 7 列，不制造第 8 列 ID。其余四张旧图在上述区域之外没有 alpha>0 像素。旧 PNG 本身始终逐字节保留。
 - 23w31a 的 BossHealthOverlay 对 notched 进度使用只传目标宽度的 `blitSprite`，未传裁剪区域；1.20.2 的同调用已变为显式 182×5 源尺寸及裁剪参数。素材等价不等于修复快照自身的绘制差异。
-- 不重做 [现有 GUI 图集规则](../../src/main/java/top/syshub/viarp/convert/IntermediatePackUpgrades.java) 已处理的根 `widgets.png` 和 `icons.png`；本模块也未验证/处理原版更新说明里的 bundle、Realms、设置按钮、其他 GUI、后续版本的名称或第三方资源布局。窗口背景继续用原路径；不猜新的动画、布局或资源命名。RGBA 等价是这两组原版素材的实测；不承诺保留任意 PNG 压缩字节/内部元数据或逐帧画面一致。
+- 不重做 [现有 GUI 图集规则](../../src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java) 已处理的根 `widgets.png` 和 `icons.png`；本模块也未验证/处理原版更新说明里的 bundle、Realms、设置按钮、其他 GUI、后续版本的名称或第三方资源布局。窗口背景继续用原路径；不猜新的动画、布局或资源命名。RGBA 等价是这两组原版素材的实测；不承诺保留任意 PNG 压缩字节/内部元数据或逐帧画面一致。
 - 只从精确原版输入路径切出缺失 sprite。显式目标 PNG 或侧车（含大小写别名）优先，跳过且不混配；旧 PNG 如带侧车，不推导其动画/其他含义。非正方形、非 256 的整数倍和畸形 PNG 只警告。通过 [共用 PNG helper](../../src/main/java/top/syshub/viarp/convert/UpgradePng.java) 预检边长 ≤4096、面积 ≤4096²、文件 ≤32 MiB、非 IDAT 块与块数量，再进行无重采样裁切。title_box 的九宫格数值是逻辑尺寸，不乘 2× 等像素倍率。
 
 ## 探针
 
 1. 本地临时 Pillow 探针从三个 SHA-1 已核对的 JAR 提取成员；每槽比较尺寸、逐像素 RGBA 与侧车。独立保留检测遮掉映射、背景矩形后统计 alpha>0 像素的个数和最小外接矩形。
-2. 把六张官方输入 PNG 放进独立的临时 `UpgradeWorkspace`，调用 [补切入口](../../src/main/java/top/syshub/viarp/convert/ClassicGuiSheets.java)，Java ImageIO 对两个新端的 95 张输出分别做逐 ARGB 数组对比，并检查精确路径清单、旧图字节不变和 title_box 的 JSON。合成 512×512 夹具含 alpha=0/127/255 及非零隐藏 RGB，用于检查 2× 裁切、九宫格逻辑尺寸、case-variant PNG/单独侧车保护、带旧侧车、非 PNG、非方形输入的拒绝；重复调用验证清单及选定输出 mtime 不变。
+2. 把六张官方输入 PNG 放进独立的临时 `UpgradeWorkspace`，调用 [补切入口](../../src/main/java/top/syshub/viarp/convert/classic/ClassicGuiSheets.java)，Java ImageIO 对两个新端的 95 张输出分别做逐 ARGB 数组对比，并检查精确路径清单、旧图字节不变和 title_box 的 JSON。合成 512×512 夹具含 alpha=0/127/255 及非零隐藏 RGB，用于检查 2× 裁切、九宫格逻辑尺寸、case-variant PNG/单独侧车保护、带旧侧车、非 PNG、非方形输入的拒绝；重复调用验证清单及选定输出 mtime 不变。
 3. Zulu 8u504 编译并运行探针、Zulu 25.0.4.1 用 `-source 8 -target 8` 编译后在 Zulu 8u504 运行同一探针，均通过（每次 23w31a 95 对 + 1.20.2 95 对）。没有运行 Minecraft 客户端、Gradle 或把官方素材纳入仓库。

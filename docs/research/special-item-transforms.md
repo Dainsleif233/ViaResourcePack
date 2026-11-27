@@ -29,7 +29,7 @@
 
 ## 自动修复边界
 
-[SpecialItemTransforms.java](../../src/main/java/top/syshub/viarp/convert/SpecialItemTransforms.java) 在工作副本的 `assets/<namespace>/items/<id>.json` 中从 `model` 出发，仅走原版 condition、select、range_dispatch、composite 的子模型槽。仅匹配恰有 `type/base/model` 的 vanilla special 叶子、仅有 `type` 的渲染器对象以及上表对应 `base`，接受显式 `minecraft:` 或省略前缀。若叶子或任一祖先已有 `transformation` 键（即使 null 或无效），保留作者定义。非证据 base、模组渲染器、未知字段、不认识的包装、重复键或坏 JSON 不自动改写。
+[SpecialItemTransforms.java](../../src/main/java/top/syshub/viarp/convert/modern/SpecialItemTransforms.java) 在工作副本的 `assets/<namespace>/items/<id>.json` 中从 `model` 出发，仅走原版 condition、select、range_dispatch、composite 的子模型槽。仅匹配恰有 `type/base/model` 的 vanilla special 叶子、仅有 `type` 的渲染器对象以及上表对应 `base`，接受显式 `minecraft:` 或省略前缀。若叶子或任一祖先已有 `transformation` 键（即使 null 或无效），保留作者定义。非证据 base、模组渲染器、未知字段、不认识的包装、重复键或坏 JSON 不自动改写。
 
 - **床：不仅是姿态变化。** 82.0 一片叶子渲染整个床，83.0 的 codec 要求 `part`，原定义缺键不能照旧解码，合法新叶子也只绘制一半。83.0 的 16 个原版床定义都改为两叶子的 composite，97.1 的床不再使用该特殊渲染器。见 `db1c61c39:client/net/minecraft/client/renderer/special/BedSpecialRenderer.java:40–52`、`fad18303d:client/net/minecraft/client/renderer/special/BedSpecialRenderer.java:44–55`。留待人工迁移。
 - **潜影盒：显式旧字段已失去作用。** 82.0 的 `orientation` 参与提交和 extents，83.0 codec 不再读取它。17 个原版叶子添加了变换，但其旧定义没有显式方向，不能从原版默认值推出任意旧方向的补偿。见 `db1c61c39:client/net/minecraft/client/renderer/special/ShulkerBoxSpecialRenderer.java:48–59`、`fad18303d:client/net/minecraft/client/renderer/special/ShulkerBoxSpecialRenderer.java:44–56`。其他显示结构或渲染状态有变化的类型继续人工诊断，不套用上述常量。

@@ -38,7 +38,7 @@
 - 1.12.2 的 `grass.json` 是草方块，不是短草。仅在恰有 `snowy=false` 和 `snowy=true` 两个已知条件时迁到 `grass_block.json`，保留条件及四项旋转数组；`grass_normal` → `block/grass_block`，`grass_snowed` → `block/grass_block_snow`。若同一个 `grass.json` 已用目标的空选择器，不改它，不让旧短草覆盖它。只有整个迁移计划能腾出确证的旧路径时才允许短草接续占位。
 - 1.12.2 的 `double_grass.json`、`double_fern.json` 和两新端的 `tall_grass.json`、`large_fern.json` 都是 `half=lower`／`half=upper`；单格旧短草没有这两个选择器，不能留在同名新路径或人为展开两半。这两种双格植物不是本规则的转换对象。
 - 模型也有重用：旧 `models/block/grass.json` 是 `grass_normal` 的立方体模板；新同名模型是短草的 `block/tinted_cross`。状态规则只限定其直接模型引用，不重建自定义父模型依赖，也不搬迁独立提供的模型文件。已核验别名若有包内旧模型，则可继续引用该文件；明确的不同名新模型优先。若同名 `block/grass` 令所需映射或继承关系有歧义，则保留并诊断。
-- [转换实现](../../src/main/java/top/syshub/viarp/convert/ClassicBlockStates.java) 只看核验清单中的 `assets/minecraft` 路径；不将任意方块的 `normal` 当作现代全状态匹配。未知条件、多键混合、重复 JSON 键、空数组、未知包装结构、不明确模型 ID 和目标冲突都不生成结果。已有目标或大小写折叠碰撞不覆盖；不把相同目标的两个变种合并，也不改未被原版读取的三个聚合文件。
+- [转换实现](../../src/main/java/top/syshub/viarp/convert/classic/ClassicBlockStates.java) 只看核验清单中的 `assets/minecraft` 路径；不将任意方块的 `normal` 当作现代全状态匹配。未知条件、多键混合、重复 JSON 键、空数组、未知包装结构、不明确模型 ID 和目标冲突都不生成结果。已有目标或大小写折叠碰撞不覆盖；不把相同目标的两个变种合并，也不改未被原版读取的三个聚合文件。
 
 ## 复核
 

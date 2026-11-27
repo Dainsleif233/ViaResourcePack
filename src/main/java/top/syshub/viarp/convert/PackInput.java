@@ -33,6 +33,7 @@ import java.util.Enumeration;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 
+import top.syshub.viarp.convert.legacy.LegacyTextureUpgrade;
 import top.syshub.viarp.pack.PackFormat;
 import top.syshub.viarp.pack.PackMetadata;
 

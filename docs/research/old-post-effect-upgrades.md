@@ -24,6 +24,6 @@ SHA-1 按 Mojang 版本 JSON 的 `downloads.client.sha1` 核对，资源格式�
 
 ## 放行条件和验证
 
-[独立迁移规则](../../src/main/java/top/syshub/viarp/convert/OldPostEffectUpgrades.java#L53-L131)只接受原版 `minecraft` 路径、`main → swap → main`、一个默认全屏 `swap`、各 pass 只有一个最近邻颜色采样、裸 `invert`／`blit` 程序引用、有限且位于 [0,1] 的反色比例与中性调色。未识别形状、轮廓、资源过滤器、源和目标的程序/阶段覆盖或相关 `.mcmeta`、目标占用及大小写冲突均不改原文件。检查范围是传入的已投影工作副本；不能证明用户另外启用的其他包没有覆盖同名原版程序。此研究不改调度或缓存版本。
+[独立迁移规则](../../src/main/java/top/syshub/viarp/convert/intermediate/OldPostEffectUpgrades.java#L53-L131)只接受原版 `minecraft` 路径、`main → swap → main`、一个默认全屏 `swap`、各 pass 只有一个最近邻颜色采样、裸 `invert`／`blit` 程序引用、有限且位于 [0,1] 的反色比例与中性调色。未识别形状、轮廓、资源过滤器、源和目标的程序/阶段覆盖或相关 `.mcmeta`、目标占用及大小写冲突均不改原文件。检查范围是传入的已投影工作副本；不能证明用户另外启用的其他包没有覆盖同名原版程序。此研究不改调度或缓存版本。
 
-用临时 Java 8 黑盒与 Mojang 两个快照的实际资源验证（186 项断言，产物为 class major 52，不运行共享 Gradle）：35→36 的反色结果与原版 36 链结构一致，只有显式中性调色这一项差异；随后 [52/57 迁移](../../src/main/java/top/syshub/viarp/convert/PostEffectUpgrades.java)产出直接顶点／片元阶段和带类型 uniform 数组，再产出 `InvertConfig`／`BlitConfig` 块，保持原 0.8 与中性调色。另核对省略参数、用户参数、幂等、官方旧轮廓逐字节保留、自定义程序、有效性与冲突拒绝。未做 GPU 截图回归；语义结论来自两端资产和调用链。
+用临时 Java 8 黑盒与 Mojang 两个快照的实际资源验证（186 项断言，产物为 class major 52，不运行共享 Gradle）：35→36 的反色结果与原版 36 链结构一致，只有显式中性调色这一项差异；随后 [52/57 迁移](../../src/main/java/top/syshub/viarp/convert/intermediate/PostEffectUpgrades.java)产出直接顶点／片元阶段和带类型 uniform 数组，再产出 `InvertConfig`／`BlitConfig` 块，保持原 0.8 与中性调色。另核对省略参数、用户参数、幂等、官方旧轮廓逐字节保留、自定义程序、有效性与冲突拒绝。未做 GPU 截图回归；语义结论来自两端资产和调用链。

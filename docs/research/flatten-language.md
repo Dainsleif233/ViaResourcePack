@@ -63,7 +63,7 @@
   `enchantment` 30、`effect` 27、四种药水/药箭前缀各 20。旗帜图案占 608 条，不能把此数字当作独立对象数。
 - 新旧英文恰好相同的已收录行有 **1,517** 条，其中 **1,448** 条来自初始唯一同文候选；**54** 条译文不同，仍有具名对象依据。
   **1,568** 个目标键在正式版 1.13 已存在；只有红、绿、黄染料使用 1.14 的终点键（本表不是 1.13 目标映射）。
-- 逐项对照旧版 [ClassicPackUpgrades.java](<../../src/main/java/top/syshub/viarp/convert/ClassicPackUpgrades.java>)
+- 逐项对照旧版 [ClassicPackUpgrades.java](<../../src/main/java/top/syshub/viarp/convert/classic/ClassicPackUpgrades.java>)
   中原先内联的 `FLAT_LANG`，保留 **23/23** 个键对。验证每个端点的键均在其 Mojang 字典中、目标无重复、
   旧键无重复并已排序；另检查上表列出的错误映射未被采纳。没有用运行游戏或其他语言文件的运行结果替代这些证据。
 - **精确格式：** UTF-8（无 BOM），LF，末行有换行；以 `#` 开头的行是注释。数据行仅含大小写敏感的

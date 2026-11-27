@@ -25,7 +25,7 @@
 
 ## 集成验证坐标与散列
 
-坐标原点左上，排他边界；`Y` 表示在矩形内翻 Y，`XY` 表示同时翻 X/Y。完整 15+15+18 表见 [ClassicEntityTextures](../../src/main/java/top/syshub/viarp/convert/ClassicEntityTextures.java)。以下坐标用于放不对称值，不能只验证对称方块：
+坐标原点左上，排他边界；`Y` 表示在矩形内翻 Y，`XY` 表示同时翻 X/Y。完整 15+15+18 表见 [ClassicEntityTextures](../../src/main/java/top/syshub/viarp/convert/classic/ClassicEntityTextures.java)。以下坐标用于放不对称值，不能只验证对称方块：
 
 | 目标 | 旧像素 → 新像素 |
 | --- | --- |

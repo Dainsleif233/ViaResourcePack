@@ -22,7 +22,7 @@
 
 两对调用都从 `(0,0)` 采样整张 9×8 图。按官方客户端映射定位以上类，对客户端 JAR 运行 `javap -p -c -l -classpath "$clientJar" "$obfuscatedClass"`，核对完整资源 ID 和绘制调用。跟踪 `RenderSystem._setShaderTexture`、`TextureManager.getTexture`、`SimpleTexture.TextureImage.load` 与 `MultiPackResourceManager.getResource` 可确认同一 ID 用于定位、读取和解码。旧覆盖不能仅凭等像素被新 ID 找到。
 
-**规则范围。** [经典规则分派](../../src/main/java/top/syshub/viarp/convert/ClassicPackUpgrades.java) 在格式 11 和 16 分别复制这条路径，不全局改命名空间或重写 filter。两个边都保留源 PNG 和侧车，只有目标 PNG 与侧车均未被包占用才复制；显式目标优先，碰撞记入报告。
+**规则范围。** [经典规则分派](../../src/main/java/top/syshub/viarp/convert/classic/ClassicPackUpgrades.java) 在格式 11 和 16 分别复制这条路径，不全局改命名空间或重写 filter。两个边都保留源 PNG 和侧车，只有目标 PNG 与侧车均未被包占用才复制；显式目标优先，碰撞记入报告。
 
 **后续目标超出 4–15：已核实首次改为 sprite 的入边是 15→16，不是 17 或 18。** [1.20.1 JAR](https://piston-data.mojang.com/v1/objects/0c3ec587af28e5a785c0b4a7b8a30f9a8f78f838/client.jar)（15）仍是独立 GUI PNG；官方清单的下一条 [23w31a JAR](https://piston-data.mojang.com/v1/objects/ca51bf36913a7333c055096a52a3a96fbdb11813/client.jar)（16）改用 `assets/minecraft/textures/gui/sprites/icon/checkmark.png`，完整 RGBA 相同、PNG 编码不同。Realms `renderCheckMark`（原始 226–229 行）和聊天 `renderSelectedCheckmark`（341–347 行）均将 `minecraft:icon/checkmark` 作为 9×8 GUI sprite 绘制（Realms 混淆类 `enr`，聊天类 `fbt$a$d`，外层 `fbt` 提供 ID）。23w32a／23w33a（17）与 [1.20.2 JAR](https://piston-data.mojang.com/v1/objects/82d1974e75fc984c5ed4b038e764e50958ac61a0/client.jar)（18）保留该路径与 PNG。9→11 单独实施不能覆盖现代目标，所以 15→16 添加独立迁移。
 
@@ -32,9 +32,9 @@
 
 | 样本 | 排除理由 |
 | --- | --- |
-| 铁傀儡 `iron_golem.png`→`iron_golem/iron_golem.png` | 表面是正式版 4→5；19w46b（4）已移，且格式 5 [已有规则](../../src/main/java/top/syshub/viarp/convert/ClassicPackUpgrades.java)。 |
-| 普通鱿鱼 `squid.png`→`squid/squid.png`、土径顶面／侧面 | 早期格式 7 的鱿鱼仍用旧 ID；格式 7 已 [迁移土径并补鱿鱼新路径](../../src/main/java/top/syshub/viarp/convert/ClassicPackUpgrades.java)。 |
-| 附魔光效与旧锻造图 | 附魔光效一拆二，侧车及不同时期的像素对应不能证明一对一；锻造旧 ID 被新 GUI 重新使用。两项 [已有定向规则](../../src/main/java/top/syshub/viarp/convert/ClassicPackUpgrades.java)。 |
+| 铁傀儡 `iron_golem.png`→`iron_golem/iron_golem.png` | 表面是正式版 4→5；19w46b（4）已移，且格式 5 [已有规则](../../src/main/java/top/syshub/viarp/convert/classic/ClassicPackUpgrades.java)。 |
+| 普通鱿鱼 `squid.png`→`squid/squid.png`、土径顶面／侧面 | 早期格式 7 的鱿鱼仍用旧 ID；格式 7 已 [迁移土径并补鱿鱼新路径](../../src/main/java/top/syshub/viarp/convert/classic/ClassicPackUpgrades.java)。 |
+| 附魔光效与旧锻造图 | 附魔光效一拆二，侧车及不同时期的像素对应不能证明一对一；锻造旧 ID 被新 GUI 重新使用。两项 [已有定向规则](../../src/main/java/top/syshub/viarp/convert/classic/ClassicPackUpgrades.java)。 |
 | 陶罐的四张 `pottery_pattern_*`→`*_pottery_pattern` | 正式版 13→15 察觉变化，但实物定位到 1.19.4→23w13a，仍是 13→13；陶片 `*_pottery_shard`→`*_pottery_sherd` 则在 14→14 发生。 |
 | 主菜单 Logo、Realms 邀请图、库存药效板等 | 不是唯一且全像素匹配的移位；此审计不把重新排版、裁剪或改尺寸当成路径规则。 |
 

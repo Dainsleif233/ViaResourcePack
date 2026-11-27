@@ -27,6 +27,13 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
+import top.syshub.viarp.convert.classic.ClassicPackUpgrades;
+import top.syshub.viarp.convert.classic.ClassicPaintingUpgrades;
+import top.syshub.viarp.convert.classic.ClassicWidgetDetails;
+import top.syshub.viarp.convert.intermediate.IntermediatePackUpgrades;
+import top.syshub.viarp.convert.legacy.LegacyTextureUpgrade;
+import top.syshub.viarp.convert.modern.LegacyItemReferenceRepair;
+import top.syshub.viarp.convert.modern.ModernPackUpgrades;
 import top.syshub.viarp.ViaRpLog;
 import top.syshub.viarp.pack.PackFormat;
 import top.syshub.viarp.pack.PackMetadata;

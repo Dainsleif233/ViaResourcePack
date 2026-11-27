@@ -26,12 +26,12 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /** 迁移规则共用的资源定位、映射表读取与基础校验辅助。 */
-final class MigrationTables {
+public final class MigrationTables {
 
     private MigrationTables() {
     }
 
-    static Map<String, String> pairs(String... entries) {
+    public static Map<String, String> pairs(String... entries) {
         Map<String, String> result = new LinkedHashMap<String, String>();
         for (int i = 0; i < entries.length; i += 2) {
             result.put(entries[i], entries[i + 1]);
@@ -39,7 +39,7 @@ final class MigrationTables {
         return result;
     }
 
-    static Map<String, String> readMappings(String resource, String sourcePattern, String targetPattern)
+    public static Map<String, String> readMappings(String resource, String sourcePattern, String targetPattern)
             throws IOException {
         InputStream stream = MigrationTables.class.getResourceAsStream(resource);
         if (stream == null) {
@@ -63,7 +63,7 @@ final class MigrationTables {
     }
 
     /** 提取 {@code assets/<namespace>/} 之后且经过命名空间合法性检查的相对路径。 */
-    static String assetPath(String file) {
+    public static String assetPath(String file) {
         if (!file.startsWith("assets/")) {
             return null;
         }
@@ -74,7 +74,7 @@ final class MigrationTables {
         return file.substring(slash + 1);
     }
 
-    static boolean resourceId(Object value) {
+    public static boolean resourceId(Object value) {
         if (!(value instanceof String)) {
             return false;
         }
@@ -84,7 +84,7 @@ final class MigrationTables {
                 : id.substring(0, colon).matches("[a-z0-9_.-]+") && resourcePath(id.substring(colon + 1));
     }
 
-    static boolean resourcePath(String path) {
+    public static boolean resourcePath(String path) {
         if (!path.matches("[a-z0-9_./-]+")) {
             return false;
         }

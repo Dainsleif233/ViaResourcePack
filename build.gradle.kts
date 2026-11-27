@@ -170,6 +170,69 @@ fun nestedJarEntries(zip: ZipFile): List<String> = zip.entries().asSequence()
     .map { it.name }
     .toList()
 
+// 直接按常量池的 UTF-8 项扫描，不必引入 ASM。
+fun scanConstantPoolStrings(bytes: ByteArray): List<String> {
+    if (bytes.size < 10) return emptyList()
+    val magic = ((bytes[0].toInt() and 0xFF) shl 24) or ((bytes[1].toInt() and 0xFF) shl 16) or
+        ((bytes[2].toInt() and 0xFF) shl 8) or (bytes[3].toInt() and 0xFF)
+    if (magic != 0xCAFEBABE.toInt()) return emptyList()
+
+    val poolSize = ((bytes[8].toInt() and 0xFF) shl 8) or (bytes[9].toInt() and 0xFF)
+    var offset = 10
+    val strings = mutableListOf<String>()
+    var index = 1
+    while (index < poolSize && offset < bytes.size) {
+        val tag = bytes[offset].toInt() and 0xFF
+        offset++
+        when (tag) {
+            1 -> {
+                if (offset + 2 > bytes.size) break
+                val length = ((bytes[offset].toInt() and 0xFF) shl 8) or (bytes[offset + 1].toInt() and 0xFF)
+                offset += 2
+                if (offset + length > bytes.size) break
+                strings += String(bytes, offset, length, Charsets.UTF_8)
+                offset += length
+            }
+
+            7, 8, 16, 19, 20 -> offset += 2
+            3, 4, 9, 10, 11, 12, 17, 18 -> offset += 4
+            5, 6 -> { offset += 8; index++ }
+            15 -> offset += 3
+            else -> break
+        }
+        index++
+    }
+    return strings
+}
+
+/** 禁止适配器跨过门面类直接引用 convert 子包或内部实现。 */
+fun verifyAdapterCoreBoundary(inner: ZipFile, label: String) {
+    val convertPrefix = "top/syshub/viarp/convert/"
+    val internalNamePattern = Regex("top/syshub/viarp/convert/[A-Za-z0-9_/$]+")
+    val allowedFacades = setOf(
+        "top/syshub/viarp/convert/ConversionService",
+        "top/syshub/viarp/convert/ConversionBatch",
+        "top/syshub/viarp/convert/ServerPackShortcut"
+    )
+    val violations = mutableListOf<String>()
+    for (entry in inner.entries().asSequence()) {
+        if (entry.isDirectory || !entry.name.endsWith(".class")) continue
+        val bytes = inner.getInputStream(entry).use { it.readBytes() }
+        for (text in scanConstantPoolStrings(bytes)) {
+            if (!text.contains(convertPrefix)) continue
+            for (match in internalNamePattern.findAll(text)) {
+                val outerClass = match.value.substringBefore('$')
+                if (outerClass !in allowedFacades) {
+                    violations += "${entry.name} references ${match.value}"
+                }
+            }
+        }
+    }
+    require(violations.isEmpty()) {
+        "$label references non-facade convert classes:\n" + violations.joinToString("\n") { "  $it" }
+    }
+}
+
 /**
  * 校验 universal jar 的嵌套结构。
  *
@@ -225,6 +288,7 @@ val verifyUniversalJar = tasks.register("verifyUniversalJar") {
                             Gson().fromJson(it, JsonObject::class.java)
                         }
                         verifyNoLegacyDependencies(inner, mod, "Adapter '$path'")
+                        verifyAdapterCoreBoundary(inner, "Adapter '$path'")
                         require(
                             mod.get("id")?.asString == "viarp-adapter-mc" &&
                                 mod.get("version")?.asString == "${project.version}-${adapter.version}"
@@ -290,42 +354,8 @@ val checkArchitecture = tasks.register("checkArchitecture") {
         val forbidden = listOf("net/minecraft/", "com/mojang/")
         val allowed = listOf("net/fabricmc/api/", "net/fabricmc/loader/api/")
 
-        // 直接按常量池的 UTF-8 项扫描，不必引入 ASM。
-        fun scan(bytes: ByteArray): List<String> {
-            if (bytes.size < 10) return emptyList()
-            val magic = ((bytes[0].toInt() and 0xFF) shl 24) or ((bytes[1].toInt() and 0xFF) shl 16) or
-                ((bytes[2].toInt() and 0xFF) shl 8) or (bytes[3].toInt() and 0xFF)
-            if (magic != 0xCAFEBABE.toInt()) return emptyList()
-
-            val poolSize = ((bytes[8].toInt() and 0xFF) shl 8) or (bytes[9].toInt() and 0xFF)
-            var offset = 10
-            val hits = mutableListOf<String>()
-            var index = 1
-            while (index < poolSize && offset < bytes.size) {
-                val tag = bytes[offset].toInt() and 0xFF
-                offset++
-                when (tag) {
-                    1 -> {
-                        if (offset + 2 > bytes.size) break
-                        val length = ((bytes[offset].toInt() and 0xFF) shl 8) or (bytes[offset + 1].toInt() and 0xFF)
-                        offset += 2
-                        if (offset + length > bytes.size) break
-                        val text = String(bytes, offset, length, Charsets.UTF_8)
-                        if (allowed.none { text.startsWith(it) } && forbidden.any { text.startsWith(it) }) {
-                            hits += text
-                        }
-                        offset += length
-                    }
-
-                    7, 8, 16, 19, 20 -> offset += 2
-                    3, 4, 9, 10, 11, 12, 17, 18 -> offset += 4
-                    5, 6 -> { offset += 8; index++ }
-                    15 -> offset += 3
-                    else -> break
-                }
-                index++
-            }
-            return hits
+        fun scan(bytes: ByteArray): List<String> = scanConstantPoolStrings(bytes).filter { text ->
+            allowed.none { text.startsWith(it) } && forbidden.any { text.startsWith(it) }
         }
 
         val violations = mutableListOf<String>()

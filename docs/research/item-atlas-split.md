@@ -13,7 +13,7 @@
 
 ## ViaResourcePack 2.0 的诊断
 
-[ItemAtlasSplitDiagnostics.java](../../src/main/java/top/syshub/viarp/convert/ItemAtlasSplitDiagnostics.java) 在进入 **73.0** 时检查已投影源 overlay 的工作副本，只报告以下情况：
+[ItemAtlasSplitDiagnostics.java](../../src/main/java/top/syshub/viarp/convert/modern/ItemAtlasSplitDiagnostics.java) 在进入 **73.0** 时检查已投影源 overlay 的工作副本，只报告以下情况：
 
 1. 本包的 `assets/<ns>/items/<id>.json` 直接使用 `minecraft:model`，且引用本包的几何模型。
 2. 只沿本包的父模型查找常规生成器：到达 `minecraft:builtin/generated`，或没有被本包覆盖的常规原版 `minecraft:item/generated`；有 `elements`、自定义 `loader` 或无法确定父模型时跳过。

@@ -44,9 +44,9 @@ import top.syshub.viarp.json.Json;
 import top.syshub.viarp.json.JsonException;
 
 /** 迁移只能修改已隔离的工作树；逻辑路径统一用 '/'，不得隐式覆盖其他资源。 */
-final class UpgradeWorkspace {
+public final class UpgradeWorkspace {
 
-    static final String VANILLA = "assets/minecraft/";
+    public static final String VANILLA = "assets/minecraft/";
     private static final int MAX_TEXT_BYTES = 4 * 1024 * 1024;
     private static final int MAX_WARNINGS = 256;
     private static final int MAX_WARNING_LENGTH = 2048;
@@ -55,11 +55,11 @@ final class UpgradeWorkspace {
     private final Set<String> warnings = new LinkedHashSet<String>();
     private boolean warningsTruncated;
 
-    UpgradeWorkspace(Path root) {
+    public UpgradeWorkspace(Path root) {
         this.root = root.toAbsolutePath().normalize();
     }
 
-    Path path(String name) throws IOException {
+    public Path path(String name) throws IOException {
         if (name.isEmpty() || name.indexOf('\\') >= 0 || name.indexOf(':') >= 0) {
             throw new IOException("Invalid pack path: " + name);
         }
@@ -76,16 +76,16 @@ final class UpgradeWorkspace {
         return result;
     }
 
-    boolean hasFile(String name) throws IOException {
+    public boolean hasFile(String name) throws IOException {
         return Files.isRegularFile(path(name), LinkOption.NOFOLLOW_LINKS);
     }
 
-    List<String> files() throws IOException {
+    public List<String> files() throws IOException {
         return entries(false);
     }
 
     /** 返回相对路径；需要目录时用末尾的 '/' 区分目录与文件。 */
-    List<String> entries(final boolean includeDirectories) throws IOException {
+    public List<String> entries(final boolean includeDirectories) throws IOException {
         final List<String> result = new ArrayList<String>();
         Files.walkFileTree(root, new SimpleFileVisitor<Path>() {
             @Override
@@ -114,7 +114,7 @@ final class UpgradeWorkspace {
     }
 
     /** 批量移动：先检查全集；再暂存，支持只变大小写、以及名称相互占位。 */
-    void moveFiles(Map<String, String> changes) throws IOException {
+    public void moveFiles(Map<String, String> changes) throws IOException {
         Map<String, Path> originals = new LinkedHashMap<String, Path>();
         for (Map.Entry<String, String> change : changes.entrySet()) {
             if (!change.getKey().equals(change.getValue()) && hasFile(change.getKey())) {
@@ -163,11 +163,11 @@ final class UpgradeWorkspace {
         Files.delete(staging);
     }
 
-    void writeText(String relative, String text) throws IOException {
+    public void writeText(String relative, String text) throws IOException {
         PathIo.writeString(path(relative), text);
     }
 
-    String readText(String relative, String context) throws IOException {
+    public String readText(String relative, String context) throws IOException {
         Path file = path(relative);
         if (Files.size(file) > MAX_TEXT_BYTES) {
             warn(context + " [" + relative + "] 文本超过迁移读取上限；保留原文件");
@@ -182,7 +182,7 @@ final class UpgradeWorkspace {
         }
     }
 
-    Map<String, Object> readObject(String relative, String context) throws IOException {
+    public Map<String, Object> readObject(String relative, String context) throws IOException {
         String text = readText(relative, context);
         if (text == null) {
             return null;
@@ -195,7 +195,7 @@ final class UpgradeWorkspace {
         }
     }
 
-    void warn(String diagnostic) {
+    public void warn(String diagnostic) {
         // 文件名可能来自任意输入；限制体积并保证一条诊断只占一行。
         int length = Math.min(MAX_WARNING_LENGTH, diagnostic.length());
         StringBuilder singleLine = new StringBuilder(length);
@@ -222,11 +222,11 @@ final class UpgradeWorkspace {
         return result;
     }
 
-    static String fold(String path) {
+    public static String fold(String path) {
         return path.toLowerCase(Locale.ROOT);
     }
 
-    Set<String> foldedFiles() throws IOException {
+    public Set<String> foldedFiles() throws IOException {
         Set<String> folded = new HashSet<String>();
         for (String file : files()) {
             folded.add(fold(file));
@@ -234,11 +234,11 @@ final class UpgradeWorkspace {
         return folded;
     }
 
-    boolean isPresent(Set<String> folded, String relative) throws IOException {
+    public boolean isPresent(Set<String> folded, String relative) throws IOException {
         return folded.contains(fold(relative)) || Files.exists(path(relative), LinkOption.NOFOLLOW_LINKS);
     }
 
-    boolean hasBlockedParent(Set<String> folded, String relative) {
+    public boolean hasBlockedParent(Set<String> folded, String relative) {
         for (int slash = relative.lastIndexOf('/'); slash >= 0; slash = relative.lastIndexOf('/', slash - 1)) {
             if (folded.contains(fold(relative.substring(0, slash)))) {
                 return true;
@@ -247,28 +247,28 @@ final class UpgradeWorkspace {
         return false;
     }
 
-    boolean isOccupied(Set<String> folded, String relative) throws IOException {
+    public boolean isOccupied(Set<String> folded, String relative) throws IOException {
         return isPresent(folded, relative) || hasBlockedParent(folded, relative);
     }
 
-    void copyFile(String from, String to) throws IOException {
+    public void copyFile(String from, String to) throws IOException {
         Path destination = path(to);
         Files.createDirectories(destination.getParent());
         Files.copy(path(from), destination);
     }
 
-    void writeNewText(String relative, String text) throws IOException {
+    public void writeNewText(String relative, String text) throws IOException {
         Path file = path(relative);
         Files.createDirectories(file.getParent());
         Files.write(file, text.getBytes(StandardCharsets.UTF_8),
                 StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE);
     }
 
-    void warnFormat(int format, String file, String message) {
+    public void warnFormat(int format, String file, String message) {
         warn("格式 " + format + " [" + file + "] " + message);
     }
 
-    void warnFormatFile(int format, String file, String message) throws IOException {
+    public void warnFormatFile(int format, String file, String message) throws IOException {
         if (hasFile(file)) {
             warnFormat(format, file, message + "；保留原文件");
         }
