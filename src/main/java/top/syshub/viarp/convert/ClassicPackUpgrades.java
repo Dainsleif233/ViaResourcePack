@@ -102,10 +102,10 @@ final class ClassicPackUpgrades {
                 copyTexture(workspace, 7, VANILLA + "textures/entity/squid.png", VANILLA + "textures/entity/squid/squid.png");
                 break;
             case 8:
-                warnFile(workspace, 8, VANILLA + "textures/gui/container/inventory.png", "新版窄布局药效图块需要作者补画");
+                // inventory.png 新增窄布局药效底板，属 A 类单纯新增贴图；旧包缺失时自然回退，无需迁移。
                 break;
             case 9:
-                // filter 是可选新增的元数据，没有旧资源需要据此移动。
+                // filter 是可选新增的元数据，属 A 类单纯新增；没有旧资源需要据此移动。
                 break;
             case 11:
                 // 旧资源适配层被移除；再次提示依赖旧 UV 的资源，不能宣称仍由游戏代为修复。

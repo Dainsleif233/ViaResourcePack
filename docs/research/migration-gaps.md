@@ -72,22 +72,23 @@
 
 ### 归类修正（相对早前口头盘点）
 
+- **8、9 归入 A 类（单纯新增）**：8 是 `inventory.png` 新增配方书展开时的窄版底板 `(0, 198)`；9 是可选的 `filter.block` 元数据。两者均为单纯新增内容，旧包无需迁移，缺失或缺省时自然回退，不产生兼容破坏。已移除 8 的多余警告，8 和 9 均作为 A 类空分支占位。
 - **26、59 从 B 移出**：两者都只是新增可选字段或新增内置字体，旧包不会因此失效。
 - **81 归入「部分可做」**：对象形式是新增；真正会拒包的是「sprite 写成非字符串」，属罕见写法。
 - **50 与 51 必须分开**：鸡是纯改名，猪牛改了 UV 布局，不能同一套规则处理。
 
 ---
 
-## 现状：12 个「有分支但只警告」的节点
+## 现状：10 个「有分支但只警告」的节点
 
-这 12 个节点在调度器里**有** `case` / 条件分支，但分支内只调 `workspace.warn`，不改任何文件（`ItemAtlasSplitDiagnostics` 与 `ShaderBoundaryDiagnostics` 里没有任何 `writeText`/`moveFiles`/`delete`）。
-其余 42 个有分支的节点都会实际改素材。（节点 6 已从纯警告改为真实迁移，见下表脚注。）
+这 10 个节点在调度器里**有** `case` / 条件分支，但分支内只调 `workspace.warn`，不改任何文件（`ItemAtlasSplitDiagnostics` 与 `ShaderBoundaryDiagnostics` 里没有任何 `writeText`/`moveFiles`/`delete`）。
+其余有分支的节点都会实际改素材。（节点 6 已从纯警告改为真实迁移；节点 8 与节点 9 确认为 A 类单纯新增，为空分支占位，不发警告。）
 
 | 节点 | 位置 | 实际行为 |
 | --- | --- | --- |
 | 6 | `ClassicPackUpgrades.java:97` → `ClassicWallUpgrade` | **已实现迁移**：`multipart` 的 `north/east/south/west` 里 `true`→`low|tall`、`false`→`none`，`up` 不动；`variants` 键不支持并集，旧布尔条件拆成 `low`/`tall` 两条变体。取值未知或结构不可解析时保留原文件并警告 |
-| 8 | `:105` `warnFile` | 仅当包内有 `textures/gui/container/inventory.png` 时警告「新版窄布局药效图块需要作者补画」 |
-| 9 | `:107-109` | **空 case**，注释写明「filter 是可选新增的元数据，没有旧资源需要据此移动」。严格说它不是警告节点，只是占了分支位 |
+| 8 | `:104-106` | **A 类空 case**，注释写明「inventory.png 新增窄布局药效底板，属 A 类单纯新增贴图；旧包缺失时自然回退，无需迁移」。已移除旧警告 |
+| 9 | `:107-109` | **A 类空 case**，注释写明「filter 是可选新增的元数据，属 A 类单纯新增；没有旧资源需要据此移动」 |
 | 14 | `:122-123` `warnFile` ×2 | `textures/gui/title/minecraft.png`「主菜单 Logo 图块布局已变化，需人工调整坐标」；`assets/realms/textures/gui/realms/invite_icon.png` 同类 |
 | 25 | `IntermediatePackUpgrades.java:71-75` `warnAssets` | 扫 `/shaders/`，命中即警告「原版移除了部分 shader uniform（例如 IViewRotMat），保留着色器，需人工复核」 |
 | 65 | `ModernPackUpgrades.java:113-117` | 除 `warnUnsupportedExtensions` 外**没有任何迁移**。包内有 `shaders/`、`post_effect/` 就警告「Retained custom shaders/post effects…」；有 `optifine/`、`mcpatcher/`、`citresewn/` 就警告「Retained OptiFine/MCPatcher/CIT Resewn assets…」 |
