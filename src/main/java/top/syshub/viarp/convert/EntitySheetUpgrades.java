@@ -27,7 +27,6 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
@@ -139,10 +138,6 @@ final class EntitySheetUpgrades {
         return new Tile(dstX, dstY, srcX, srcY, width, height, order);
     }
 
-    private static String fold(String path) {
-        return path.toLowerCase(Locale.ROOT);
-    }
-
     private static final class Migration {
         private final UpgradeWorkspace workspace;
         private final String edge;
@@ -158,7 +153,7 @@ final class EntitySheetUpgrades {
             this.originals = new HashSet<String>(files);
             for (String file : files) {
                 for (String part = file; !part.isEmpty(); part = parent(part)) {
-                    String key = fold(part);
+                    String key = UpgradeWorkspace.fold(part);
                     String previous = spelling.putIfAbsent(key, part);
                     if (previous != null && !previous.equals(part)) {
                         spelling.put(key, "");
@@ -219,7 +214,7 @@ final class EntitySheetUpgrades {
                     continue;
                 }
                 int namespaceEnd = path.indexOf('/', "assets/".length());
-                if (namespaceEnd < 0 || !fold(path.substring(namespaceEnd + 1)).startsWith("textures/" + prefix)) {
+                if (namespaceEnd < 0 || !UpgradeWorkspace.fold(path.substring(namespaceEnd + 1)).startsWith("textures/" + prefix)) {
                     continue;
                 }
                 String base = path.endsWith(".mcmeta") ? path.substring(0, path.length() - 7) : path;
@@ -232,10 +227,10 @@ final class EntitySheetUpgrades {
         /** 原版 directory 条目只会提供同路径 PNG；其他来源有可能替换或过滤目标旧精灵。 */
         private boolean vanillaAtlasSources(String atlasId, String prefix) throws IOException {
             String path = atlas(atlasId);
-            if (!spelling.containsKey(fold(path))) {
+            if (!spelling.containsKey(UpgradeWorkspace.fold(path))) {
                 return true;
             }
-            if (path.equals(spelling.get(fold(path))) && originals.contains(path)) {
+            if (path.equals(spelling.get(UpgradeWorkspace.fold(path))) && originals.contains(path)) {
                 Map<String, Object> atlas = workspace.readObject(path, "实体图集迁移");
                 if (atlas != null) {
                     Object sources = atlas.get("sources");
@@ -269,7 +264,7 @@ final class EntitySheetUpgrades {
             if (!originals.contains(source)) {
                 return;
             }
-            if (!source.equals(spelling.get(fold(source))) || spelling.containsKey(fold(source + ".mcmeta"))) {
+            if (!source.equals(spelling.get(UpgradeWorkspace.fold(source))) || spelling.containsKey(UpgradeWorkspace.fold(source + ".mcmeta"))) {
                 warn("retained " + source + "; source spelling collision or metadata (including animation) "
                         + "prevents safe slicing.");
                 return;
@@ -319,7 +314,7 @@ final class EntitySheetUpgrades {
                 return false;
             }
             for (String dir = parent(target); !dir.isEmpty(); dir = parent(dir)) {
-                String existing = spelling.get(fold(dir));
+                String existing = spelling.get(UpgradeWorkspace.fold(dir));
                 Path path = workspace.path(dir);
                 if ((existing != null && !dir.equals(existing))
                         || (Files.exists(path, LinkOption.NOFOLLOW_LINKS)
@@ -332,7 +327,7 @@ final class EntitySheetUpgrades {
         }
 
         private boolean occupied(String path) throws IOException {
-            return spelling.containsKey(fold(path)) || Files.exists(workspace.path(path), LinkOption.NOFOLLOW_LINKS);
+            return spelling.containsKey(UpgradeWorkspace.fold(path)) || Files.exists(workspace.path(path), LinkOption.NOFOLLOW_LINKS);
         }
 
         private void collision(String source, String target) {
@@ -364,7 +359,7 @@ final class EntitySheetUpgrades {
 
         private void write(String target, BufferedImage image) throws IOException {
             UpgradePng.writeNew(workspace.path(target), image);
-            spelling.put(fold(target), target);
+            spelling.put(UpgradeWorkspace.fold(target), target);
         }
     }
 

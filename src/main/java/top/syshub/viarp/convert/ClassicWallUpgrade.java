@@ -26,6 +26,7 @@ import java.util.Locale;
 import java.util.Map;
 
 import top.syshub.viarp.json.Json;
+import top.syshub.viarp.json.JsonAccess;
 
 /**
  * 格式 6：墙的四个方向属性从布尔变成 none/low/tall 枚举。
@@ -69,7 +70,7 @@ final class ClassicWallUpgrade {
                 problem = migrateVariants(state.get("variants"), result);
             }
             if (problem != null) {
-                ClassicPackUpgrades.warn(workspace, edge, file, problem + "；保留原状态和图型");
+                workspace.warnFormat(edge, file, problem + "；保留原状态和图型");
                 continue;
             }
             if (result.changed) {
@@ -91,11 +92,11 @@ final class ClassicWallUpgrade {
             return "multipart 不是数组";
         }
         for (Object element : (List<?>) multipart) {
-            Map<String, Object> part = ClassicPackUpgrades.object(element);
+            Map<String, Object> part = JsonAccess.object(element);
             if (part == null) {
                 return "multipart 元素不是对象";
             }
-            Map<String, Object> when = ClassicPackUpgrades.object(part.get("when"));
+            Map<String, Object> when = JsonAccess.object(part.get("when"));
             if (when == null) {
                 continue;
             }
@@ -142,7 +143,7 @@ final class ClassicWallUpgrade {
         if (variants == null) {
             return null;
         }
-        Map<String, Object> source = ClassicPackUpgrades.object(variants);
+        Map<String, Object> source = JsonAccess.object(variants);
         if (source == null) {
             return "variants 不是对象";
         }

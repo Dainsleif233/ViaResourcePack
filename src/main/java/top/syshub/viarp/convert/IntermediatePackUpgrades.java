@@ -17,35 +17,26 @@
  */
 package top.syshub.viarp.convert;
 
-import java.awt.image.BufferedImage;
-import java.io.BufferedReader;
 import java.io.IOException;
-import java.io.InputStream;
-import java.io.InputStreamReader;
-import java.math.BigDecimal;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
-import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
-import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
 import top.syshub.viarp.json.Json;
+import top.syshub.viarp.json.JsonAccess;
 import top.syshub.viarp.pack.PackFormat;
 
 /** 18–64 的小步迁移；按原版实际路径和已确认的结构槽操作。 */
 final class IntermediatePackUpgrades {
 
-    private static final String VANILLA = "assets/minecraft/";
+    private static final String VANILLA = UpgradeWorkspace.VANILLA;
     private static final String GUI = VANILLA + "textures/gui/";
-    private static final String ITEM_ENTRIES = "/viarp/migrations/intermediate/item-entrypoints-44.txt";
 
     private IntermediatePackUpgrades() {
     }
@@ -57,7 +48,7 @@ final class IntermediatePackUpgrades {
         switch (entered.major()) {
             case 18:
                 // 原版首界是 16；这里回补以 16/17 为起点、仍携带旧拼图的包。
-                splitGuiAtlas(workspace);
+                GuiAtlasUpgrade.apply(workspace);
                 break;
             case 22:
                 // 1.20.3-pre1 (683e0e30f)：旧 grass 对应 short_grass，不是 grass_block。
@@ -86,7 +77,7 @@ final class IntermediatePackUpgrades {
                 break;
             case 44:
                 moveEquipmentDefinitions(workspace);
-                migrateItemEntrypoints(workspace);
+                ItemEntrypointUpgrade.apply(workspace);
                 warnAssets(workspace, 44, "OptiFine/CIT 不是原版模型 predicate，保留自定义规则，需用目标版本的模组复核",
                         "/optifine/cit/", "/mcpatcher/cit/", "/citresewn/cit/");
                 break;
@@ -128,143 +119,6 @@ final class IntermediatePackUpgrades {
         }
     }
 
-    /** 16 与 18 共用；仅拆原版已知坐标的独立 UI 精灵，旧图保留。 */
-    static void splitGuiAtlas(UpgradeWorkspace workspace) throws IOException {
-        Set<String> occupied = occupiedFiles(workspace);
-        // 旧 1.20.1 Gui / AbstractWidget UV；23w31a 同名 sprite，按钮有原版 nine_slice。
-        writeSprites(workspace, occupied, GUI + "widgets.png", GUI + "sprites/", 256, Arrays.asList(
-                new Sprite("hud/hotbar", 0, 0, 182, 22),
-                new Sprite("hud/hotbar_selection", 0, 22, 24, 23),
-                new Sprite("hud/hotbar_offhand_left", 24, 22, 29, 24),
-                new Sprite("hud/hotbar_offhand_right", 53, 22, 29, 24),
-                new Sprite("widget/button_disabled", 0, 46, 200, 20, 1),
-                new Sprite("widget/button", 0, 66, 200, 20, 3),
-                new Sprite("widget/button_highlighted", 0, 86, 200, 20, 3)));
-        writeSprites(workspace, occupied, GUI + "icons.png", GUI + "sprites/", 256, hudSprites());
-        ClassicGuiSheets.apply(workspace);
-    }
-
-    private static List<Sprite> hudSprites() {
-        List<Sprite> sprites = new ArrayList<Sprite>(Arrays.asList(
-                new Sprite("hud/crosshair", 0, 0, 15, 15),
-                new Sprite("hud/crosshair_attack_indicator_full", 68, 94, 16, 16),
-                new Sprite("hud/crosshair_attack_indicator_background", 36, 94, 16, 4),
-                new Sprite("hud/crosshair_attack_indicator_progress", 52, 94, 16, 4),
-                new Sprite("hud/hotbar_attack_indicator_background", 0, 94, 18, 18),
-                new Sprite("hud/hotbar_attack_indicator_progress", 18, 94, 18, 18),
-                new Sprite("hud/jump_bar_background", 0, 84, 182, 5),
-                new Sprite("hud/jump_bar_cooldown", 0, 74, 182, 5),
-                new Sprite("hud/jump_bar_progress", 0, 89, 182, 5),
-                new Sprite("hud/experience_bar_background", 0, 64, 182, 5),
-                new Sprite("hud/experience_bar_progress", 0, 69, 182, 5),
-                new Sprite("hud/armor_empty", 16, 9, 9, 9),
-                new Sprite("hud/armor_half", 25, 9, 9, 9),
-                new Sprite("hud/armor_full", 34, 9, 9, 9),
-                new Sprite("hud/air", 16, 18, 9, 9),
-                new Sprite("hud/air_bursting", 25, 18, 9, 9),
-                new Sprite("hud/food_empty", 16, 27, 9, 9),
-                new Sprite("hud/food_full", 52, 27, 9, 9),
-                new Sprite("hud/food_half", 61, 27, 9, 9),
-                new Sprite("hud/food_empty_hunger", 133, 27, 9, 9),
-                new Sprite("hud/food_full_hunger", 88, 27, 9, 9),
-                new Sprite("hud/food_half_hunger", 97, 27, 9, 9),
-                new Sprite("hud/heart/vehicle_container", 52, 9, 9, 9),
-                new Sprite("hud/heart/vehicle_full", 88, 9, 9, 9),
-                new Sprite("hud/heart/vehicle_half", 97, 9, 9, 9)));
-        // 1.20.1 Gui.HeartType 的列索引；hardcore 是同图集的第二行（y=45）。
-        String prefix = "hud/heart/";
-        sprites.add(new Sprite(prefix + "container", 16, 0, 9, 9));
-        sprites.add(new Sprite(prefix + "container_blinking", 25, 0, 9, 9));
-        sprites.add(new Sprite(prefix + "container_hardcore", 16, 45, 9, 9));
-        sprites.add(new Sprite(prefix + "container_hardcore_blinking", 25, 45, 9, 9));
-        String[] types = { "", "poisoned_", "withered_", "absorbing_", "frozen_" };
-        int[] columns = { 52, 88, 124, 160, 178 };
-        for (int i = 0; i < types.length; i++) {
-            for (int mode = 0; mode < 2; mode++) {
-                String name = prefix + types[i] + (mode == 1 ? "hardcore_" : "");
-                int y = mode == 1 ? 45 : 0;
-                int x = columns[i];
-                sprites.add(new Sprite(name + "full", x, y, 9, 9));
-                sprites.add(new Sprite(name + "half", x + 9, y, 9, 9));
-                // 旧吸收/冻结心形从不使用独立的闪烁列，不能伪造新变体。
-                if (i < 3) {
-                    sprites.add(new Sprite(name + "full_blinking", x + 18, y, 9, 9));
-                    sprites.add(new Sprite(name + "half_blinking", x + 27, y, 9, 9));
-                }
-            }
-        }
-        return sprites;
-    }
-
-    private static void writeSprites(UpgradeWorkspace workspace, Set<String> occupied, String source,
-                                     String directory, int edge, List<Sprite> sprites) throws IOException {
-        if (!workspace.hasFile(source)) {
-            return;
-        }
-        List<Sprite> missing = new ArrayList<Sprite>();
-        for (Sprite sprite : sprites) {
-            String target = directory + sprite.name + ".png";
-            if (!occupied.contains(fold(target)) && !occupied.contains(fold(target + ".mcmeta"))
-                    && !Files.exists(workspace.path(target), LinkOption.NOFOLLOW_LINKS)
-                    && !Files.exists(workspace.path(target + ".mcmeta"), LinkOption.NOFOLLOW_LINKS)) {
-                missing.add(sprite);
-            }
-        }
-        if (missing.isEmpty()) {
-            return;
-        }
-        if (occupied.contains(fold(source + ".mcmeta"))) {
-            workspace.warn("分图：" + source + " 有元数据，无法无损映射到单个精灵；保留旧 PNG 与侧车");
-            return;
-        }
-        BufferedImage sheet;
-        try {
-            sheet = UpgradePng.scaledSheet(workspace.path(source), edge, edge);
-        } catch (IOException ex) {
-            workspace.warn("分图：无法拆分旧 PNG，保留旧图：" + source + "（" + ex.getMessage() + "）");
-            return;
-        }
-        try {
-            int scale = sheet.getWidth() / edge;
-            for (Sprite sprite : missing) {
-                String target = directory + sprite.name + ".png";
-                UpgradePng.writeNew(workspace.path(target), sheet.getSubimage(sprite.x * scale, sprite.y * scale,
-                        sprite.width * scale, sprite.height * scale));
-                occupied.add(fold(target));
-                if (sprite.border > 0) {
-                    workspace.writeText(target + ".mcmeta", "{\"gui\":{\"scaling\":{\"type\":\"nine_slice\","
-                            + "\"width\":" + sprite.width + ",\"height\":" + sprite.height
-                            + ",\"border\":" + sprite.border + "}}}\n");
-                    occupied.add(fold(target + ".mcmeta"));
-                }
-            }
-        } finally {
-            sheet.flush();
-        }
-    }
-
-    private static final class Sprite {
-        final String name;
-        final int x;
-        final int y;
-        final int width;
-        final int height;
-        final int border;
-
-        Sprite(String name, int x, int y, int width, int height) {
-            this(name, x, y, width, height, 0);
-        }
-
-        Sprite(String name, int x, int y, int width, int height, int border) {
-            this.name = name;
-            this.x = x;
-            this.y = y;
-            this.width = width;
-            this.height = height;
-            this.border = border;
-        }
-    }
-
     private static void splitMapIcons(UpgradeWorkspace workspace) throws IOException {
         // 24w11a 枚举 ID + MapRenderer 的 16 列 UV；24w12a MapDecorationTypes 的 asset_id。
         String[] names = { "player", "frame", "red_marker", "blue_marker", "target_x", "target_point",
@@ -273,11 +127,11 @@ final class IntermediatePackUpgrades {
                 "pink_banner", "gray_banner", "light_gray_banner", "cyan_banner", "purple_banner", "blue_banner",
                 "brown_banner", "green_banner", "red_banner", "black_banner", "red_x", "desert_village",
                 "plains_village", "savanna_village", "snowy_village", "taiga_village", "jungle_temple", "swamp_hut" };
-        List<Sprite> sprites = new ArrayList<Sprite>();
+        List<GuiAtlasUpgrade.Sprite> sprites = new ArrayList<GuiAtlasUpgrade.Sprite>();
         for (int i = 0; i < names.length; i++) {
-            sprites.add(new Sprite(names[i], i % 16 * 8, i / 16 * 8, 8, 8));
+            sprites.add(new GuiAtlasUpgrade.Sprite(names[i], i % 16 * 8, i / 16 * 8, 8, 8));
         }
-        writeSprites(workspace, occupiedFiles(workspace), VANILLA + "textures/map/map_icons.png",
+        GuiAtlasUpgrade.writeSprites(workspace, occupiedFiles(workspace), VANILLA + "textures/map/map_icons.png",
                 VANILLA + "textures/map/decorations/", 128, sprites);
     }
 
@@ -353,7 +207,7 @@ final class IntermediatePackUpgrades {
     private static void moveEquipmentDefinitions(UpgradeWorkspace workspace) throws IOException {
         Map<String, String> moves = new LinkedHashMap<String, String>();
         for (String file : workspace.files()) {
-            String relative = assetPath(file);
+            String relative = MigrationTables.assetPath(file);
             if (relative == null || !relative.startsWith("models/equipment/") || !relative.endsWith(".json")) {
                 continue;
             }
@@ -361,7 +215,7 @@ final class IntermediatePackUpgrades {
             if (root == null) {
                 continue;
             }
-            Map<String, Object> layers = object(root.get("layers"));
+            Map<String, Object> layers = JsonAccess.object(root.get("layers"));
             if (layers == null) {
                 // 这里也可能是普通几何模型目录，不移动没有 layers 的文件。
                 continue;
@@ -387,8 +241,8 @@ final class IntermediatePackUpgrades {
                 return false;
             }
             for (Object value : (List<?>) entry.getValue()) {
-                Map<String, Object> layer = object(value);
-                if (layer == null || !resourceId(layer.get("texture"))) {
+                Map<String, Object> layer = JsonAccess.object(value);
+                if (layer == null || !MigrationTables.resourceId(layer.get("texture"))) {
                     return false;
                 }
                 for (String field : layer.keySet()) {
@@ -397,7 +251,7 @@ final class IntermediatePackUpgrades {
                         continue;
                     }
                     if ("dyeable".equals(field)) {
-                        Map<String, Object> dye = object(layer.get(field));
+                        Map<String, Object> dye = JsonAccess.object(layer.get(field));
                         if (dye != null && (dye.isEmpty() || (dye.size() == 1 && rgb(dye.get("color_when_undyed"))))) {
                             continue;
                         }
@@ -445,7 +299,7 @@ final class IntermediatePackUpgrades {
         String state = VANILLA + "blockstates/creaking_heart.json";
         if (workspace.hasFile(state)) {
             Map<String, Object> root = readObject(workspace, 47, state);
-            Map<String, Object> variants = root == null ? null : object(root.get("variants"));
+            Map<String, Object> variants = root == null ? null : JsonAccess.object(root.get("variants"));
             if (root != null && (root.containsKey("multipart") || variants == null
                     || variants.keySet().stream().anyMatch(key -> key.matches("(^|.*,)active=(true|false)(,.*|$)")))) {
                 warn(workspace, 47, state, "active 布尔状态改为 creaking_heart_state，无法推断新增 dormant 的模型，保留条件并人工迁移");
@@ -474,7 +328,7 @@ final class IntermediatePackUpgrades {
         }
         List<Object> migrated = new ArrayList<Object>();
         for (Object source : (List<?>) sources) {
-            Map<String, Object> entry = migrateMobEffectsSource(object(source));
+            Map<String, Object> entry = migrateMobEffectsSource(JsonAccess.object(source));
             if (entry == null) {
                 // 过滤和未知源依赖此前的输出与顺序，不能只复制列表中的一部分。
                 warn(workspace, 60, old, "仅支持 directory 和 single 图集源；保留整个原件，不把旧过滤规则施加到 GUI");
@@ -498,15 +352,15 @@ final class IntermediatePackUpgrades {
         if ("directory".equals(type) || "minecraft:directory".equals(type)) {
             Object source = old.get("source");
             Object prefix = old.get("prefix");
-            if (old.size() != 3 || !(source instanceof String) || !resourcePath((String) source)
-                    || !(prefix instanceof String) || !resourcePath(prefix + "atlas_probe")) {
+            if (old.size() != 3 || !(source instanceof String) || !MigrationTables.resourcePath((String) source)
+                    || !(prefix instanceof String) || !MigrationTables.resourcePath(prefix + "atlas_probe")) {
                 return null;
             }
             entry.put("prefix", "mob_effect/" + prefix);
         } else if ("single".equals(type) || "minecraft:single".equals(type)) {
             Object resource = old.get("resource");
             Object sprite = old.getOrDefault("sprite", resource);
-            if (old.size() != (old.containsKey("sprite") ? 3 : 2) || !resourceId(resource) || !resourceId(sprite)) {
+            if (old.size() != (old.containsKey("sprite") ? 3 : 2) || !MigrationTables.resourceId(resource) || !MigrationTables.resourceId(sprite)) {
                 return null;
             }
             String id = (String) sprite;
@@ -521,7 +375,7 @@ final class IntermediatePackUpgrades {
     private static void rewriteModelReferences(UpgradeWorkspace workspace, int format, Map<String, String> models,
                                                Map<String, String> textures) throws IOException {
         for (String file : workspace.files()) {
-            String path = assetPath(file);
+            String path = MigrationTables.assetPath(file);
             if (path == null || !path.endsWith(".json")) {
                 continue;
             }
@@ -543,7 +397,7 @@ final class IntermediatePackUpgrades {
 
     private static boolean rewriteGeometry(Map<String, Object> root, Map<String, String> models, Map<String, String> textures) {
         boolean changed = rewriteId(root, "parent", models);
-        Map<String, Object> slots = object(root.get("textures"));
+        Map<String, Object> slots = JsonAccess.object(root.get("textures"));
         if (slots != null) {
             for (String slot : slots.keySet()) {
                 changed |= rewriteId(slots, slot, textures);
@@ -551,16 +405,16 @@ final class IntermediatePackUpgrades {
         }
         if (!models.isEmpty() && root.get("overrides") instanceof List) {
             for (Object override : (List<?>) root.get("overrides")) {
-                changed |= rewriteId(object(override), "model", models);
+                changed |= rewriteId(JsonAccess.object(override), "model", models);
             }
         }
         if (root.get("elements") instanceof List) {
             for (Object value : (List<?>) root.get("elements")) {
-                Map<String, Object> element = object(value);
-                Map<String, Object> faces = element == null ? null : object(element.get("faces"));
+                Map<String, Object> element = JsonAccess.object(value);
+                Map<String, Object> faces = element == null ? null : JsonAccess.object(element.get("faces"));
                 if (faces != null) {
                     for (Object face : faces.values()) {
-                        changed |= rewriteId(object(face), "texture", textures);
+                        changed |= rewriteId(JsonAccess.object(face), "texture", textures);
                     }
                 }
             }
@@ -570,7 +424,7 @@ final class IntermediatePackUpgrades {
 
     private static boolean rewriteBlockstate(Map<String, Object> root, Map<String, String> models) {
         boolean changed = false;
-        Map<String, Object> variants = object(root.get("variants"));
+        Map<String, Object> variants = JsonAccess.object(root.get("variants"));
         if (variants != null) {
             for (Object variant : variants.values()) {
                 changed |= rewriteVariant(variant, models);
@@ -578,7 +432,7 @@ final class IntermediatePackUpgrades {
         }
         if (root.get("multipart") instanceof List) {
             for (Object value : (List<?>) root.get("multipart")) {
-                Map<String, Object> part = object(value);
+                Map<String, Object> part = JsonAccess.object(value);
                 if (part != null) {
                     changed |= rewriteVariant(part.get("apply"), models);
                 }
@@ -589,11 +443,11 @@ final class IntermediatePackUpgrades {
 
     private static boolean rewriteVariant(Object value, Map<String, String> models) {
         if (!(value instanceof List)) {
-            return rewriteId(object(value), "model", models);
+            return rewriteId(JsonAccess.object(value), "model", models);
         }
         boolean changed = false;
         for (Object variant : (List<?>) value) {
-            changed |= rewriteId(object(variant), "model", models);
+            changed |= rewriteId(JsonAccess.object(variant), "model", models);
         }
         return changed;
     }
@@ -612,228 +466,22 @@ final class IntermediatePackUpgrades {
         return true;
     }
 
-    private static void migrateItemEntrypoints(UpgradeWorkspace workspace) throws IOException {
-        Map<String, String> vanillaEntries = null;
-        Set<String> occupied = occupiedFiles(workspace);
-        for (String file : workspace.files()) {
-            String relative = assetPath(file);
-            if (relative == null || !relative.startsWith("models/item/") || !relative.endsWith(".json")) {
-                continue;
-            }
-            String item = relative.substring("models/item/".length(), relative.length() - ".json".length());
-            if (!resourcePath(item)) {
-                continue;
-            }
-            String assetRoot = file.substring(0, file.length() - relative.length());
-            String output = assetRoot + "items/" + item + ".json";
-            if (occupied.contains(fold(output)) || Files.exists(workspace.path(output), LinkOption.NOFOLLOW_LINKS)) {
-                // 显式新定义优先；不要解析或覆盖作者自己的入口。
-                continue;
-            }
-            Map<String, Object> old = readObject(workspace, 44, file);
-            if (old == null) {
-                continue;
-            }
-            Object legacy = old.get("overrides");
-            boolean hasOverrides = old.containsKey("overrides")
-                    && (!(legacy instanceof List) || !((List<?>) legacy).isEmpty());
-            if (!VANILLA.equals(assetRoot)) {
-                if (hasOverrides) {
-                    warn(workspace, 44, file, "不能从自定义几何文件名推断真实物品入口；保留旧 predicate，需定义 items 入口");
-                }
-                continue;
-            }
-            if (vanillaEntries == null) {
-                vanillaEntries = loadVanillaEntrypoints();
-            }
-            String vanillaModel = vanillaEntries.get(item);
-            if (vanillaModel == null) {
-                if (hasOverrides) {
-                    warn(workspace, 44, file, "不是已证实的原版入口；可能是变体或辅助模型，不生成 items 定义");
-                }
-                continue;
-            }
-            Map<String, Object> entry;
-            if (ClassicItemPredicates.supports(item)) {
-                entry = ClassicItemPredicates.convert(item,
-                        old.containsKey("overrides") ? legacy : Collections.emptyList());
-                if (entry == null) {
-                    warn(workspace, 44, file, "只转换弓的 pulling/pull 或钓竿的 cast 阈值；检测到其他或歧义谓词，保留旧模型");
-                    continue;
-                }
-            } else {
-                if ("-".equals(vanillaModel)) {
-                    warn(workspace, 44, file, "该物品的原版入口有额外行为（如染色、条件或特殊渲染），保留旧模型；若显示异常需人工定义");
-                    continue;
-                }
-                entry = modelEntry("minecraft:item/" + item);
-                if (hasOverrides) {
-                    entry = customModelDataDispatch(entry, legacy);
-                    if (entry == null) {
-                        warn(workspace, 44, file, "只转换阈值可无歧义解析为有限 float 的 CustomModelData 单谓词；保留旧模型和 predicate，需人工调整");
-                        continue;
-                    }
-                }
-            }
-            Map<String, Object> root = new LinkedHashMap<String, Object>();
-            root.put("model", entry);
-            workspace.writeText(output, Json.write(root));
-            occupied.add(fold(output));
-        }
-    }
-
-    private static Map<String, String> loadVanillaEntrypoints() throws IOException {
-        InputStream stream = IntermediatePackUpgrades.class.getResourceAsStream(ITEM_ENTRIES);
-        if (stream == null) {
-            throw new IOException("Missing item migration resource " + ITEM_ENTRIES);
-        }
-        Map<String, String> entries = new LinkedHashMap<String, String>();
-        try (BufferedReader reader = new BufferedReader(new InputStreamReader(stream, StandardCharsets.UTF_8))) {
-            String line;
-            while ((line = reader.readLine()) != null) {
-                if (line.isEmpty() || line.startsWith("#")) {
-                    continue;
-                }
-                int separator = line.indexOf(' ');
-                if (separator < 1) {
-                    throw new IOException("Invalid item migration resource row: " + line);
-                }
-                String id = line.substring(0, separator);
-                String model = line.substring(separator + 1);
-                if (!resourcePath(id) || (!"-".equals(model) && !resourcePath(model))
-                        || entries.put(id, model) != null) {
-                    throw new IOException("Invalid or duplicate item migration resource row: " + line);
-                }
-            }
-        }
-        return entries;
-    }
-
-    private static Map<String, Object> modelEntry(String model) {
-        Map<String, Object> value = new LinkedHashMap<String, Object>();
-        value.put("type", "minecraft:model");
-        value.put("model", model);
-        return value;
-    }
-
-    private static Map<String, Object> customModelDataDispatch(Map<String, Object> fallback, Object overrides) {
-        if (!(overrides instanceof List)) {
-            return null;
-        }
-        List<Map<String, Object>> entries = new ArrayList<Map<String, Object>>();
-        float laterMinimum = Float.POSITIVE_INFINITY;
-        // 旧 BakedOverrides 先试后项；后面已有同样或更低的阈值时，这一项永远不会命中。
-        List<?> legacyEntries = (List<?>) overrides;
-        for (int i = legacyEntries.size() - 1; i >= 0; i--) {
-            Map<String, Object> old = object(legacyEntries.get(i));
-            if (old == null || old.size() != 2 || !resourceId(old.get("model"))) {
-                return null;
-            }
-            Map<String, Object> predicates = object(old.get("predicate"));
-            if (predicates == null || predicates.size() != 1) {
-                return null;
-            }
-            Object threshold = predicates.containsKey("custom_model_data") ? predicates.get("custom_model_data")
-                    : predicates.get("minecraft:custom_model_data");
-            if (!(threshold instanceof Number)) {
-                return null;
-            }
-            float value = legacyFloatThreshold((Number) threshold);
-            if (!Float.isFinite(value)) {
-                return null;
-            }
-            if (value >= laterMinimum) {
-                continue;
-            }
-            laterMinimum = value;
-            String reference = (String) old.get("model");
-            Map<String, Object> entry = new LinkedHashMap<String, Object>();
-            // 写出可在原版 codec 中往返为同一 float 的十进制阈值。
-            BigDecimal encoded = new BigDecimal(Float.toString(value)).stripTrailingZeros();
-            entry.put("threshold", encoded.scale() < 0 ? encoded.setScale(0) : encoded);
-            entry.put("model", modelEntry(reference.indexOf(':') < 0 ? "minecraft:" + reference : reference));
-            entries.add(entry);
-        }
-        Collections.reverse(entries);
-        Map<String, Object> result = new LinkedHashMap<String, Object>();
-        result.put("type", "minecraft:range_dispatch");
-        result.put("property", "minecraft:custom_model_data");
-        // 旧缺失组件和新缺失组件/索引都读作 0，正常参与阈值匹配，而不是直接走 fallback。
-        result.put("index", Integer.valueOf(0));
-        result.put("fallback", fallback);
-        result.put("entries", entries);
-        return result;
-    }
-
-    private static float legacyFloatThreshold(Number number) {
-        // 严格 JSON 解析保留十进制精度；直接转为 float，不能先经过 double 再舍入。
-        float value = Float.parseFloat(number.toString());
-        // 旧组件是 int，转 float 后只有正零；旧阈值比较不区分零的符号。
-        return value == 0.0f ? 0.0f : value;
-    }
-
     private static Map<String, Object> readObject(UpgradeWorkspace workspace, int format, String file) throws IOException {
         return workspace.readObject(file, "格式 " + format);
     }
 
-    @SuppressWarnings("unchecked")
-    private static Map<String, Object> object(Object value) {
-        return value instanceof Map ? (Map<String, Object>) value : null;
-    }
-
-    private static String assetPath(String file) {
-        if (!file.startsWith("assets/")) {
-            return null;
-        }
-        int slash = file.indexOf('/', "assets/".length());
-        if (slash < 0 || !file.substring("assets/".length(), slash).matches("[a-z0-9_.-]+")) {
-            return null;
-        }
-        return file.substring(slash + 1);
-    }
-
-    private static boolean resourceId(Object value) {
-        if (!(value instanceof String)) {
-            return false;
-        }
-        String id = (String) value;
-        int colon = id.indexOf(':');
-        return colon < 0 ? resourcePath(id)
-                : id.substring(0, colon).matches("[a-z0-9_.-]+") && resourcePath(id.substring(colon + 1));
-    }
-
-    private static boolean resourcePath(String path) {
-        if (!path.matches("[a-z0-9_./-]+")) {
-            return false;
-        }
-        for (String part : path.split("/", -1)) {
-            if (part.isEmpty() || ".".equals(part) || "..".equals(part)) {
-                return false;
-            }
-        }
-        return true;
-    }
-
     private static Set<String> occupiedFiles(UpgradeWorkspace workspace) throws IOException {
-        Set<String> occupied = new HashSet<String>();
-        for (String file : workspace.files()) {
-            occupied.add(fold(file));
-        }
-        return occupied;
+        return workspace.foldedFiles();
     }
 
     private static boolean occupied(UpgradeWorkspace workspace, Set<String> files, String name) throws IOException {
-        return files.contains(fold(name)) || Files.exists(workspace.path(name), LinkOption.NOFOLLOW_LINKS);
-    }
-
-    private static String fold(String file) {
-        return file.toLowerCase(Locale.ROOT);
+        return workspace.isPresent(files, name);
     }
 
     /** 24 改为 FreeType。file 是资源 ID，字库可能在其他包内，也不一定以 .ttf 结尾。 */
     private static void inspectTrueTypeProviders(UpgradeWorkspace workspace) throws IOException {
         for (String file : workspace.files()) {
-            String path = assetPath(file);
+            String path = MigrationTables.assetPath(file);
             if (path == null || !path.startsWith("font/") || !path.endsWith(".json")) {
                 continue;
             }
@@ -844,13 +492,14 @@ final class IntermediatePackUpgrades {
             }
             List<?> providers = (List<?>) rawProviders;
             for (int i = 0; i < providers.size(); i++) {
-                Map<String, Object> provider = object(providers.get(i));
+                Map<String, Object> provider = JsonAccess.object(providers.get(i));
                 if (provider == null || !"ttf".equals(provider.get("type"))) {
                     continue;
                 }
                 Object font = provider.get("file");
                 warn(workspace, 24, file + " providers[" + i + "]", "TTF 从 STB 改用 FreeType，字宽、基线和位移可能变化；"
-                        + "保留定义，请在目标客户端复核（file=" + (resourceId(font) ? font : "无效资源 ID")
+                        + "保留定义，请在目标客户端复核（file="
+                        + (MigrationTables.resourceId(font) ? font : "无效资源 ID")
                         + ", size=" + fontNumber(provider.getOrDefault("size", 11))
                         + ", oversample=" + fontNumber(provider.getOrDefault("oversample", 1))
                         + ", shift=" + fontShift(provider.get("shift"), provider.containsKey("shift")) + "）");
@@ -875,9 +524,10 @@ final class IntermediatePackUpgrades {
         return "无效";
     }
 
-    private static void warnAssets(UpgradeWorkspace workspace, int format, String message, String... patterns) throws IOException {
+    private static void warnAssets(UpgradeWorkspace workspace, int format, String message, String... patterns)
+            throws IOException {
         for (String file : workspace.files()) {
-            String path = assetPath(file);
+            String path = MigrationTables.assetPath(file);
             if (path == null) {
                 continue;
             }

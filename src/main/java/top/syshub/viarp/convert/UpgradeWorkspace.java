@@ -27,6 +27,7 @@ import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.SimpleFileVisitor;
+import java.nio.file.StandardOpenOption;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -45,6 +46,7 @@ import top.syshub.viarp.json.JsonException;
 /** 迁移只能修改已隔离的工作树；逻辑路径统一用 '/'，不得隐式覆盖其他资源。 */
 final class UpgradeWorkspace {
 
+    static final String VANILLA = "assets/minecraft/";
     private static final int MAX_TEXT_BYTES = 4 * 1024 * 1024;
     private static final int MAX_WARNINGS = 256;
     private static final int MAX_WARNING_LENGTH = 2048;
@@ -220,7 +222,55 @@ final class UpgradeWorkspace {
         return result;
     }
 
-    private static String fold(String path) {
+    static String fold(String path) {
         return path.toLowerCase(Locale.ROOT);
+    }
+
+    Set<String> foldedFiles() throws IOException {
+        Set<String> folded = new HashSet<String>();
+        for (String file : files()) {
+            folded.add(fold(file));
+        }
+        return folded;
+    }
+
+    boolean isPresent(Set<String> folded, String relative) throws IOException {
+        return folded.contains(fold(relative)) || Files.exists(path(relative), LinkOption.NOFOLLOW_LINKS);
+    }
+
+    boolean hasBlockedParent(Set<String> folded, String relative) {
+        for (int slash = relative.lastIndexOf('/'); slash >= 0; slash = relative.lastIndexOf('/', slash - 1)) {
+            if (folded.contains(fold(relative.substring(0, slash)))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    boolean isOccupied(Set<String> folded, String relative) throws IOException {
+        return isPresent(folded, relative) || hasBlockedParent(folded, relative);
+    }
+
+    void copyFile(String from, String to) throws IOException {
+        Path destination = path(to);
+        Files.createDirectories(destination.getParent());
+        Files.copy(path(from), destination);
+    }
+
+    void writeNewText(String relative, String text) throws IOException {
+        Path file = path(relative);
+        Files.createDirectories(file.getParent());
+        Files.write(file, text.getBytes(StandardCharsets.UTF_8),
+                StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE);
+    }
+
+    void warnFormat(int format, String file, String message) {
+        warn("格式 " + format + " [" + file + "] " + message);
+    }
+
+    void warnFormatFile(int format, String file, String message) throws IOException {
+        if (hasFile(file)) {
+            warnFormat(format, file, message + "；保留原文件");
+        }
     }
 }

@@ -18,17 +18,14 @@
 package top.syshub.viarp.convert;
 
 import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.LinkOption;
-import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
 import top.syshub.viarp.json.Json;
+import top.syshub.viarp.json.JsonAccess;
 
 /** 声音定义的注册 ID 与 OGG 资源 ID 是两个独立的空间。 */
 final class ClassicSoundUpgrades {
@@ -42,13 +39,10 @@ final class ClassicSoundUpgrades {
 
     static void migrateLegacyFiles(UpgradeWorkspace workspace) throws IOException {
         String table = "/viarp/migrations/classic/format-2-sound-files.tsv";
-        Map<String, String> paths = ClassicPackUpgrades.readMappings(table,
+        Map<String, String> paths = MigrationTables.readMappings(table,
                 "(?:sound|records|music)/[A-Za-z0-9_./-]+\\.ogg", "sounds/[A-Za-z0-9_./-]+\\.ogg");
         List<String> files = workspace.files();
-        Set<String> occupied = new HashSet<String>();
-        for (String file : files) {
-            occupied.add(file.toLowerCase(Locale.ROOT));
-        }
+        Set<String> occupied = workspace.foldedFiles();
         for (String file : files) {
             if (!file.startsWith(VANILLA)) {
                 continue;
@@ -58,30 +52,23 @@ final class ClassicSoundUpgrades {
                 continue;
             }
             String target = VANILLA + mapped;
-            Path destination = workspace.path(target);
-            Path parent = destination.getParent();
-            while (!Files.exists(parent, LinkOption.NOFOLLOW_LINKS)) {
-                parent = parent.getParent();
-            }
-            if (occupied.contains(target.toLowerCase(Locale.ROOT)) || Files.exists(destination, LinkOption.NOFOLLOW_LINKS)
-                    || !Files.isDirectory(parent, LinkOption.NOFOLLOW_LINKS)) {
-                ClassicPackUpgrades.warn(workspace, 2, file, "与目标音频位置冲突 " + mapped + "；保留原文件");
+            if (workspace.isOccupied(occupied, target)) {
+                workspace.warnFormat(2, file, "与目标音频位置冲突 " + mapped + "；保留原文件");
                 continue;
             }
-            Files.createDirectories(destination.getParent());
-            Files.copy(workspace.path(file), destination);
-            occupied.add(target.toLowerCase(Locale.ROOT));
+            workspace.copyFile(file, target);
+            occupied.add(UpgradeWorkspace.fold(target));
         }
     }
 
     static void migrateEvents(UpgradeWorkspace workspace, int edge) throws IOException {
         String table = "/viarp/migrations/classic/format-" + edge + "-sound-events.tsv";
-        Map<String, String> aliases = ClassicPackUpgrades.readMappings(table, "[A-Za-z0-9_.-]+", "[a-z0-9_.-]+");
+        Map<String, String> aliases = MigrationTables.readMappings(table, "[A-Za-z0-9_.-]+", "[a-z0-9_.-]+");
         Set<String> collisions = new HashSet<String>();
         List<String> files = workspace.files();
         String vanillaFile = VANILLA + "sounds.json";
         Map<String, Object> vanilla = files.contains(vanillaFile)
-                ? ClassicPackUpgrades.readObject(workspace, edge, vanillaFile) : null;
+                ? workspace.readObject(vanillaFile, "格式 " + edge) : null;
         if (vanilla != null) {
             for (Map.Entry<String, String> alias : aliases.entrySet()) {
                 if (vanilla.containsKey(alias.getKey()) && vanilla.containsKey(alias.getValue())) {
@@ -95,7 +82,7 @@ final class ClassicSoundUpgrades {
             }
             String owner = file.substring("assets/".length(), file.length() - SOUND_DEFINITION.length());
             Map<String, Object> root = file.equals(vanillaFile) ? vanilla
-                    : ClassicPackUpgrades.readObject(workspace, edge, file);
+                    : workspace.readObject(file, "格式 " + edge);
             if (root != null && migrateFile(workspace, file, owner, edge, root, aliases, collisions)) {
                 workspace.writeText(file, Json.write(root));
             }
@@ -106,7 +93,7 @@ final class ClassicSoundUpgrades {
                                        Map<String, Object> root, Map<String, String> aliases, Set<String> collisions) {
         boolean changed = false;
         for (String key : new ArrayList<String>(root.keySet())) {
-            Map<String, Object> event = ClassicPackUpgrades.object(root.get(key));
+            Map<String, Object> event = JsonAccess.object(root.get(key));
             if (event == null) {
                 continue;
             }
@@ -114,7 +101,7 @@ final class ClassicSoundUpgrades {
             if (MINECRAFT.equals(owner) && aliases.containsKey(key)) {
                 String target = aliases.get(key);
                 if (collisions.contains(key)) {
-                    ClassicPackUpgrades.warn(workspace, edge, file,
+                    workspace.warnFormat(edge, file,
                             "已有目标声音事件 " + target + "；保留两个定义，不合并");
                 } else {
                     // 保留旧名，避免让其他资源包仍指向旧名的自定义事件失效。
@@ -145,7 +132,7 @@ final class ClassicSoundUpgrades {
                     changed = true;
                 }
             } else {
-                Map<String, Object> spec = ClassicPackUpgrades.object(value);
+                Map<String, Object> spec = JsonAccess.object(value);
                 if (spec == null || !(spec.get("name") instanceof String)) {
                     continue;
                 }
@@ -169,7 +156,7 @@ final class ClassicSoundUpgrades {
         int colon = previous.indexOf(':');
         if (event && edge == 2 && colon >= 0) {
             // 格式 1 原版把显式前缀作为事件路径的一部分，并不按后来的 ResourceLocation 解析。
-            ClassicPackUpgrades.warn(workspace, edge, file, "未重写格式 1 中带显式前缀的事件引用 " + previous);
+            workspace.warnFormat(edge, file, "未重写格式 1 中带显式前缀的事件引用 " + previous);
             return previous;
         }
         String namespace = colon < 0 ? (edge == 2 ? owner : MINECRAFT) : previous.substring(0, colon);

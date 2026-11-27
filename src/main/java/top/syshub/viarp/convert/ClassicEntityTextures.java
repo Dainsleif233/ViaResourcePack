@@ -32,7 +32,6 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
@@ -75,7 +74,7 @@ final class ClassicEntityTextures {
         Set<String> files = new HashSet<String>(workspace.files());
         Set<String> occupied = new HashSet<String>();
         for (String file : files) {
-            occupied.add(fold(file));
+            occupied.add(UpgradeWorkspace.fold(file));
         }
         for (String variant : new String[]{"normal", "trapped", "christmas"}) {
             splitChest(workspace, files, occupied, ENTITY + "chest/" + variant);
@@ -116,13 +115,13 @@ final class ClassicEntityTextures {
         if (addRight) {
             UpgradePng.writeNew(workspace.path(right), chest(sheet, size, RIGHT));
         }
-        if (occupied.contains(fold(source + ".mcmeta"))) {
+        if (occupied.contains(UpgradeWorkspace.fold(source + ".mcmeta"))) {
             warn(workspace, source + ".mcmeta", "旧双箱侧车按原路径保留；未推测拆图后的动画或采样元数据");
         }
     }
 
     private static boolean canAdd(UpgradeWorkspace workspace, Set<String> occupied, String target) throws IOException {
-        if (occupied.contains(fold(target)) || occupied.contains(fold(target + ".mcmeta"))) {
+        if (occupied.contains(UpgradeWorkspace.fold(target)) || occupied.contains(UpgradeWorkspace.fold(target + ".mcmeta"))) {
             return false;
         }
         Path path = workspace.path(target);
@@ -167,7 +166,7 @@ final class ClassicEntityTextures {
             }
             return;
         }
-        if (size > 2048 || occupied.contains(fold(source + ".mcmeta"))) {
+        if (size > 2048 || occupied.contains(UpgradeWorkspace.fold(source + ".mcmeta"))) {
             warn(workspace, source, "扩展画布超过 PNG 边长限制或存在未核实的侧车；保留原图");
             return;
         }
@@ -220,7 +219,7 @@ final class ClassicEntityTextures {
                 }
             }
             int size = pattern.getWidth();
-            if (base == null || base.getWidth() != size || occupied.contains(fold(basePath + ".mcmeta"))) {
+            if (base == null || base.getWidth() != size || occupied.contains(UpgradeWorkspace.fold(basePath + ".mcmeta"))) {
                 warn(workspace, source, "需要同包同尺寸且不带未验证侧车的 " + family + "_base.png；保留原图");
                 continue;
             }
@@ -250,7 +249,7 @@ final class ClassicEntityTextures {
     }
 
     private static boolean hasSidecar(UpgradeWorkspace workspace, Set<String> occupied, String source) {
-        if (!occupied.contains(fold(source + ".mcmeta"))) {
+        if (!occupied.contains(UpgradeWorkspace.fold(source + ".mcmeta"))) {
             return false;
         }
         warn(workspace, source, "存在未核实的纹理侧车；保留原图和侧车");
@@ -366,10 +365,6 @@ final class ClassicEntityTextures {
         int bits = raster.getSampleModel().getSampleSize(band);
         int sample = raster.getSample(x, y, band);
         return bits < 8 ? sample * 255 / ((1 << bits) - 1) : sample >>> (bits - 8);
-    }
-
-    private static String fold(String path) {
-        return path.toLowerCase(Locale.ROOT);
     }
 
     private static void warn(UpgradeWorkspace workspace, String file, String reason) {

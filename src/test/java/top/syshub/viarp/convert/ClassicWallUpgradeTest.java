@@ -30,6 +30,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import top.syshub.viarp.json.Json;
+import top.syshub.viarp.json.JsonAccess;
 import top.syshub.viarp.pack.PackFormat;
 
 class ClassicWallUpgradeTest {
@@ -149,7 +150,7 @@ class ClassicWallUpgradeTest {
 
         Map<String, Object> state = Json.parseObject(Files.readString(temp.resolve(WALL)));
         List<Map<String, Object>> parts = list(state.get("multipart"));
-        Map<String, Object> when = ClassicPackUpgrades.object(parts.get(1).get("when"));
+        Map<String, Object> when = JsonAccess.object(parts.get(1).get("when"));
         List<String> terms = Arrays.asList(((String) when.get("north")).split("\\|", -1));
         assertThat(terms).containsExactly("low", "tall").doesNotContain("none");
     }

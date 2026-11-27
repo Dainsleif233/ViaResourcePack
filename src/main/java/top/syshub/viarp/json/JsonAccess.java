@@ -37,6 +37,11 @@ public final class JsonAccess {
     }
 
     @SuppressWarnings("unchecked")
+    public static Map<String, Object> object(Object value) {
+        return value instanceof Map ? (Map<String, Object>) value : null;
+    }
+
+    @SuppressWarnings("unchecked")
     public static List<Object> array(Map<String, Object> parent, String key) {
         if (parent == null) {
             return null;

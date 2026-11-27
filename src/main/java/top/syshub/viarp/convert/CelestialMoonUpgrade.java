@@ -19,11 +19,6 @@ package top.syshub.viarp.convert;
 
 import java.awt.image.BufferedImage;
 import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.LinkOption;
-import java.nio.file.Path;
-import java.util.HashSet;
-import java.util.Locale;
 import java.util.Set;
 
 /** 70.0：按原版 4 列 × 2 行的 UV 重用月相像素，原图与显式新图不变。 */
@@ -42,11 +37,8 @@ final class CelestialMoonUpgrade {
         if (!workspace.hasFile(SOURCE)) {
             return;
         }
-        Set<String> folded = new HashSet<String>();
-        for (String name : workspace.files()) {
-            folded.add(name.toLowerCase(Locale.ROOT));
-        }
-        if (occupied(workspace, folded, SOURCE + ".mcmeta")) {
+        Set<String> folded = workspace.foldedFiles();
+        if (workspace.isPresent(folded, SOURCE + ".mcmeta")) {
             workspace.warn("70.0: retained moon_phases.png; a metadata sidecar prevents automatic slicing.");
             return;
         }
@@ -61,7 +53,7 @@ final class CelestialMoonUpgrade {
             int tile = moon.getWidth() / 4;
             for (int i = 0; i < PHASES.length; i++) {
                 String target = ENVIRONMENT + "celestial/moon/" + PHASES[i] + ".png";
-                if (occupied(workspace, folded, target) || occupied(workspace, folded, target + ".mcmeta")) {
+                if (workspace.isPresent(folded, target) || workspace.isPresent(folded, target + ".mcmeta")) {
                     workspace.warn("70.0: kept existing moon sprite or sidecar: " + target);
                     continue;
                 }
@@ -72,8 +64,4 @@ final class CelestialMoonUpgrade {
         }
     }
 
-    private static boolean occupied(UpgradeWorkspace workspace, Set<String> folded, String name) throws IOException {
-        Path path = workspace.path(name);
-        return folded.contains(name.toLowerCase(Locale.ROOT)) || Files.exists(path, LinkOption.NOFOLLOW_LINKS);
-    }
 }

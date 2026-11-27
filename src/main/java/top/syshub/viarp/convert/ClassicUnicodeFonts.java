@@ -38,10 +38,11 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
 import top.syshub.viarp.json.Json;
+import top.syshub.viarp.json.JsonAccess;
 
 /** 格式 15：仅迁移能从本包字形和宽度完整还原的单色旧字体。 */
 final class ClassicUnicodeFonts {
-    private static final String VANILLA = "assets/minecraft/";
+    private static final String VANILLA = UpgradeWorkspace.VANILLA;
     private static final String VANILLA_SIZES = VANILLA + "font/glyph_sizes.bin";
     private static final String VANILLA_TEMPLATE = "minecraft:font/unicode_page_%s.png";
     private static final String FALLBACK = VANILLA + "font/include/unifont.json";
@@ -57,10 +58,7 @@ final class ClassicUnicodeFonts {
     static void apply(UpgradeWorkspace workspace) throws IOException {
         List<String> files = workspace.files();
         Set<String> names = new HashSet<String>(files);
-        Set<String> occupied = new HashSet<String>();
-        for (String file : files) {
-            occupied.add(fold(file));
-        }
+        Set<String> occupied = workspace.foldedFiles();
         Budget budget = new Budget();
         int nextId = 0;
         for (String file : files) {
@@ -77,7 +75,7 @@ final class ClassicUnicodeFonts {
                 List<?> providers = (List<?>) root.get("providers");
                 List<Object> replacements = new ArrayList<Object>(providers);
                 for (int i = 0; i < providers.size(); i++) {
-                    Map<String, Object> provider = ClassicPackUpgrades.object(providers.get(i));
+                    Map<String, Object> provider = JsonAccess.object(providers.get(i));
                     if (provider == null) {
                         continue;
                     }
@@ -117,8 +115,8 @@ final class ClassicUnicodeFonts {
         }
         Generated bare;
         try {
-            if (occupied.contains(fold(VANILLA + "font/default.json"))
-                    || occupied.contains(fold(VANILLA + "font/uniform.json"))) {
+            if (occupied.contains(UpgradeWorkspace.fold(VANILLA + "font/default.json"))
+                    || occupied.contains(UpgradeWorkspace.fold(VANILLA + "font/uniform.json"))) {
                 throw new IOException("已有 default/uniform 字体定义，未推断隐式 fallback 或覆盖其优先级");
             }
             checkTarget(workspace, occupied, FALLBACK);
@@ -130,8 +128,7 @@ final class ClassicUnicodeFonts {
         }
         writeZip(workspace, bare);
         String result = Json.write(Collections.singletonMap("providers", Collections.singletonList(bare.provider()))) + "\n";
-        Files.createDirectories(workspace.path(FALLBACK).getParent());
-        Files.write(workspace.path(FALLBACK), result.getBytes(StandardCharsets.UTF_8), StandardOpenOption.CREATE_NEW);
+        workspace.writeNewText(FALLBACK, result);
     }
 
     private static Map<String, Object> readDocument(UpgradeWorkspace workspace, String file) throws IOException {
@@ -248,7 +245,7 @@ final class ClassicUnicodeFonts {
             for (byte value : sha) {
                 result.append(HEX[(value & 255) >>> 4]).append(HEX[value & 15]);
             }
-            return fold(result.toString());
+            return UpgradeWorkspace.fold(result.toString());
         } catch (NoSuchAlgorithmException e) {
             throw new IllegalStateException(e);
         }
@@ -334,18 +331,12 @@ final class ClassicUnicodeFonts {
     }
 
     private static void checkTarget(UpgradeWorkspace workspace, Set<String> occupied, String target) throws IOException {
-        if (occupied.contains(fold(target)) || Files.exists(workspace.path(target))) {
+        if (workspace.isPresent(occupied, target)) {
             throw new IOException("保留已有目标：" + target);
         }
-        for (int cut = target.lastIndexOf('/'); cut >= 0; cut = target.lastIndexOf('/', cut - 1)) {
-            if (occupied.contains(fold(target.substring(0, cut)))) {
-                throw new IOException("目标父路径已被资源文件占用：" + target);
-            }
+        if (workspace.hasBlockedParent(occupied, target)) {
+            throw new IOException("目标父路径已被资源文件占用：" + target);
         }
-    }
-
-    private static String fold(String path) {
-        return path.toLowerCase(Locale.ROOT);
     }
 
     private static final class Budget {

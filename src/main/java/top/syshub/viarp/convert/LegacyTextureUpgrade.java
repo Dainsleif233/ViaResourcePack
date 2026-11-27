@@ -31,7 +31,6 @@ import java.util.Collections;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.regex.Pattern;
@@ -74,7 +73,7 @@ final class LegacyTextureUpgrade {
 
     static void unstitch(UpgradeWorkspace workspace) throws IOException {
         List<String> files = workspace.files();
-        Set<String> occupied = foldedFiles(files);
+        Set<String> occupied = workspace.foldedFiles();
         Budget budget = new Budget();
         if (files.contains("terrain.png")) {
             unstitchAtlas(workspace, occupied, budget, "terrain.png", BLOCKS, Rules.BLOCK_TILES);
@@ -121,7 +120,7 @@ final class LegacyTextureUpgrade {
                 // 子图沿用原始光栅和色彩模型，不做缩放、混合或精度转换。
                 BufferedImage tile = image.getSubimage(index % GRID * width, index / GRID * height, width, height);
                 UpgradePng.writeNew(workspace.path(target), tile);
-                occupied.add(fold(target));
+                occupied.add(UpgradeWorkspace.fold(target));
                 written++;
             }
         } finally {
@@ -144,7 +143,7 @@ final class LegacyTextureUpgrade {
         }
         List<String> files = workspace.files();
         Set<String> exact = new HashSet<String>(files);
-        Set<String> occupied = foldedFiles(files);
+        Set<String> occupied = workspace.foldedFiles();
         Budget budget = new Budget();
         Map<String, String> moves = new LinkedHashMap<String, String>();
         List<Placement> placements = new ArrayList<Placement>();
@@ -171,7 +170,7 @@ final class LegacyTextureUpgrade {
             boolean legacySidecar = png && exact.contains(source + ".mcmeta");
             List<String> targets = new ArrayList<String>();
             for (String target : declaredTargets) {
-                if (png ? canPlaceTexture(workspace, occupied, target) : canPlace(workspace, occupied, target)) {
+                if (png ? canPlaceTexture(workspace, occupied, target) : !workspace.isOccupied(occupied, target)) {
                     targets.add(target);
                 } else {
                     conflicts.add(source + " → " + target);
@@ -186,9 +185,9 @@ final class LegacyTextureUpgrade {
             }
             String primary = targets.get(0);
             for (String target : targets) {
-                occupied.add(fold(target));
+                occupied.add(UpgradeWorkspace.fold(target));
                 if (png) {
-                    occupied.add(fold(target + ".mcmeta"));
+                    occupied.add(UpgradeWorkspace.fold(target + ".mcmeta"));
                 }
             }
             moves.put(source, primary);
@@ -382,7 +381,7 @@ final class LegacyTextureUpgrade {
             String png = source.substring(0, source.length() - ".txt".length()) + ".png";
             return !exact.contains(png) || !isKnownLooseTexture(png);
         }
-        String lower = fold(source);
+        String lower = UpgradeWorkspace.fold(source);
         return lower.endsWith(".png") || lower.startsWith("anim/") || lower.startsWith("ctm/")
                 || lower.startsWith("mcpatcher/") || lower.startsWith("optifine/");
     }
@@ -395,35 +394,10 @@ final class LegacyTextureUpgrade {
         }
     }
 
-    private static Set<String> foldedFiles(List<String> files) {
-        Set<String> names = new HashSet<String>();
-        for (String file : files) {
-            names.add(fold(file));
-        }
-        return names;
-    }
-
-    private static String fold(String path) {
-        return path.toLowerCase(Locale.ROOT);
-    }
-
     private static boolean canPlaceTexture(UpgradeWorkspace workspace, Set<String> occupied, String target)
             throws IOException {
         // 孤立目标侧车也不能自动挂到不相关的新纹理上。
-        return canPlace(workspace, occupied, target) && canPlace(workspace, occupied, target + ".mcmeta");
-    }
-
-    private static boolean canPlace(UpgradeWorkspace workspace, Set<String> occupied, String target)
-            throws IOException {
-        if (occupied.contains(fold(target)) || Files.exists(workspace.path(target), LinkOption.NOFOLLOW_LINKS)) {
-            return false;
-        }
-        for (int slash = target.lastIndexOf('/'); slash >= 0; slash = target.lastIndexOf('/', slash - 1)) {
-            if (occupied.contains(fold(target.substring(0, slash)))) {
-                return false;
-            }
-        }
-        return true;
+        return !workspace.isOccupied(occupied, target) && !workspace.isOccupied(occupied, target + ".mcmeta");
     }
 
     private static final class Budget {
@@ -458,11 +432,9 @@ final class LegacyTextureUpgrade {
                 workspace.writeText(primary + ".mcmeta", generatedSidecar);
             }
             for (String copy : copies) {
-                Path target = workspace.path(copy);
-                Files.createDirectories(target.getParent());
-                Files.copy(workspace.path(primary), target);
+                workspace.copyFile(primary, copy);
                 if (existingSidecar || generatedSidecar != null) {
-                    Files.copy(workspace.path(primary + ".mcmeta"), workspace.path(copy + ".mcmeta"));
+                    workspace.copyFile(primary + ".mcmeta", copy + ".mcmeta");
                 }
             }
         }
@@ -550,7 +522,7 @@ final class LegacyTextureUpgrade {
                     if (!mapping.equals("-")) {
                         for (String value : mapping.split(" ")) {
                             String target = "=".equals(value) ? source : value;
-                            if (target.isEmpty() || !destinations.add(fold(target))) {
+                            if (target.isEmpty() || !destinations.add(UpgradeWorkspace.fold(target))) {
                                 throw new IOException("Duplicate or empty legacy texture target: " + target);
                             }
                             targets.add(NAMESPACE + target);

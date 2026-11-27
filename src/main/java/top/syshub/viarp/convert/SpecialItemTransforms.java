@@ -74,7 +74,7 @@ final class SpecialItemTransforms {
                     List<Object> entries = JsonAccess.array(node, "select".equals(type) ? "cases" : "entries");
                     if (entries != null) {
                         for (Object entry : entries) {
-                            push(pending, JsonAccess.object(object(entry), "model"), hasTransformation);
+                            push(pending, JsonAccess.object(JsonAccess.object(entry), "model"), hasTransformation);
                         }
                     }
                     break;
@@ -82,7 +82,7 @@ final class SpecialItemTransforms {
                     List<Object> children = JsonAccess.array(node, "models");
                     if (children != null) {
                         for (Object child : children) {
-                            push(pending, object(child), hasTransformation);
+                            push(pending, JsonAccess.object(child), hasTransformation);
                         }
                     }
                     break;
@@ -181,11 +181,6 @@ final class SpecialItemTransforms {
         if (model != null) {
             pending.push(new Frame(model, ancestorHasTransformation));
         }
-    }
-
-    @SuppressWarnings("unchecked")
-    private static Map<String, Object> object(Object value) {
-        return value instanceof Map ? (Map<String, Object>) value : null;
     }
 
     private static final class Frame {

@@ -33,6 +33,7 @@ import java.util.Set;
 import java.util.regex.Pattern;
 
 import top.syshub.viarp.json.Json;
+import top.syshub.viarp.json.JsonAccess;
 import top.syshub.viarp.json.JsonException;
 
 /** 格式 4 中经 1.12.2、1.13 和 1.14.4 验证的方块状态子集。 */
@@ -144,7 +145,7 @@ final class ClassicBlockStates {
 
     private static Map<String, Object> convert(UpgradeWorkspace workspace, String source, String name, Set<String> files)
             throws IOException {
-        String text = ClassicPackUpgrades.text(workspace, 4, source);
+        String text = workspace.readText(source, "格式 4");
         if (text == null) {
             return null;
         }
@@ -155,7 +156,7 @@ final class ClassicBlockStates {
             warn(workspace, source, "JSON 不安全（含重复键或语法错误）；保留原文件");
             return null;
         }
-        Map<String, Object> variants = ClassicPackUpgrades.object(root.get("variants"));
+        Map<String, Object> variants = JsonAccess.object(root.get("variants"));
         if (variants == null || root.size() != 1) {
             warn(workspace, source, "非已核实的纯 variants 结构；保留原文件");
             return null;
@@ -199,7 +200,7 @@ final class ClassicBlockStates {
             return false;
         }
         for (Object element : entries) {
-            Map<String, Object> variant = ClassicPackUpgrades.object(element);
+            Map<String, Object> variant = JsonAccess.object(element);
             if (variant == null || !(variant.get("model") instanceof String)) {
                 return false;
             }
@@ -282,7 +283,7 @@ final class ClassicBlockStates {
     }
 
     private static void warn(UpgradeWorkspace workspace, String source, String diagnostic) {
-        ClassicPackUpgrades.warn(workspace, 4, source, diagnostic);
+        workspace.warnFormat(4, source, diagnostic);
     }
 
     private static final class Transition {

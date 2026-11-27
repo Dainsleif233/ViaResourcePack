@@ -26,7 +26,6 @@ import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
@@ -74,10 +73,6 @@ final class MountSaddleUpgrades {
         return ENTITY + name + ".png";
     }
 
-    private static String fold(String path) {
-        return path.toLowerCase(Locale.ROOT);
-    }
-
     private static String parent(String path) {
         int slash = path.lastIndexOf('/');
         return slash < 0 ? "" : path.substring(0, slash);
@@ -93,7 +88,7 @@ final class MountSaddleUpgrades {
             this.files = new HashSet<String>(workspace.files());
             for (String file : files) {
                 for (String part = file; !part.isEmpty(); part = parent(part)) {
-                    String key = fold(part);
+                    String key = UpgradeWorkspace.fold(part);
                     String previous = spelling.putIfAbsent(key, part);
                     if (previous != null && !previous.equals(part)) {
                         spelling.put(key, "");
@@ -162,7 +157,7 @@ final class MountSaddleUpgrades {
         }
 
         private BufferedImage readSheet(String source, int size) throws IOException {
-            if (!source.equals(spelling.get(fold(source))) || occupied(source + ".mcmeta")) {
+            if (!source.equals(spelling.get(UpgradeWorkspace.fold(source))) || occupied(source + ".mcmeta")) {
                 warn("retained " + source + "; source spelling collision or metadata prevents safe saddle extraction.");
                 return null;
             }
@@ -194,7 +189,7 @@ final class MountSaddleUpgrades {
 
         private boolean directoriesAvailable(String target) throws IOException {
             for (String dir = parent(target); !dir.isEmpty(); dir = parent(dir)) {
-                String existing = spelling.get(fold(dir));
+                String existing = spelling.get(UpgradeWorkspace.fold(dir));
                 Path path = workspace.path(dir);
                 if ((existing != null && !existing.equals(dir)) || (Files.exists(path, LinkOption.NOFOLLOW_LINKS)
                         && !Files.isDirectory(path, LinkOption.NOFOLLOW_LINKS))) {
@@ -205,7 +200,7 @@ final class MountSaddleUpgrades {
         }
 
         private boolean occupied(String name) throws IOException {
-            return spelling.containsKey(fold(name)) || Files.exists(workspace.path(name), LinkOption.NOFOLLOW_LINKS);
+            return spelling.containsKey(UpgradeWorkspace.fold(name)) || Files.exists(workspace.path(name), LinkOption.NOFOLLOW_LINKS);
         }
 
         private void warn(String message) {

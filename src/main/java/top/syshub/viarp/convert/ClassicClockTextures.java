@@ -24,7 +24,6 @@ import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.util.HashSet;
-import java.util.Locale;
 import java.util.Set;
 import java.util.regex.Pattern;
 
@@ -45,10 +44,7 @@ final class ClassicClockTextures {
 
     static void apply(UpgradeWorkspace workspace) throws IOException {
         Set<String> files = new HashSet<String>(workspace.files());
-        Set<String> foldedFiles = new HashSet<String>();
-        for (String file : files) {
-            foldedFiles.add(file.toLowerCase(Locale.ROOT));
-        }
+        Set<String> foldedFiles = workspace.foldedFiles();
         split(workspace, files, foldedFiles, "clock", 64);
         split(workspace, files, foldedFiles, "compass", 32);
     }
@@ -59,26 +55,26 @@ final class ClassicClockTextures {
         if (!files.contains(source)) {
             return;
         }
-        if (occupied(workspace, foldedFiles, MODELS + item + ".json")) {
+        if (workspace.isPresent(foldedFiles, MODELS + item + ".json")) {
             warn(workspace, source, "包内有自定义根模型，未拆旧帧条");
             return;
         }
         String metadata = source + ".mcmeta";
-        if (occupied(workspace, foldedFiles, metadata)
+        if (workspace.isPresent(foldedFiles, metadata)
                 && (!files.contains(metadata) || !hasDefaultAnimation(workspace.path(metadata)))) {
             warn(workspace, source, "侧车不符合默认动画，未拆旧帧条");
             return;
         }
         for (int frame = 0; frame < frameCount; frame++) {
             String name = frameName(item, frame);
-            if (occupied(workspace, foldedFiles, MODELS + name + ".json")) {
+            if (workspace.isPresent(foldedFiles, MODELS + name + ".json")) {
                 warn(workspace, source, "包内有自定义帧模型，未拆旧帧条");
                 return;
             }
-            if (occupied(workspace, foldedFiles, TEXTURES + name + ".png")
-                    || occupied(workspace, foldedFiles, TEXTURES + name + ".png.mcmeta")
-                    || occupied(workspace, foldedFiles, FLAT_TEXTURES + name + ".png")
-                    || occupied(workspace, foldedFiles, FLAT_TEXTURES + name + ".png.mcmeta")) {
+            if (workspace.isPresent(foldedFiles, TEXTURES + name + ".png")
+                    || workspace.isPresent(foldedFiles, TEXTURES + name + ".png.mcmeta")
+                    || workspace.isPresent(foldedFiles, FLAT_TEXTURES + name + ".png")
+                    || workspace.isPresent(foldedFiles, FLAT_TEXTURES + name + ".png.mcmeta")) {
                 warn(workspace, source, "编号帧或其侧车已存在，保留已有资源且不与旧帧条混用");
                 return;
             }

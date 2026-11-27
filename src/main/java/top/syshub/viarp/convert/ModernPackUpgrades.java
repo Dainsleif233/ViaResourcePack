@@ -18,9 +18,6 @@
 package top.syshub.viarp.convert;
 
 import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.LinkOption;
-import java.nio.file.Path;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -28,7 +25,6 @@ import java.util.Deque;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
@@ -39,7 +35,7 @@ import top.syshub.viarp.pack.PackFormat;
 /** 现代格式的增量内容规则；只处理已选 overlay 投影后的 assets/。 */
 final class ModernPackUpgrades {
 
-    private static final String VANILLA = "assets/minecraft/";
+    private static final String VANILLA = UpgradeWorkspace.VANILLA;
     private static final String LEGACY_PALETTE = "trims/color_palettes/";
     private static final List<String> TRIM_MATERIALS = Arrays.asList("amethyst", "copper", "diamond", "emerald",
             "gold", "iron", "lapis", "netherite", "quartz", "redstone", "resin");
@@ -216,7 +212,7 @@ final class ModernPackUpgrades {
         }
         boolean changed = false;
         for (Object value : sources) {
-            Map<String, Object> source = object(value);
+            Map<String, Object> source = JsonAccess.object(value);
             if (!"paletted_permutations".equals(vanillaPath(JsonAccess.string(source, "type", "")))) {
                 continue;
             }
@@ -308,7 +304,7 @@ final class ModernPackUpgrades {
             }
             boolean changed = false;
             for (Object value : elements) {
-                Map<String, Object> element = object(value);
+                Map<String, Object> element = JsonAccess.object(value);
                 if (element == null || !element.containsKey("shade")) {
                     continue;
                 }
@@ -420,10 +416,10 @@ final class ModernPackUpgrades {
         List<Object> elements = JsonAccess.array(model, "elements");
         if (elements != null) {
             for (Object value : elements) {
-                Map<String, Object> faces = JsonAccess.object(object(value), "faces");
+                Map<String, Object> faces = JsonAccess.object(JsonAccess.object(value), "faces");
                 if (faces != null) {
                     for (Object face : faces.values()) {
-                        changed |= replaceId(object(face), "texture", sprites);
+                        changed |= replaceId(JsonAccess.object(face), "texture", sprites);
                     }
                 }
             }
@@ -445,7 +441,7 @@ final class ModernPackUpgrades {
                     continue;
                 }
                 for (Object tint : tints) {
-                    if ("map_color".equals(vanillaPath(JsonAccess.string(object(tint), "type", "")))) {
+                    if ("map_color".equals(vanillaPath(JsonAccess.string(JsonAccess.object(tint), "type", "")))) {
                         workspace.warn("95.0: retained removed map_color tint in " + file
                                 + "; dynamic map tints cannot be replaced by a constant without changing behavior.");
                     }
@@ -471,14 +467,14 @@ final class ModernPackUpgrades {
                 List<Object> entries = JsonAccess.array(node, "select".equals(type) ? "cases" : "entries");
                 if (entries != null) {
                     for (Object entry : entries) {
-                        push(pending, JsonAccess.object(object(entry), "model"));
+                        push(pending, JsonAccess.object(JsonAccess.object(entry), "model"));
                     }
                 }
             } else if ("composite".equals(type)) {
                 List<Object> children = JsonAccess.array(node, "models");
                 if (children != null) {
                     for (Object child : children) {
-                        push(pending, object(child));
+                        push(pending, JsonAccess.object(child));
                     }
                 }
             }
@@ -562,11 +558,6 @@ final class ModernPackUpgrades {
         return true;
     }
 
-    @SuppressWarnings("unchecked")
-    private static Map<String, Object> object(Object value) {
-        return value instanceof Map ? (Map<String, Object>) value : null;
-    }
-
     private static Map<String, Object> readObject(UpgradeWorkspace workspace, String file) throws IOException {
         return workspace.readObject(file, "现代格式迁移");
     }
@@ -578,13 +569,11 @@ final class ModernPackUpgrades {
     /** 保留来源供不受管理的 shader/CIT 等引用使用；PNG 和侧车作为一个冲突单元。 */
     private static final class AliasFiles {
         private final UpgradeWorkspace workspace;
-        private final Set<String> paths = new HashSet<String>();
+        private final Set<String> paths;
 
         AliasFiles(UpgradeWorkspace workspace) throws IOException {
             this.workspace = workspace;
-            for (String file : workspace.files()) {
-                paths.add(fold(file));
-            }
+            this.paths = workspace.foldedFiles();
         }
 
         boolean texture(String from, String to) throws IOException {
@@ -597,7 +586,7 @@ final class ModernPackUpgrades {
             if (!png && !metadata) {
                 return true;
             }
-            if (occupied(target) || occupied(targetMeta)) {
+            if (workspace.isOccupied(paths, target) || workspace.isOccupied(paths, targetMeta)) {
                 warnConflict(source, target);
                 return false;
             }
@@ -614,7 +603,7 @@ final class ModernPackUpgrades {
             if (!workspace.hasFile(from)) {
                 return true;
             }
-            if (occupied(to)) {
+            if (workspace.isOccupied(paths, to)) {
                 warnConflict(from, to);
                 return false;
             }
@@ -622,30 +611,14 @@ final class ModernPackUpgrades {
             return true;
         }
 
-        private boolean occupied(String file) throws IOException {
-            Path path = workspace.path(file);
-            for (String parent = file; parent.indexOf('/') >= 0; parent = parent.substring(0, parent.lastIndexOf('/'))) {
-                if (paths.contains(fold(parent))) {
-                    return true;
-                }
-            }
-            return Files.exists(path, LinkOption.NOFOLLOW_LINKS);
-        }
-
         private void copy(String from, String to) throws IOException {
-            Path target = workspace.path(to);
-            Files.createDirectories(target.getParent());
-            Files.copy(workspace.path(from), target);
-            paths.add(fold(to));
+            workspace.copyFile(from, to);
+            paths.add(UpgradeWorkspace.fold(to));
         }
 
         private void warnConflict(String from, String to) {
             workspace.warn("Retained legacy resource; migration destination already exists or is blocked: " + from
                     + " -> " + to + ". The target may not use the legacy customization.");
-        }
-
-        private static String fold(String file) {
-            return file.toLowerCase(Locale.ROOT);
         }
     }
 }

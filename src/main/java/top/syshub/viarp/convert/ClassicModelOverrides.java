@@ -31,6 +31,8 @@ import java.util.Map;
 import java.util.Set;
 import java.util.regex.Pattern;
 
+import top.syshub.viarp.json.JsonAccess;
+
 /** 保全未提供方块状态的旧模型覆盖；仅复制已证实为同一资源身份的模型。 */
 final class ClassicModelOverrides {
 
@@ -63,25 +65,25 @@ final class ClassicModelOverrides {
                 continue;
             }
             if (!source.equals(original)) {
-                ClassicPackUpgrades.warn(workspace, 4, source, "来源路径大小写不明确；不复制模型");
+                workspace.warnFormat(4, source, "来源路径大小写不明确；不复制模型");
                 continue;
             }
             String target = MODELS + rename[1] + ".json";
             Path targetPath = workspace.path(target);
             if (occupied.containsKey(target) || Files.exists(targetPath, LinkOption.NOFOLLOW_LINKS)) {
-                ClassicPackUpgrades.warn(workspace, 4, source, "保留已有模型目标，不覆盖 " + target);
+                workspace.warnFormat(4, source, "保留已有模型目标，不覆盖 " + target);
                 continue;
             }
-            Map<String, Object> model = ClassicPackUpgrades.readObject(workspace, 4, source);
+            Map<String, Object> model = workspace.readObject(source, "格式 4");
             if (model == null) {
                 continue;
             }
             if (!canCopy(workspace, occupied, model, source, target)) {
-                ClassicPackUpgrades.warn(workspace, 4, source, "模型本地依赖不明确或会变成自引用；保留原文件");
+                workspace.warnFormat(4, source, "模型本地依赖不明确或会变成自引用；保留原文件");
                 continue;
             }
             // 子模型不会继承父模型的 overrides，因此复制整份文件，而非合成 parent 别名。
-            Files.copy(workspace.path(source), targetPath);
+            workspace.copyFile(source, target);
             occupied.put(target, target);
         }
     }
@@ -103,7 +105,7 @@ final class ClassicModelOverrides {
             if (visited.size() > MAX_DEPENDENCIES || !file.equals(local)) {
                 return false;
             }
-            Map<String, Object> model = ClassicPackUpgrades.readObject(workspace, 4, local);
+            Map<String, Object> model = workspace.readObject(local, "格式 4");
             if (model == null) {
                 return false;
             }
@@ -119,7 +121,7 @@ final class ClassicModelOverrides {
         }
         if (model.get("overrides") instanceof List) {
             for (Object value : (List<?>) model.get("overrides")) {
-                Map<String, Object> override = ClassicPackUpgrades.object(value);
+                Map<String, Object> override = JsonAccess.object(value);
                 if (override != null && override.get("model") != null) {
                     queue.addLast(override.get("model"));
                 }

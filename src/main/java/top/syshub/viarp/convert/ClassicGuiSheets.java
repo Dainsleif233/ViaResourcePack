@@ -19,14 +19,9 @@ package top.syshub.viarp.convert;
 
 import java.awt.image.BufferedImage;
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.LinkOption;
-import java.nio.file.StandardOpenOption;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Set;
 
 /** 格式 16：补拆原版 1.20.1→23w31a 已核实的槽位；不处理 widgets.png / icons.png。 */
@@ -53,7 +48,7 @@ final class ClassicGuiSheets {
                 files = workspace.files();
                 occupied = new HashSet<String>();
                 for (String file : files) {
-                    occupied.add(fold(file));
+                    occupied.add(UpgradeWorkspace.fold(file));
                 }
             }
             // Windows 也只读取实际路径为原版 ID 的输入，不把大写别名视为原版路径。
@@ -68,28 +63,19 @@ final class ClassicGuiSheets {
         List<Sprite> missing = new ArrayList<Sprite>();
         for (Sprite sprite : sprites) {
             String target = SPRITES + sprite.id + ".png";
-            if (occupied.contains(fold(target)) || occupied.contains(fold(target + ".mcmeta"))
-                    || Files.exists(workspace.path(target), LinkOption.NOFOLLOW_LINKS)
-                    || Files.exists(workspace.path(target + ".mcmeta"), LinkOption.NOFOLLOW_LINKS)) {
+            if (workspace.isPresent(occupied, target) || workspace.isPresent(occupied, target + ".mcmeta")) {
                 continue;
             }
-            boolean blocked = false;
-            for (int slash = target.lastIndexOf('/'); slash >= 0; slash = target.lastIndexOf('/', slash - 1)) {
-                if (occupied.contains(fold(target.substring(0, slash)))) {
-                    workspace.warn("进入格式 16：" + source + "：目标目录被文件占用，保留旧图");
-                    blocked = true;
-                    break;
-                }
-            }
-            if (!blocked) {
+            if (workspace.hasBlockedParent(occupied, target)) {
+                workspace.warn("进入格式 16：" + source + "：目标目录被文件占用，保留旧图");
+            } else {
                 missing.add(sprite);
             }
         }
         if (missing.isEmpty()) {
             return;
         }
-        if (occupied.contains(fold(source + ".mcmeta"))
-                || Files.exists(workspace.path(source + ".mcmeta"), LinkOption.NOFOLLOW_LINKS)) {
+        if (workspace.isPresent(occupied, source + ".mcmeta")) {
             workspace.warn("进入格式 16：" + source + "：无法把旧侧车安全分配到各精灵，保留旧 PNG 和侧车");
             return;
         }
@@ -111,17 +97,12 @@ final class ClassicGuiSheets {
                     // 九宫格是逻辑尺寸，不乘高清纹理的像素倍率。
                     String metadata = "{\"gui\":{\"scaling\":{\"type\":\"nine_slice\",\"width\":" + sprite.width
                             + ",\"height\":" + sprite.height + ",\"border\":" + sprite.border + "}}}\n";
-                    Files.write(workspace.path(target + ".mcmeta"), metadata.getBytes(StandardCharsets.UTF_8),
-                            StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE);
+                    workspace.writeNewText(target + ".mcmeta", metadata);
                 }
             }
         } finally {
             sheet.flush();
         }
-    }
-
-    private static String fold(String path) {
-        return path.toLowerCase(Locale.ROOT);
     }
 
     // 原版 PNG 与旧渲染调用对照见 docs/research/classic-gui-sheets.md。

@@ -21,14 +21,9 @@ import java.awt.image.BufferedImage;
 import java.awt.image.ColorModel;
 import java.awt.image.WritableRaster;
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.LinkOption;
-import java.nio.file.StandardOpenOption;
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.List;
-import java.util.Locale;
+import java.util.HashSet;
 import java.util.Set;
 
 /** 补拆原版 GUI 小部件；不为原版旧渲染中没有纹理的部件合成图像。 */
@@ -111,7 +106,7 @@ final class ClassicWidgetDetails {
         Set<String> occupied = new HashSet<String>();
         Set<String> ambiguous = new HashSet<String>();
         for (String file : files) {
-            String folded = fold(file);
+            String folded = UpgradeWorkspace.fold(file);
             if (!occupied.add(folded)) {
                 ambiguous.add(folded);
             }
@@ -124,16 +119,16 @@ final class ClassicWidgetDetails {
 
     private static void writeMissingSprites(UpgradeWorkspace workspace, Set<String> files, Set<String> occupied,
                                             Set<String> ambiguous, Sheet sheet) throws IOException {
-        if (!files.contains(sheet.path) || ambiguous.contains(fold(sheet.path))) {
+        if (!files.contains(sheet.path) || ambiguous.contains(UpgradeWorkspace.fold(sheet.path))) {
             return;
         }
         List<Sprite> missing = new ArrayList<Sprite>();
         for (Sprite sprite : sheet.sprites) {
             String target = WIDGET + sprite.id + ".png";
-            if (isPresent(workspace, occupied, target) || isPresent(workspace, occupied, target + ".mcmeta")) {
+            if (workspace.isPresent(occupied, target) || workspace.isPresent(occupied, target + ".mcmeta")) {
                 continue;
             }
-            if (hasOccupiedParent(occupied, target)) {
+            if (workspace.hasBlockedParent(occupied, target)) {
                 workspace.warn("GUI 小部件 " + sheet.path + "：目标目录被文件占用，保留旧图");
                 return;
             }
@@ -142,7 +137,7 @@ final class ClassicWidgetDetails {
         if (missing.isEmpty()) {
             return;
         }
-        if (isPresent(workspace, occupied, sheet.path + ".mcmeta")) {
+        if (workspace.isPresent(occupied, sheet.path + ".mcmeta")) {
             workspace.warn("GUI 小部件 " + sheet.path + "：无法安全分配旧侧车，保留旧 PNG 和侧车");
             return;
         }
@@ -162,30 +157,12 @@ final class ClassicWidgetDetails {
                     // GUI 元数据采用逻辑尺寸，高清包只缩放像素矩形。
                     String metadata = "{\"gui\":{\"scaling\":{\"type\":\"nine_slice\",\"width\":" + sprite.width
                             + ",\"height\":" + sprite.height + ",\"border\":" + sprite.border + "}}}\n";
-                    Files.write(workspace.path(target + ".mcmeta"), metadata.getBytes(StandardCharsets.UTF_8),
-                            StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE);
+                    workspace.writeNewText(target + ".mcmeta", metadata);
                 }
             }
         } finally {
             image.flush();
         }
-    }
-
-    private static boolean isPresent(UpgradeWorkspace workspace, Set<String> occupied, String path) throws IOException {
-        return occupied.contains(fold(path)) || Files.exists(workspace.path(path), LinkOption.NOFOLLOW_LINKS);
-    }
-
-    private static boolean hasOccupiedParent(Set<String> occupied, String target) {
-        for (int slash = target.lastIndexOf('/'); slash >= 0; slash = target.lastIndexOf('/', slash - 1)) {
-            if (occupied.contains(fold(target.substring(0, slash)))) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    private static String fold(String path) {
-        return path.toLowerCase(Locale.ROOT);
     }
 
     private static final class Sheet {
