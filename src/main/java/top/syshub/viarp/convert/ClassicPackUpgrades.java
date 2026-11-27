@@ -119,7 +119,7 @@ final class ClassicPackUpgrades {
                 upgradeGlintAndSmithing(workspace);
                 break;
             case 14:
-                warnFile(workspace, 14, VANILLA + "textures/gui/title/minecraft.png", "主菜单 Logo 图块布局已变化，需人工调整坐标");
+                ClassicLogoUpgrade.apply(workspace, 14);
                 warnFile(workspace, 14, "assets/realms/textures/gui/realms/invite_icon.png", "Realms 邀请图块布局已变化，需人工调整坐标");
                 break;
             case 15:
