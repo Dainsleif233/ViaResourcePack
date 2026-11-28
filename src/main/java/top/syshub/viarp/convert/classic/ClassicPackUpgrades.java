@@ -59,8 +59,11 @@ public final class ClassicPackUpgrades {
         }
         switch (entered.major()) {
             case 2:
+                upgradeArrowTextures(workspace);
+                ClassicBossBarUpgrade.apply(workspace);
                 ClassicClockTextures.apply(workspace);
                 upgradeModels(workspace);
+                ClassicFireBlockUpgrade.apply(workspace);
                 ClassicSoundUpgrades.migrateLegacyFiles(workspace);
                 ClassicSoundUpgrades.migrateEvents(workspace, 2);
                 break;
@@ -200,6 +203,25 @@ public final class ClassicPackUpgrades {
         result.put("predicate", predicates);
         result.put("model", model);
         return result;
+    }
+
+    private static void upgradeArrowTextures(UpgradeWorkspace workspace) throws IOException {
+        Set<String> files = new HashSet<String>(workspace.files());
+        Set<String> occupied = workspace.foldedFiles();
+        Map<String, String> moves = new LinkedHashMap<String, String>();
+        for (String file : files) {
+            if (file.endsWith("/textures/entity/arrow.png") || file.endsWith("/textures/entity/arrow.png.mcmeta")) {
+                String target = file.replace("/textures/entity/arrow.", "/textures/entity/projectiles/arrow.");
+                if (workspace.isPresent(occupied, target)) {
+                    workspace.warnFormat(2, file, "已有新名箭矢纹理或侧车，保留两套文件");
+                } else {
+                    moves.put(file, target);
+                }
+            }
+        }
+        if (!moves.isEmpty()) {
+            workspace.moveFiles(moves);
+        }
     }
 
     private static Map<String, String> renameEarlyTextures(UpgradeWorkspace workspace, List<String> files)

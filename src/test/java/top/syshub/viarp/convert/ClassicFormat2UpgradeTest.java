@@ -1,0 +1,210 @@
+/*
+ * ViaResourcePack — automatic resource pack version conversion for Fabric clients.
+ * Copyright (C) 2026 Dainsleif
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+package top.syshub.viarp.convert;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.awt.image.BufferedImage;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Map;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import top.syshub.viarp.json.Json;
+import top.syshub.viarp.json.JsonAccess;
+import top.syshub.viarp.pack.PackFormat;
+
+class ClassicFormat2UpgradeTest {
+
+    private static final String ARROW_OLD = "assets/minecraft/textures/entity/arrow.png";
+    private static final String ARROW_NEW = "assets/minecraft/textures/entity/projectiles/arrow.png";
+    private static final String ICONS = "assets/minecraft/textures/gui/icons.png";
+    private static final String BARS = "assets/minecraft/textures/gui/bars.png";
+    private static final String CLOCK_MODEL = "assets/minecraft/models/item/clock.json";
+    private static final String CLOCK_TEXTURE = "assets/minecraft/textures/items/clock.png";
+    private static final String FIRE_BLOCKSTATE = "assets/minecraft/blockstates/fire.json";
+
+    @TempDir
+    Path temp;
+
+    @Test
+    void migratesArrowEntityTexture() throws IOException {
+        BufferedImage image = new BufferedImage(32, 32, BufferedImage.TYPE_INT_ARGB);
+        writeImage(ARROW_OLD, image);
+
+        upgrade();
+
+        assertThat(Files.exists(temp.resolve(ARROW_OLD))).isFalse();
+        assertThat(Files.exists(temp.resolve(ARROW_NEW))).isTrue();
+    }
+
+    @Test
+    void retainsArrowIfTargetAlreadyExists() throws IOException {
+        BufferedImage img1 = new BufferedImage(32, 32, BufferedImage.TYPE_INT_ARGB);
+        BufferedImage img2 = new BufferedImage(32, 32, BufferedImage.TYPE_INT_ARGB);
+        writeImage(ARROW_OLD, img1);
+        writeImage(ARROW_NEW, img2);
+
+        List<String> warnings = upgrade();
+
+        assertThat(Files.exists(temp.resolve(ARROW_OLD))).isTrue();
+        assertThat(Files.exists(temp.resolve(ARROW_NEW))).isTrue();
+        assertThat(warnings).anyMatch(w -> w.contains("已有新名箭矢纹理"));
+    }
+
+    @Test
+    void slicesBossBarFromIconsToBars() throws IOException {
+        BufferedImage icons = new BufferedImage(256, 256, BufferedImage.TYPE_INT_ARGB);
+        // 空底框 (0, 74, 182, 5)
+        for (int y = 74; y < 79; y++) {
+            for (int x = 0; x < 182; x++) {
+                icons.setRGB(x, y, 0xFF444444);
+            }
+        }
+        // 满血条 (0, 79, 182, 5)
+        for (int y = 79; y < 84; y++) {
+            for (int x = 0; x < 182; x++) {
+                icons.setRGB(x, y, 0xFFFF00FF);
+            }
+        }
+        writeImage(ICONS, icons);
+
+        upgrade();
+
+        assertThat(Files.exists(temp.resolve(BARS))).isTrue();
+        UpgradePng.Png barsInfo = UpgradePng.dimensions(temp.resolve(BARS));
+        assertThat(barsInfo.width).isEqualTo(256);
+        assertThat(barsInfo.height).isEqualTo(256);
+
+        BufferedImage bars = UpgradePng.scaledSheet(temp.resolve(BARS), 256, 256);
+        // 第 0 行背景 (y = 0..4) 与填充 (y = 5..9)
+        assertThat(bars.getRGB(10, 2)).isEqualTo(0xFF444444);
+        assertThat(bars.getRGB(10, 7)).isEqualTo(0xFFFF00FF);
+        // 第 5 行背景 (y = 50..54) 与填充 (y = 55..59)
+        assertThat(bars.getRGB(10, 52)).isEqualTo(0xFF444444);
+        assertThat(bars.getRGB(10, 57)).isEqualTo(0xFFFF00FF);
+    }
+
+    @Test
+    void supportsHdScalingBossBar() throws IOException {
+        int s = 2; // 512x512 高清
+        BufferedImage icons = new BufferedImage(256 * s, 256 * s, BufferedImage.TYPE_INT_ARGB);
+        for (int y = 74 * s; y < 79 * s; y++) {
+            for (int x = 0; x < 182 * s; x++) {
+                icons.setRGB(x, y, 0xFF333333);
+            }
+        }
+        writeImage(ICONS, icons);
+
+        upgrade();
+
+        UpgradePng.Png barsInfo = UpgradePng.dimensions(temp.resolve(BARS));
+        assertThat(barsInfo.width).isEqualTo(512);
+        assertThat(barsInfo.height).isEqualTo(512);
+    }
+
+    @Test
+    void upgradesCustomClockRootModelAndGeneratesOverrides() throws IOException {
+        // 64 帧纵向条 (16x1024)
+        BufferedImage strip = new BufferedImage(16, 16 * 64, BufferedImage.TYPE_INT_ARGB);
+        for (int frame = 0; frame < 64; frame++) {
+            for (int y = frame * 16; y < (frame + 1) * 16; y++) {
+                for (int x = 0; x < 16; x++) {
+                    strip.setRGB(x, y, 0xFF000000 | (frame << 16));
+                }
+            }
+        }
+        writeImage(CLOCK_TEXTURE, strip);
+
+        // 自定义根模型
+        String customModel = "{\"parent\":\"builtin/clock\",\"textures\":{\"layer0\":\"items/clock\"}}";
+        writeText(CLOCK_MODEL, customModel);
+
+        upgrade();
+
+        // 验证纹理拆分成功
+        assertThat(Files.exists(temp.resolve("assets/minecraft/textures/items/clock_00.png"))).isTrue();
+        assertThat(Files.exists(temp.resolve("assets/minecraft/textures/items/clock_63.png"))).isTrue();
+
+        // 验证根模型 parent 被改写为 item/generated 并注入 65 个 overrides
+        String upgradedJson = new String(Files.readAllBytes(temp.resolve(CLOCK_MODEL)), StandardCharsets.UTF_8);
+        Map<String, Object> root = Json.parseObject(upgradedJson);
+        assertThat(root.get("parent")).isEqualTo("item/generated");
+        List<?> overrides = JsonAccess.array(root, "overrides");
+        assertThat(overrides).hasSize(65);
+
+        // 验证子帧模型生成成功
+        assertThat(Files.exists(temp.resolve("assets/minecraft/models/item/clock_00.json"))).isTrue();
+        assertThat(Files.exists(temp.resolve("assets/minecraft/models/item/clock_63.json"))).isTrue();
+    }
+
+    @Test
+    void cleansFireBlockStateLegacyProperties() throws IOException {
+        String legacyFire = "{\"variants\":{\"age=0,alt=false,east=false,flip=false,north=false,south=false,upper=1,west=false\":{\"model\":\"fire_floor0\"},"
+                + "\"age=0,alt=true,east=false,flip=true,north=false,south=false,upper=0,west=false\":{\"model\":\"fire_floor1\"}}}";
+        writeText(FIRE_BLOCKSTATE, legacyFire);
+
+        upgrade();
+
+        String cleanedJson = new String(Files.readAllBytes(temp.resolve(FIRE_BLOCKSTATE)), StandardCharsets.UTF_8);
+        Map<String, Object> root = Json.parseObject(cleanedJson);
+        Map<String, Object> variants = JsonAccess.object(root.get("variants"));
+        assertThat(variants).isNotNull();
+
+        for (String key : variants.keySet()) {
+            assertThat(key).doesNotContain("flip=");
+            assertThat(key).doesNotContain("alt=");
+            assertThat(key).doesNotContain("upper=");
+            assertThat(key).contains("up=");
+        }
+
+        // upper=1 应映射为 up=true，upper=0 应映射为 up=false
+        assertThat(variants.keySet()).anyMatch(k -> k.contains("up=true"));
+        assertThat(variants.keySet()).anyMatch(k -> k.contains("up=false"));
+    }
+
+    private void writeImage(String relative, BufferedImage image) throws IOException {
+        Path target = temp.resolve(relative);
+        Files.createDirectories(target.getParent());
+        UpgradePng.writeNew(target, image);
+        writeMcmeta();
+    }
+
+    private void writeText(String relative, String text) throws IOException {
+        Path target = temp.resolve(relative);
+        Files.createDirectories(target.getParent());
+        Files.write(target, text.getBytes(StandardCharsets.UTF_8));
+        writeMcmeta();
+    }
+
+    private void writeMcmeta() throws IOException {
+        Path mcmeta = temp.resolve("pack.mcmeta");
+        if (!Files.exists(mcmeta)) {
+            Files.write(mcmeta, "{\"pack\":{\"pack_format\":1,\"description\":\"test\"}}".getBytes(StandardCharsets.UTF_8));
+        }
+    }
+
+    private List<String> upgrade() throws IOException {
+        return ResourcePackUpgrader.upgrade(temp, PackInput.inspect(temp, false), PackFormat.of(2), false);
+    }
+}
