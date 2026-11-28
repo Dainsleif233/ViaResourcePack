@@ -19,6 +19,7 @@ package top.syshub.viarp.json;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -41,8 +42,12 @@ import java.util.Map;
  */
 public final class Json {
 
+    private static final int MAX_INPUT_CHARS = 4 * 1024 * 1024;
     private static final int MAX_CONTAINER_DEPTH = 96;
-    private static final int MAX_EXACT_NUMBER_LENGTH = 512;
+    private static final int MAX_NUMBER_LENGTH = 512;
+    private static final int MAX_PRETTY_DEPTH = 16;
+    private static final int MAX_PRETTY_CHARS = 1024 * 1024;
+    private static final int MAX_OUTPUT_CHARS = 32 * 1024 * 1024;
 
     private final String text;
     private final boolean rejectDuplicateKeys;
@@ -65,6 +70,9 @@ public final class Json {
         String text = raw;
         if (!text.isEmpty() && text.charAt(0) == '\uFEFF') {
             text = text.substring(1);
+        }
+        if (text.length() > MAX_INPUT_CHARS) {
+            throw new JsonException("JSON input exceeds " + MAX_INPUT_CHARS + " characters");
         }
         Json json = new Json(text, rejectDuplicateKeys);
         json.skipWhitespace();
@@ -212,6 +220,10 @@ public final class Json {
                 return out.toString();
             }
             if (c != '\\') {
+                if (c < 0x20) {
+                    pos--;
+                    throw error("unescaped control character in string");
+                }
                 out.append(c);
                 continue;
             }
@@ -248,13 +260,16 @@ public final class Json {
                     if (pos + 4 > text.length()) {
                         throw error("truncated \\u escape");
                     }
-                    String hex = text.substring(pos, pos + 4);
-                    pos += 4;
-                    try {
-                        out.append((char) Integer.parseInt(hex, 16));
-                    } catch (NumberFormatException e) {
-                        throw error("invalid \\u escape: " + hex);
+                    int code = 0;
+                    for (int i = 0; i < 4; i++) {
+                        int digit = hexDigit(text.charAt(pos + i));
+                        if (digit < 0) {
+                            throw error("invalid \\u escape: " + text.substring(pos, pos + 4));
+                        }
+                        code = (code << 4) | digit;
                     }
+                    pos += 4;
+                    out.append((char) code);
                     break;
                 default:
                     throw error("invalid escape: \\" + esc);
@@ -264,43 +279,93 @@ public final class Json {
 
     private Object readNumber() throws JsonException {
         int start = pos;
-        if (peek() == '-' || peek() == '+') {
+        if (peek() == '-') {
             pos++;
         }
-        boolean floating = false;
-        while (pos < text.length()) {
-            char c = text.charAt(pos);
-            if (c >= '0' && c <= '9') {
-                pos++;
-            } else if (c == '.' || c == 'e' || c == 'E' || c == '+' || c == '-') {
-                floating = floating || c == '.' || c == 'e' || c == 'E';
-                pos++;
-            } else {
-                break;
-            }
-        }
-        if (rejectDuplicateKeys && pos - start > MAX_EXACT_NUMBER_LENGTH) {
-            throw error("number exceeds " + MAX_EXACT_NUMBER_LENGTH + " characters");
-        }
-        String token = text.substring(start, pos);
-        if (token.isEmpty() || "-".equals(token) || "+".equals(token)) {
+        if (pos >= text.length()) {
             throw error("expected a value");
         }
+        char first = text.charAt(pos);
+        if (first == '0') {
+            pos++;
+            if (pos < text.length() && isDigit(text.charAt(pos))) {
+                throw error("leading zero in number");
+            }
+        } else if (first >= '1' && first <= '9') {
+            pos++;
+            while (pos < text.length() && isDigit(text.charAt(pos))) {
+                pos++;
+            }
+        } else {
+            throw error(pos == start ? "expected a value" : "invalid number");
+        }
+
+        boolean floating = false;
+        if (pos < text.length() && text.charAt(pos) == '.') {
+            floating = true;
+            pos++;
+            int fracStart = pos;
+            while (pos < text.length() && isDigit(text.charAt(pos))) {
+                pos++;
+            }
+            if (pos == fracStart) {
+                throw error("missing fraction digits in number");
+            }
+        }
+        if (pos < text.length() && (text.charAt(pos) == 'e' || text.charAt(pos) == 'E')) {
+            floating = true;
+            pos++;
+            if (pos < text.length() && (text.charAt(pos) == '+' || text.charAt(pos) == '-')) {
+                pos++;
+            }
+            int expStart = pos;
+            while (pos < text.length() && isDigit(text.charAt(pos))) {
+                pos++;
+            }
+            if (pos == expStart) {
+                throw error("missing exponent digits in number");
+            }
+        }
+        if (pos - start > MAX_NUMBER_LENGTH) {
+            throw error("number exceeds " + MAX_NUMBER_LENGTH + " characters");
+        }
+        String token = text.substring(start, pos);
         if (rejectDuplicateKeys) {
             return exactNumber(token, floating);
         }
-        try {
-            if (floating) {
-                return Double.valueOf(token);
-            }
-            return Long.valueOf(token);
-        } catch (NumberFormatException e) {
+        if (!floating && !"-0".equals(token)) {
             try {
-                return Double.valueOf(token);
-            } catch (NumberFormatException e2) {
-                throw error("invalid number: " + token);
+                return Long.valueOf(token);
+            } catch (NumberFormatException ignored) {
+                // 超出 long 范围的整数回落为 double。
             }
         }
+        try {
+            double parsed = Double.parseDouble(token);
+            if (Double.isInfinite(parsed) || Double.isNaN(parsed)) {
+                throw error("number out of double range: " + token);
+            }
+            return Double.valueOf(parsed);
+        } catch (NumberFormatException e) {
+            throw error("invalid number: " + token);
+        }
+    }
+
+    private static boolean isDigit(char c) {
+        return c >= '0' && c <= '9';
+    }
+
+    private static int hexDigit(char c) {
+        if (c >= '0' && c <= '9') {
+            return c - '0';
+        }
+        if (c >= 'a' && c <= 'f') {
+            return c - 'a' + 10;
+        }
+        if (c >= 'A' && c <= 'F') {
+            return c - 'A' + 10;
+        }
+        return -1;
     }
 
     private Number exactNumber(String token, boolean floating) throws JsonException {
@@ -336,7 +401,7 @@ public final class Json {
         return text.charAt(pos);
     }
 
-    private void skipWhitespace() {
+    private void skipWhitespace() throws JsonException {
         while (pos < text.length()) {
             char c = text.charAt(pos);
             if (c == ' ' || c == '\t' || c == '\n' || c == '\r') {
@@ -347,11 +412,21 @@ public final class Json {
                     pos++;
                 }
             } else if (c == '/' && pos + 1 < text.length() && text.charAt(pos + 1) == '*') {
+                int commentStart = pos;
                 pos += 2;
-                while (pos + 1 < text.length() && !(text.charAt(pos) == '*' && text.charAt(pos + 1) == '/')) {
+                boolean closed = false;
+                while (pos + 1 < text.length()) {
+                    if (text.charAt(pos) == '*' && text.charAt(pos + 1) == '/') {
+                        pos += 2;
+                        closed = true;
+                        break;
+                    }
                     pos++;
                 }
-                pos = Math.min(pos + 2, text.length());
+                if (!closed) {
+                    pos = commentStart;
+                    throw error("unterminated block comment");
+                }
             } else {
                 break;
             }
@@ -374,25 +449,27 @@ public final class Json {
 
     // ────────────────────────────── 写出 ──────────────────────────────
 
-    /** 把 {@link #parse} 支持的值结构写回 JSON 文本（两空格缩进）。 */
+    /** 把 {@link #parse} 支持的值结构写回 JSON 文本（默认两空格缩进；深层或大体积起切换紧凑格式防放大）。 */
     public static String write(Object value) {
         StringBuilder out = new StringBuilder();
-        writeValue(out, value, 0);
-        out.append('\n');
+        IdentityHashMap<Object, Boolean> active = new IdentityHashMap<Object, Boolean>();
+        writeValue(out, value, 0, active);
+        append(out, '\n');
         return out.toString();
     }
 
-    private static void writeValue(StringBuilder out, Object value, int indent) {
+    private static void writeValue(StringBuilder out, Object value, int indent,
+                                   IdentityHashMap<Object, Boolean> active) {
         if (value == null) {
-            out.append("null");
+            append(out, "null");
         } else if (value instanceof Map) {
-            writeObject(out, (Map<?, ?>) value, indent);
+            writeObject(out, (Map<?, ?>) value, indent, active);
         } else if (value instanceof List) {
-            writeArray(out, (List<?>) value, indent);
+            writeArray(out, (List<?>) value, indent, active);
         } else if (value instanceof String) {
             writeString(out, (String) value);
         } else if (value instanceof Boolean) {
-            out.append(value.toString());
+            append(out, value.toString());
         } else if (value instanceof Number) {
             writeNumber(out, (Number) value);
         } else {
@@ -400,99 +477,157 @@ public final class Json {
         }
     }
 
-    private static void writeObject(StringBuilder out, Map<?, ?> map, int indent) {
+    private static void writeObject(StringBuilder out, Map<?, ?> map, int indent,
+                                    IdentityHashMap<Object, Boolean> active) {
+        if (indent >= MAX_CONTAINER_DEPTH) {
+            throw new IllegalArgumentException("JSON nesting exceeds " + MAX_CONTAINER_DEPTH + " containers");
+        }
         if (map.isEmpty()) {
-            out.append("{}");
+            append(out, "{}");
             return;
         }
-        out.append("{\n");
-        boolean first = true;
-        for (Map.Entry<?, ?> entry : map.entrySet()) {
-            if (!first) {
-                out.append(",\n");
-            }
-            first = false;
-            indent(out, indent + 1);
-            writeString(out, String.valueOf(entry.getKey()));
-            out.append(": ");
-            writeValue(out, entry.getValue(), indent + 1);
+        if (active.put(map, Boolean.TRUE) != null) {
+            throw new IllegalArgumentException("Cyclic JSON object");
         }
-        out.append('\n');
-        indent(out, indent);
-        out.append('}');
+        try {
+            boolean startedPretty = shouldPretty(out, indent);
+            append(out, startedPretty ? "{\n" : "{");
+            boolean first = true;
+            for (Map.Entry<?, ?> entry : map.entrySet()) {
+                boolean pretty = shouldPretty(out, indent);
+                if (!first) {
+                    append(out, pretty ? ",\n" : ",");
+                }
+                first = false;
+                if (pretty) {
+                    indent(out, indent + 1);
+                }
+                writeString(out, String.valueOf(entry.getKey()));
+                append(out, pretty ? ": " : ":");
+                writeValue(out, entry.getValue(), indent + 1, active);
+            }
+            if (startedPretty && shouldPretty(out, indent)) {
+                append(out, '\n');
+                indent(out, indent);
+            }
+            append(out, '}');
+        } finally {
+            active.remove(map);
+        }
     }
 
-    private static void writeArray(StringBuilder out, List<?> list, int indent) {
+    private static void writeArray(StringBuilder out, List<?> list, int indent,
+                                   IdentityHashMap<Object, Boolean> active) {
+        if (indent >= MAX_CONTAINER_DEPTH) {
+            throw new IllegalArgumentException("JSON nesting exceeds " + MAX_CONTAINER_DEPTH + " containers");
+        }
         if (list.isEmpty()) {
-            out.append("[]");
+            append(out, "[]");
             return;
         }
-        out.append("[\n");
-        for (int i = 0; i < list.size(); i++) {
-            if (i > 0) {
-                out.append(",\n");
-            }
-            indent(out, indent + 1);
-            writeValue(out, list.get(i), indent + 1);
+        if (active.put(list, Boolean.TRUE) != null) {
+            throw new IllegalArgumentException("Cyclic JSON array");
         }
-        out.append('\n');
-        indent(out, indent);
-        out.append(']');
+        try {
+            boolean startedPretty = shouldPretty(out, indent);
+            append(out, startedPretty ? "[\n" : "[");
+            for (int i = 0; i < list.size(); i++) {
+                boolean pretty = shouldPretty(out, indent);
+                if (i > 0) {
+                    append(out, pretty ? ",\n" : ",");
+                }
+                if (pretty) {
+                    indent(out, indent + 1);
+                }
+                writeValue(out, list.get(i), indent + 1, active);
+            }
+            if (startedPretty && shouldPretty(out, indent)) {
+                append(out, '\n');
+                indent(out, indent);
+            }
+            append(out, ']');
+        } finally {
+            active.remove(list);
+        }
     }
 
     private static void writeNumber(StringBuilder out, Number number) {
         if (number instanceof Double || number instanceof Float) {
             double d = number.doubleValue();
+            if (Double.isNaN(d) || Double.isInfinite(d)) {
+                throw new IllegalArgumentException("Non-finite JSON number: " + d);
+            }
             // (double) Long.MAX_VALUE 会舍入到 2^63；用上界开区间避免饱和截断，也不要把负零写成整数。
             if (d >= -0x1.0p63 && d < 0x1.0p63 && d == Math.rint(d)
                     && Double.doubleToRawLongBits(d) != Long.MIN_VALUE) {
-                out.append((long) d);
+                append(out, Long.toString((long) d));
                 return;
             }
         }
-        out.append(number.toString());
+        append(out, number.toString());
     }
 
     private static void writeString(StringBuilder out, String value) {
-        out.append('"');
+        append(out, '"');
         for (int i = 0; i < value.length(); i++) {
             char c = value.charAt(i);
             switch (c) {
                 case '"':
-                    out.append("\\\"");
+                    append(out, "\\\"");
                     break;
                 case '\\':
-                    out.append("\\\\");
+                    append(out, "\\\\");
                     break;
                 case '\b':
-                    out.append("\\b");
+                    append(out, "\\b");
                     break;
                 case '\f':
-                    out.append("\\f");
+                    append(out, "\\f");
                     break;
                 case '\n':
-                    out.append("\\n");
+                    append(out, "\\n");
                     break;
                 case '\r':
-                    out.append("\\r");
+                    append(out, "\\r");
                     break;
                 case '\t':
-                    out.append("\\t");
+                    append(out, "\\t");
                     break;
                 default:
                     if (c < 0x20) {
-                        out.append(String.format("\\u%04x", (int) c));
+                        append(out, String.format("\\u%04x", (int) c));
                     } else {
-                        out.append(c);
+                        append(out, c);
                     }
             }
         }
-        out.append('"');
+        append(out, '"');
+    }
+
+    private static boolean shouldPretty(StringBuilder out, int indent) {
+        return indent < MAX_PRETTY_DEPTH && out.length() < MAX_PRETTY_CHARS;
     }
 
     private static void indent(StringBuilder out, int level) {
+        checkOutputBudget(out, level * 2);
         for (int i = 0; i < level; i++) {
             out.append("  ");
+        }
+    }
+
+    private static void append(StringBuilder out, char c) {
+        checkOutputBudget(out, 1);
+        out.append(c);
+    }
+
+    private static void append(StringBuilder out, String s) {
+        checkOutputBudget(out, s.length());
+        out.append(s);
+    }
+
+    private static void checkOutputBudget(StringBuilder out, int extra) {
+        if (extra > MAX_OUTPUT_CHARS - out.length()) {
+            throw new IllegalArgumentException("JSON output exceeds " + MAX_OUTPUT_CHARS + " characters");
         }
     }
 }

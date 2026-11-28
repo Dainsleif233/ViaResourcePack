@@ -46,6 +46,7 @@ public final class GameVersion {
 
     private static final Charset UTF_8 = Charset.forName("UTF-8");
     private static final String RESOURCE = "/version.json";
+    private static final int MAX_VERSION_BYTES = 1024 * 1024;
 
     private static volatile GameVersion current;
 
@@ -153,6 +154,10 @@ public final class GameVersion {
             byte[] buffer = new byte[4096];
             int read;
             while ((read = in.read(buffer)) > 0) {
+                if (read > MAX_VERSION_BYTES - out.size()) {
+                    ViaRpLog.warn("{} exceeds {} bytes", RESOURCE, MAX_VERSION_BYTES);
+                    return null;
+                }
                 out.write(buffer, 0, read);
             }
             return new String(out.toByteArray(), UTF_8);

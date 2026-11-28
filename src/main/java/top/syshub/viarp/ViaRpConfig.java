@@ -17,7 +17,9 @@
  */
 package top.syshub.viarp;
 
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
@@ -38,6 +40,7 @@ import top.syshub.viarp.json.Json;
 public final class ViaRpConfig {
 
     private static final String FILE_NAME = "config.json";
+    private static final int MAX_CONFIG_BYTES = 64 * 1024;
 
     private static volatile ViaRpConfig instance;
 
@@ -95,7 +98,7 @@ public final class ViaRpConfig {
             return defaults;
         }
         try {
-            Map<String, Object> root = Json.parseObject(PathIo.readString(file));
+            Map<String, Object> root = Json.parseObject(readConfigText(file));
             return new ViaRpConfig(
                     bool(root, "enabled", defaults.enabled),
                     bool(root, "convertLocalPacks", defaults.convertLocalPacks),
@@ -147,6 +150,21 @@ public final class ViaRpConfig {
         root.put("onlyConvertEnabledPacks", Boolean.valueOf(onlyConvertEnabledPacks));
         root.put("verbose", Boolean.valueOf(verbose));
         return Json.write(root);
+    }
+
+    private static String readConfigText(Path file) throws IOException {
+        try (InputStream input = Files.newInputStream(file, LinkOption.NOFOLLOW_LINKS)) {
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            byte[] buffer = new byte[4096];
+            int count;
+            while ((count = input.read(buffer)) != -1) {
+                if (count > MAX_CONFIG_BYTES - out.size()) {
+                    throw new IOException("Config file exceeds " + MAX_CONFIG_BYTES + " bytes");
+                }
+                out.write(buffer, 0, count);
+            }
+            return PathIo.stripBom(new String(out.toByteArray(), StandardCharsets.UTF_8));
+        }
     }
 
     private static boolean bool(Map<String, Object> root, String key, boolean fallback) {
