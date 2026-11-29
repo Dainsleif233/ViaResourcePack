@@ -47,6 +47,8 @@ a. 读取 ZIP/目录原始相对路径，以 `Locale.ROOT` 做 ASCII 小写计�
 
 b. 作为同一批计划更新资源 ID：例如模型父引用、纹理引用、方块状态 `model`、`sounds.json` 的事件 ID/音频 ID，以及 `pack.mcmeta.language` 的 locale 键；不要把 JSON 语言文本、树内任意 key、大小写有意义的 mod 字段、regex、显示名称小写。`en_US.lang`→`en_us.lang` 可由 1.9 与 [1.12.2 JAR](https://piston-data.mojang.com/v1/objects/0f275bc1547d01fa5f56ba34bdc87d981ee12daf/client.jar) 验证。贴图元数据 `.png.mcmeta` 与 PNG 一起迁移，保留动画/采样字段。
 
+c. 潜影贝实体贴图：1.9/1.10 的单一默认贴图 `textures/entity/shulker/endergolem.png` 在 1.11 重构为 16 色独立的 `textures/entity/shulker/shulker_<color>.png`（紫色经典款对应 `shulker_purple.png`）。当旧包提供了 `endergolem.png` 且未显式提供 `shulker_purple.png` 时，复制生成 `shulker_purple.png`（含侧车 `.mcmeta`）并保留原文件，兼顾 1.11+ 显示与多版本向后兼容。
+
 ### 3→4：把 flatten 当成类型化重写，不当成字符串替换
 
 用 1.12.2 与 [1.13 JAR](https://piston-data.mojang.com/v1/objects/c0b970952cdd279912da384cdbfc0c26e6c6090b/client.jar) 的实物对，不把 [Wiki 1.13 资源文件变更表](https://minecraft.wiki/w/Java_Edition_1.13/Resource_pack_changes) 直接作为未经审核的数据资产。下面路径均相对 `assets/minecraft/`，显式给出资源类型；搬迁表不表示所有同名字符串都可以替换。

@@ -52,6 +52,8 @@ public final class ClassicPackUpgrades {
                 break;
             case 3:
                 lowercaseAssets(workspace);
+                copyTexture(workspace, 3, VANILLA + "textures/entity/shulker/endergolem.png",
+                        VANILLA + "textures/entity/shulker/shulker_purple.png");
                 break;
             case 4:
                 ClassicFlattenUpgrade.apply(workspace);
