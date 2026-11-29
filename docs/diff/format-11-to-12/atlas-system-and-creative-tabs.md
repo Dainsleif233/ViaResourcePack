@@ -84,9 +84,15 @@ private static void upgradeAtlas(UpgradeWorkspace workspace) throws IOException 
 ```
 同时，选中标签页不再使用整数 ID，改为直接持有 `CreativeModeTab` 对象引用（`selectedTab = CreativeModeTabs.getDefaultTab()`）。
 
-### 2.2 影响与应对
-- **贴图排版**：原本为 28px 宽度设计的 `textures/gui/container/creative_inventory/tabs.png` 自定义切图，在 1.19.3 客户端以 26px 步长绘制时可能产生 2px 的错位或边缘溢出；
-- **ViaResourcePack 应对**：由于各创作者对该大图的留白与边框绘制风格迥异，自动切除或缩放极易造成重叠或模糊变形；转换器遵循精简诊断原则，旧资源包中的 tabs.png 按原样保留，不再输出格式警告。
+### 2.2 破坏性错位表现与自动化重排（ClassicCreativeTabsUpgrade）
+- **破坏性错位分析**：
+  若旧版 28px 标签页直接在 1.19.3 中读取，由于列步长从 28px 变为 26px，第 0 列仅被裁切右侧 2px，但从第 1 列起将产生 2px、4px...至第 6 列高达 12px 的严重向左累计偏移，各标签互相重叠吞噬；
+- **ViaResourcePack 自动化重排实现**：
+  在 `ClassicPackUpgrades.java` 格式 12 节点中新增调用 `ClassicCreativeTabsUpgrade.apply(workspace)`：
+  1. **布局精准识别**：新版 26px 布局下 7 列标签页止于 x=181，而在旧版 28px 布局下第 6 列跨越 [168..195]。算法采样探测 `[186*s..192*s]` 区域是否存在实体像素，精准判断是否为旧版 28px 布局，杜绝二次重复切图；
+  2. **对称 3-Slice 重排**：每个标签页（宽 28s）以中心轴对称，跳过中心 2s 填充区域，左半部 13s（保留 0..13s）与右半部 13s（保留 15s..28s）无损保留两侧圆角与阴影外框，重新绘制于新坐标 `col * 26 * s`；
+  3. **滚动条与背景继承**：右侧滚动条（232..255）与下半部分背景（y >= 128s）原样无损继承，并在写出前清理 [182..231] 冗余像素；
+  4. **全倍率自适应**：以 `s = width / 256` 为倍率因子，原生兼容 32x、64x、128x 等任意高清材质包。
 
 ---
 

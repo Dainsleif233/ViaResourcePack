@@ -75,6 +75,7 @@ public final class ClassicPackUpgrades {
                 copyTexture(workspace, 11, REALMS_CHECKMARK, GUI_CHECKMARK);
                 break;
             case 12:
+                ClassicCreativeTabsUpgrade.apply(workspace);
                 upgradeAtlas(workspace);
                 break;
             case 13:
