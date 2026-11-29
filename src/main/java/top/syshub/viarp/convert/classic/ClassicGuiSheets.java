@@ -15,9 +15,16 @@ final class ClassicGuiSheets {
 
     private static final String GUI = "assets/minecraft/textures/gui/";
     private static final String SPRITES = GUI + "sprites/";
-    private static final int EDGE = 256;
-    private static final String[] SHEETS = { "bars", "advancements/widgets", "advancements/tabs",
-            "container/beacon", "container/creative_inventory/tabs", "container/horse" };
+    private static final String[] SHEETS = {
+            "bars", "advancements/widgets", "advancements/tabs",
+            "container/beacon", "container/creative_inventory/tabs", "container/horse",
+            "container/furnace", "container/blast_furnace", "container/smoker",
+            "container/brewing_stand", "container/anvil", "container/grindstone",
+            "container/smithing", "container/cartography_table", "container/stonecutter",
+            "container/loom", "container/enchanting_table", "container/inventory",
+            "container/villager2", "container/villager", "container/bundle",
+            "container/gamemode_switcher", "container/stats_icons"
+    };
 
     private ClassicGuiSheets() {
     }
@@ -39,13 +46,32 @@ final class ClassicGuiSheets {
             }
             // Windows 也只读取实际路径为原版 ID 的输入，不把大写别名视为原版路径。
             if (files.contains(source)) {
-                writeMissingSprites(workspace, occupied, source, sprites(sheet));
+                writeMissingSprites(workspace, occupied, source, sheet, sprites(sheet));
             }
         }
     }
 
+    private static int baseWidth(String sheet) {
+        if ("container/villager".equals(sheet) || "container/villager2".equals(sheet)) {
+            return 512;
+        }
+        if ("container/bundle".equals(sheet) || "container/gamemode_switcher".equals(sheet)
+                || "container/stats_icons".equals(sheet)) {
+            return 128;
+        }
+        return 256;
+    }
+
+    private static int baseHeight(String sheet) {
+        if ("container/bundle".equals(sheet) || "container/gamemode_switcher".equals(sheet)
+                || "container/stats_icons".equals(sheet)) {
+            return 128;
+        }
+        return 256;
+    }
+
     private static void writeMissingSprites(UpgradeWorkspace workspace, Set<String> occupied, String source,
-                                            List<Sprite> sprites) throws IOException {
+                                            String sheet, List<Sprite> sprites) throws IOException {
         List<Sprite> missing = new ArrayList<Sprite>();
         for (Sprite sprite : sprites) {
             String target = SPRITES + sprite.id + ".png";
@@ -65,29 +91,33 @@ final class ClassicGuiSheets {
             workspace.warn("Format 16 [" + source + "] cannot safely allocate legacy sidecar to individual sprites; retaining legacy PNG and sidecar");
             return;
         }
-        BufferedImage sheet;
+        int baseWidth = baseWidth(sheet);
+        int baseHeight = baseHeight(sheet);
+        BufferedImage sheetImg;
         try {
-            sheet = UpgradePng.scaledSheet(workspace.path(source), EDGE, EDGE);
+            sheetImg = UpgradePng.scaledSheet(workspace.path(source), baseWidth, baseHeight);
         } catch (IOException ex) {
             workspace.warn("Format 16 [" + source + "] cannot split legacy PNG; retaining legacy image (" + ex.getMessage() + ")");
             return;
         }
         try {
-            int scale = sheet.getWidth() / EDGE;
+            int scale = sheetImg.getWidth() / baseWidth;
             for (Sprite sprite : missing) {
                 String target = SPRITES + sprite.id + ".png";
-                BufferedImage cut = sheet.getSubimage(sprite.x * scale, sprite.y * scale,
+                BufferedImage cut = sheetImg.getSubimage(sprite.x * scale, sprite.y * scale,
                         sprite.width * scale, sprite.height * scale);
                 UpgradePng.writeNew(workspace.path(target), cut);
+                occupied.add(UpgradeWorkspace.fold(target));
                 if (sprite.border != 0) {
                     // 九宫格是逻辑尺寸，不乘高清纹理的像素倍率。
                     String metadata = "{\"gui\":{\"scaling\":{\"type\":\"nine_slice\",\"width\":" + sprite.width
                             + ",\"height\":" + sprite.height + ",\"border\":" + sprite.border + "}}}\n";
                     workspace.writeNewText(target + ".mcmeta", metadata);
+                    occupied.add(UpgradeWorkspace.fold(target + ".mcmeta"));
                 }
             }
         } finally {
-            sheet.flush();
+            sheetImg.flush();
         }
     }
 
@@ -124,6 +154,100 @@ final class ClassicGuiSheets {
                 sprites.add(new Sprite("container/horse/armor_slot", 0, 220, 18, 18));
                 sprites.add(new Sprite("container/horse/saddle_slot", 18, 220, 18, 18));
                 sprites.add(new Sprite("container/horse/llama_armor_slot", 36, 220, 18, 18));
+                break;
+            case "container/furnace":
+                sprites.add(new Sprite("container/furnace/lit_progress", 176, 0, 14, 14));
+                sprites.add(new Sprite("container/furnace/burn_progress", 176, 14, 24, 16));
+                break;
+            case "container/blast_furnace":
+                sprites.add(new Sprite("container/blast_furnace/lit_progress", 176, 0, 14, 14));
+                sprites.add(new Sprite("container/blast_furnace/burn_progress", 176, 14, 24, 16));
+                break;
+            case "container/smoker":
+                sprites.add(new Sprite("container/smoker/lit_progress", 176, 0, 14, 14));
+                sprites.add(new Sprite("container/smoker/burn_progress", 176, 14, 24, 16));
+                break;
+            case "container/brewing_stand":
+                sprites.add(new Sprite("container/brewing_stand/fuel_length", 176, 29, 18, 4));
+                sprites.add(new Sprite("container/brewing_stand/brew_progress", 176, 0, 9, 28));
+                sprites.add(new Sprite("container/brewing_stand/bubbles", 185, 0, 12, 29));
+                break;
+            case "container/anvil":
+                sprites.add(new Sprite("container/anvil/text_field", 0, 166, 110, 16));
+                sprites.add(new Sprite("container/anvil/text_field_disabled", 0, 182, 110, 16));
+                sprites.add(new Sprite("container/anvil/error", 176, 0, 28, 21));
+                break;
+            case "container/grindstone":
+                sprites.add(new Sprite("container/grindstone/error", 176, 0, 28, 21));
+                break;
+            case "container/smithing":
+                sprites.add(new Sprite("container/smithing/error", 176, 0, 28, 21));
+                break;
+            case "container/cartography_table":
+                sprites.add(new Sprite("container/cartography_table/error", 226, 132, 28, 21));
+                sprites.add(new Sprite("container/cartography_table/scaled_map", 176, 66, 66, 66));
+                sprites.add(new Sprite("container/cartography_table/duplicated_map", 176, 132, 50, 66));
+                sprites.add(new Sprite("container/cartography_table/map", 176, 0, 66, 66));
+                sprites.add(new Sprite("container/cartography_table/locked", 52, 214, 10, 14));
+                break;
+            case "container/stonecutter":
+                sprites.add(new Sprite("container/stonecutter/scroller", 176, 0, 12, 15));
+                sprites.add(new Sprite("container/stonecutter/scroller_disabled", 188, 0, 12, 15));
+                sprites.add(new Sprite("container/stonecutter/recipe", 0, 166, 16, 18));
+                sprites.add(new Sprite("container/stonecutter/recipe_selected", 0, 184, 16, 18));
+                sprites.add(new Sprite("container/stonecutter/recipe_highlighted", 0, 202, 16, 18));
+                break;
+            case "container/loom":
+                sprites.add(new Sprite("container/loom/banner_slot", 176, 0, 16, 16));
+                sprites.add(new Sprite("container/loom/dye_slot", 192, 0, 16, 16));
+                sprites.add(new Sprite("container/loom/pattern_slot", 208, 0, 16, 16));
+                sprites.add(new Sprite("container/loom/scroller", 232, 0, 12, 15));
+                sprites.add(new Sprite("container/loom/scroller_disabled", 244, 0, 12, 15));
+                sprites.add(new Sprite("container/loom/pattern", 0, 166, 14, 14));
+                sprites.add(new Sprite("container/loom/pattern_selected", 0, 180, 14, 14));
+                sprites.add(new Sprite("container/loom/pattern_highlighted", 0, 194, 14, 14));
+                sprites.add(new Sprite("container/loom/error", 176, 17, 17, 16));
+                break;
+            case "container/enchanting_table":
+                sprites.add(new Sprite("container/enchanting_table/enchantment_slot", 0, 166, 108, 19));
+                sprites.add(new Sprite("container/enchanting_table/enchantment_slot_disabled", 0, 185, 108, 19));
+                sprites.add(new Sprite("container/enchanting_table/enchantment_slot_highlighted", 0, 204, 108, 19));
+                sprites.add(new Sprite("container/enchanting_table/level_1", 0, 223, 16, 16));
+                sprites.add(new Sprite("container/enchanting_table/level_2", 16, 223, 16, 16));
+                sprites.add(new Sprite("container/enchanting_table/level_3", 32, 223, 16, 16));
+                sprites.add(new Sprite("container/enchanting_table/level_1_disabled", 0, 239, 16, 16));
+                sprites.add(new Sprite("container/enchanting_table/level_2_disabled", 16, 239, 16, 16));
+                sprites.add(new Sprite("container/enchanting_table/level_3_disabled", 32, 239, 16, 16));
+                break;
+            case "container/inventory":
+                sprites.add(new Sprite("hud/effect_background", 141, 166, 24, 24));
+                sprites.add(new Sprite("hud/effect_background_ambient", 165, 166, 24, 24));
+                sprites.add(new Sprite("container/inventory/effect_background_large", 0, 166, 120, 32));
+                sprites.add(new Sprite("container/inventory/effect_background_small", 0, 198, 32, 32));
+                break;
+            case "container/villager":
+            case "container/villager2":
+                addVillagerSprites(sprites);
+                break;
+            case "container/bundle":
+                sprites.add(new Sprite("container/bundle/blocked_slot", 0, 40, 18, 20));
+                sprites.add(new Sprite("container/bundle/slot", 0, 0, 18, 20));
+                break;
+            case "container/gamemode_switcher":
+                sprites.add(new Sprite("gamemode_switcher/slot", 0, 75, 26, 26));
+                sprites.add(new Sprite("gamemode_switcher/selection", 26, 75, 26, 26));
+                break;
+            case "container/stats_icons":
+                sprites.add(new Sprite("container/slot", 0, 0, 18, 18));
+                sprites.add(new Sprite("statistics/block_mined", 54, 18, 18, 18));
+                sprites.add(new Sprite("statistics/item_broken", 72, 18, 18, 18));
+                sprites.add(new Sprite("statistics/item_crafted", 18, 18, 18, 18));
+                sprites.add(new Sprite("statistics/item_used", 36, 18, 18, 18));
+                sprites.add(new Sprite("statistics/item_picked_up", 90, 18, 18, 18));
+                sprites.add(new Sprite("statistics/item_dropped", 108, 18, 18, 18));
+                sprites.add(new Sprite("statistics/header", 0, 18, 18, 18));
+                sprites.add(new Sprite("statistics/sort_up", 36, 0, 18, 18));
+                sprites.add(new Sprite("statistics/sort_down", 18, 0, 18, 18));
                 break;
             default:
                 throw new AssertionError(sheet);
@@ -173,6 +297,18 @@ final class ClassicGuiSheets {
         }
         sprites.add(new Sprite(prefix + "scroller", 232, 0, 12, 15));
         sprites.add(new Sprite(prefix + "scroller_disabled", 244, 0, 12, 15));
+    }
+
+    private static void addVillagerSprites(List<Sprite> sprites) {
+        sprites.add(new Sprite("container/villager/out_of_stock", 311, 0, 28, 21));
+        sprites.add(new Sprite("container/villager/experience_bar_background", 0, 186, 102, 5));
+        sprites.add(new Sprite("container/villager/experience_bar_current", 0, 191, 102, 5));
+        sprites.add(new Sprite("container/villager/experience_bar_result", 0, 181, 102, 5));
+        sprites.add(new Sprite("container/villager/scroller", 0, 199, 6, 27));
+        sprites.add(new Sprite("container/villager/scroller_disabled", 6, 199, 6, 27));
+        sprites.add(new Sprite("container/villager/trade_arrow_out_of_stock", 25, 171, 10, 9));
+        sprites.add(new Sprite("container/villager/trade_arrow", 15, 171, 10, 9));
+        sprites.add(new Sprite("container/villager/discount_strikethrough", 0, 176, 9, 2));
     }
 
     private static final class Sprite {
