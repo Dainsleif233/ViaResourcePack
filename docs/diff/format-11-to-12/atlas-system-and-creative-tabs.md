@@ -86,10 +86,7 @@ private static void upgradeAtlas(UpgradeWorkspace workspace) throws IOException 
 
 ### 2.2 影响与应对
 - **贴图排版**：原本为 28px 宽度设计的 `textures/gui/container/creative_inventory/tabs.png` 自定义切图，在 1.19.3 客户端以 26px 步长绘制时可能产生 2px 的错位或边缘溢出；
-- **ViaResourcePack 应对**：由于各创作者对该大图的留白与边框绘制风格迥异，自动切除或缩放极易造成重叠或模糊变形；遵循精简与告警准则，输出定向诊断：
-  ```java
-  workspace.warnFormatFile(12, VANILLA + "textures/gui/container/creative_inventory/tabs.png", "创造模式标签页布局已变");
-  ```
+- **ViaResourcePack 应对**：由于各创作者对该大图的留白与边框绘制风格迥异，自动切除或缩放极易造成重叠或模糊变形；转换器遵循精简诊断原则，旧资源包中的 tabs.png 按原样保留，不再输出格式警告。
 
 ---
 

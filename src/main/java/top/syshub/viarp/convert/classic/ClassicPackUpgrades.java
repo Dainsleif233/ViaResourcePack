@@ -381,9 +381,6 @@ public final class ClassicPackUpgrades {
                 workspace.writeText(BLOCK_ATLAS, Json.write(atlas));
             }
         }
-        workspace.warnFormatFile(12, VANILLA + "textures/entity/illager/vex.png", "旧恼鬼皮肤/模型布局需人工重排");
-        workspace.warnFormatFile(12, VANILLA + "textures/gui/container/creative_inventory/tabs.png",
-                "创造模式标签页布局已变");
     }
 
     private static boolean defaultBlockAtlas(String path) {

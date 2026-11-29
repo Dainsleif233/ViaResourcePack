@@ -26,10 +26,10 @@
    - **ViaResourcePack 应对**：在格式 12 节点调用 `upgradeAtlas`，自动静态分析包内所有自定义模型，将非标目录且确定存在的贴图提取为 `single` 规则写入 `atlases/blocks.json`，无需用户手动编写。
 2. **恼鬼（Vex）模型与 UV 贴图重构**：
    - 恼鬼模型从人形基类（`HumanoidModel`，64×64 纹理）彻底重写为层级模型（`HierarchicalModel`，32×32 纹理），外观与骨骼向悦灵（Allay）看齐，旧贴图坐标彻底错位。
-   - **ViaResourcePack 应对**：几何与像素布局颠覆无法无损自动插值，严守红线 12，通过 `warnFormatFile` 输出诊断告警：`旧恼鬼皮肤/模型布局需人工重排`。
+   - **ViaResourcePack 应对**：恼鬼模型与贴图属于游戏原版模型架构颠覆，旧包贴图按原样保留，遵循精简诊断准则，不再输出格式警告。
 3. **创造模式标签页尺寸与贴图坐标微调**：
    - 创造模式物品栏每个标签页宽度从 28 像素缩窄至 26 像素（`TAB_WIDTH: 28 -> 26`），导致原有 `textures/gui/container/creative_inventory/tabs.png` 坐标排布出现偏差。
-   - **ViaResourcePack 应对**：通过 `warnFormatFile` 输出诊断告警：`创造模式标签页布局已变`。
+   - **ViaResourcePack 应对**：创造模式标签页布局变更按原样保留，遵循精简诊断准则，不再输出格式警告。
 
 ### 2.2 A 类：纯增量新内容与引擎重构（遵循红线 12 无需后向补全）
 

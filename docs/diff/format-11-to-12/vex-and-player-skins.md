@@ -46,10 +46,7 @@ diff --git a/net/minecraft/client/renderer/entity/VexRenderer.java b/net/minecra
 ### 1.3 ViaResourcePack 处理策略与红线 12
 - 旧版 64×64 贴图无法通过简单的拉伸或无损裁切完美贴合新版 32×32 的非人形拓扑结构；
 - 严守**红线 12**，不通过算法凭空插值或伪造新贴图；
-- 在 [ClassicPackUpgrades.java](../../../src/main/java/top/syshub/viarp/convert/classic/ClassicPackUpgrades.java) 中检测到旧包存在恼鬼贴图时输出人工复核告警：
-  ```java
-  workspace.warnFormatFile(12, VANILLA + "textures/entity/illager/vex.png", "旧恼鬼皮肤/模型布局需人工重排");
-  ```
+- 转换器遵循精简诊断原则，旧资源包贴图按原样保留，不再输出额外的诊断告警。
 
 ---
 
