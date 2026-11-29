@@ -334,9 +334,6 @@ public final class ClassicPackUpgrades {
                 }
             }
         }
-        workspace.warnFormatFile(7, VANILLA + "textures/entity/zombie/drowned.png", "新版溺尸手臂镜像 UV 已变");
-        workspace.warnFormatFile(7, VANILLA + "textures/entity/zombie/drowned_outer_layer.png",
-                "新版溺尸外层手臂镜像 UV 已变");
     }
 
     /** 原版消费者换址；保留旧路径及其扩展引用，不覆盖显式目标。 */

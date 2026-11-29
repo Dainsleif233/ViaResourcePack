@@ -25,7 +25,7 @@ import top.syshub.viarp.pack.PackMetadata;
 final class ResourcePackUpgrader {
 
     // 产物、源视图或缓存内诊断有变化时递增；不得重用旧规则的结果。
-    static final String RULES_VERSION = "builtin-38";
+    static final String RULES_VERSION = "builtin-39";
 
     private ResourcePackUpgrader() {
     }
