@@ -1,3 +1,31 @@
+# 归档：历史旧版原版 Item 顶点着色器迁移实现（LegacyItemShaderUpgrade）
+
+> 归档说明：本项目原在现代升级组中探索了针对 `assets/minecraft/shaders/core/item.vsh` 的 GLSL 接口 ABI 自动移植算法。为恪守红线 12 规范（不篡改着色器物理算法、防止非标 GLSL 导致图形驱动编译崩溃）并保持主干升级管线的纯净与稳定性，该迁移逻辑已从主转换管线中正式下线，全量源码与完整测试用例于本文档中永久归档备查。
+
+---
+
+## 一、设计背景与解决的问题
+
+在 Minecraft 26.2 至 26.3 期间（快照 26.3 Snapshot 5 起，资源包格式从 `88.0 <= pack_format < 93.0` 升至 `97.1`），官方对图形渲染后端进行了 ShaderC 重构：
+1. **显式 Location 绑定**：强制要求所有的顶点输入属性显式声明 `layout(location = ...) in ...`；
+2. **导入语法由 `#moj_import` 变为 `#include`**：且要求按全限定资源 ID（如 `<minecraft:light.glsl>`）查找，不再基于引用文件目录相对路径；
+3. **接口管线重组**：引入 `DynamicTransforms`、`Lighting`、`OIT` 通道，废除了旧的 `sample_lightmap`、`minecraft_mix_light` 等函数调用。
+
+原方案设计了一套专用的 GLSL 词法分词器与 AST 白名单校验器，在确保着色器仅包含标准原版派生逻辑的前提下，将用户的顶点着色与光照代码安全注入到新版 97.1 接口契约中。
+
+---
+
+## 二、下线原因
+
+1. **红线 12 原则一致性**：着色器属于高度敏感的底层图形管线代码，任何形式的文本重写若遇到非标语法、定制 include 宏或变体驱动黑魔法，极易引起着色器编译失败导致客户端黑屏或崩溃；
+2. **诊断优于盲改**：对于着色器接口断裂，统一采用 `ShaderBoundaryDiagnostics.java` 报告明确的保留诊断与人工迁移指导，绝不自动篡改用户文件；
+3. **主线架构解耦**：移除重型 GLSL Lexer 与 AST 状态机，减轻核心转换器的维护负担。
+
+---
+
+## 三、归档全量实现源码（`LegacyItemShaderUpgrade.java`）
+
+```java
 package top.syshub.viarp.convert.modern;
 
 import java.io.IOException;
@@ -440,3 +468,181 @@ final class LegacyItemShaderUpgrade {
         }
     }
 }
+```
+
+---
+
+## 四、归档全量测试用例（`LegacyItemShaderUpgradeTest.java`）
+
+```java
+package top.syshub.viarp.convert;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import top.syshub.viarp.pack.PackFormat;
+
+class LegacyItemShaderUpgradeTest {
+    private static final String ITEM = "assets/minecraft/shaders/core/item.vsh";
+    private static final String SOURCE = String.join("\n",
+            "#version 330",
+            "#moj_import <minecraft:light.glsl>",
+            "#moj_import <minecraft:fog.glsl>",
+            "#moj_import <minecraft:dynamictransforms.glsl>",
+            "#moj_import <minecraft:projection.glsl>",
+            "#moj_import <minecraft:sample_lightmap.glsl>",
+            "in vec3 Position;", "in vec4 Color;", "in vec2 UV0;", "in ivec2 UV1;", "in ivec2 UV2;",
+            "in vec3 Normal;", "uniform sampler2D Sampler1;", "uniform sampler2D Sampler2;",
+            "out float sphericalVertexDistance;", "out float cylindricalVertexDistance;", "out vec4 vertexColor;",
+            "out vec4 lightMapColor;", "out vec4 overlayColor;", "out vec2 texCoord0;",
+            "const vec3 MARKER = vec3(254.0, 253.0, 252.0) / 255.0;",
+            "bool is_unlit(vec4 color) { return all(lessThanEqual(abs(color.rgb - MARKER), vec3(0.5 / 255.0))); }",
+            "void main() {", "    gl_Position = ProjMat * ModelViewMat * vec4(Position, 1.0);",
+            "    sphericalVertexDistance = fog_spherical_distance(Position);",
+            "    cylindricalVertexDistance = fog_cylindrical_distance(Position);",
+            "    if (is_unlit(Color)) {", "        vertexColor = vec4(1.0, 1.0, 1.0, Color.a);",
+            "        lightMapColor = vec4(1.0);", "    } else {",
+            "        vertexColor = minecraft_mix_light(Light0_Direction, Light1_Direction, Normal, Color);",
+            "        lightMapColor = sample_lightmap(Sampler2, UV2);", "    }",
+            "    overlayColor = texelFetch(Sampler1, UV1, 0);", "    texCoord0 = UV0;", "}", "");
+
+    @TempDir
+    Path temp;
+
+    @Test
+    void migratesKnownLegacyInterfaceAndPreservesUserLogic() throws IOException {
+        workspace(SOURCE);
+
+        List<String> warnings = upgrade();
+
+        String result = Files.readString(temp.resolve(ITEM));
+        assertThat(result).contains("#include <minecraft:light.glsl>")
+                .contains("layout(location = 0) in vec3 Position;")
+                .contains("layout(location = 6) in vec3 Normal;")
+                .contains("layout(location = 2) out vec4 vertexColor;")
+                .contains("#ifndef OIT_ALPHA_ONLY\nlayout(location = 3) out vec4 lightMapColor;")
+                .contains("#ifdef GLINT_SPECIAL\nlayout(location = 5) in vec2 UV3;")
+                .contains("layout(location = 6) out vec2 texCoordGlint;")
+                .contains("texCoordGlint = (TextureMat * vec4(UV3, 0.0, 1.0)).xy;")
+                .contains("if (is_unlit(Color))")
+                .contains("vertexColor = vec4(1.0, 1.0, 1.0, Color.a);")
+                .contains("lightMapColor = sample_lightmap(Sampler2, UV2);")
+                .doesNotContain("#moj_import");
+        assertThat(warnings).noneMatch(warning -> warning.contains("着色器") || warning.contains("item.vsh"));
+    }
+
+    @Test
+    void migratesDifferentUserLogicWithoutMatchingTheObservedColorMarker() throws IOException {
+        String source = SOURCE
+                .replace("const vec3 MARKER = vec3(254.0, 253.0, 252.0) / 255.0;\n", "")
+                .replace("bool is_unlit(vec4 color) { return all(lessThanEqual(abs(color.rgb - MARKER), vec3(0.5 / 255.0))); }\n", "")
+                .replace("if (is_unlit(Color))", "if (Color.a < 0.5)")
+                .replace("vertexColor = vec4(1.0, 1.0, 1.0, Color.a);", "vertexColor = Color;")
+                .replace("lightMapColor = vec4(1.0);", "lightMapColor = vec4(0.5);")
+                .replace("vertexColor = minecraft_mix_light(Light0_Direction, Light1_Direction, Normal, Color);",
+                        "vertexColor = Color;");
+        workspace(source);
+
+        List<String> warnings = upgrade();
+
+        String result = Files.readString(temp.resolve(ITEM));
+        assertThat(result).contains("if (Color.a < 0.5)")
+                .contains("vertexColor = Color;")
+                .contains("lightMapColor = vec4(0.5);")
+                .doesNotContain("254.0, 253.0, 252.0");
+        assertThat(warnings).noneMatch(warning -> warning.contains("未自动迁移"));
+    }
+
+    @Test
+    void leavesStagesBeforeTheVerifiedInterfaceEraUnchanged() throws IOException {
+        workspace(SOURCE, 85);
+
+        List<String> warnings = upgrade();
+
+        assertThat(Files.readString(temp.resolve(ITEM))).isEqualTo(SOURCE);
+        assertThat(warnings).anyMatch(warning -> warning.contains(ITEM) && warning.contains("#moj_import"));
+    }
+
+    @Test
+    void doesNotApplyTheNinetySevenOneInterfaceToAnIntermediateTarget() throws IOException {
+        workspace(SOURCE);
+
+        List<String> warnings = ResourcePackUpgrader.upgrade(
+                temp, PackInput.inspect(temp, false), PackFormat.of(93, 0), false);
+
+        assertThat(Files.readString(temp.resolve(ITEM))).isEqualTo(SOURCE);
+        assertThat(warnings).anyMatch(warning -> warning.contains(ITEM) && warning.contains("#moj_import"));
+    }
+
+    @Test
+    void refusesWhenTheActiveOverlaySuppliesAMatchingIncludeOverride() throws IOException {
+        UpgradeWorkspace workspace = workspace(SOURCE);
+        String include = "assets/minecraft/shaders/include/light.glsl";
+        workspace.writeText("live/" + include, "// pack-specific include\n");
+        workspace.writeText("pack.mcmeta", "{\"pack\":{\"min_format\":[88,0],\"max_format\":[88,0],\"description\":\"test\"},"
+                + "\"overlays\":{\"entries\":[{\"directory\":\"live\",\"min_format\":[88,0],\"max_format\":[88,0]}]}}");
+
+        List<String> warnings = upgrade();
+
+        assertThat(Files.readString(temp.resolve(ITEM))).isEqualTo(SOURCE);
+        assertThat(Files.readString(temp.resolve(include))).isEqualTo("// pack-specific include\n");
+        assertThat(warnings).anyMatch(warning -> warning.contains("未自动迁移") && warning.contains(include));
+    }
+
+    @Test
+    void retainsShaderWithUnmappedImportByteForByte() throws IOException {
+        String source = SOURCE.replace("#moj_import <minecraft:light.glsl>", "#moj_import <custom:light.glsl>");
+        workspace(source);
+
+        List<String> warnings = upgrade();
+
+        assertThat(Files.readString(temp.resolve(ITEM))).isEqualTo(source);
+        assertThat(warnings).anyMatch(warning -> warning.contains("未支持的导入"));
+    }
+
+    @Test
+    void retainsShaderWithCustomStageInterfaceByteForByte() throws IOException {
+        String source = SOURCE.replace("in vec3 Position;", "in vec4 Position;");
+        workspace(source);
+
+        List<String> warnings = upgrade();
+
+        assertThat(Files.readString(temp.resolve(ITEM))).isEqualTo(source);
+        assertThat(warnings).anyMatch(warning -> warning.contains("接口"));
+    }
+
+    @Test
+    void retainsVertexShaderWhenPackAlsoOverridesFragmentStage() throws IOException {
+        UpgradeWorkspace workspace = workspace(SOURCE);
+        workspace.writeText("assets/minecraft/shaders/core/item.fsh", "#version 330\n");
+
+        List<String> warnings = upgrade();
+
+        assertThat(Files.readString(temp.resolve(ITEM))).isEqualTo(SOURCE);
+        assertThat(warnings).anyMatch(warning -> warning.contains("item.fsh"));
+    }
+
+    private List<String> upgrade() throws IOException {
+        return ResourcePackUpgrader.upgrade(temp, PackInput.inspect(temp, false), PackFormat.of(97, 1), false);
+    }
+
+    private UpgradeWorkspace workspace(String source) throws IOException {
+        return workspace(source, 88);
+    }
+
+    private UpgradeWorkspace workspace(String source, int format) throws IOException {
+        UpgradeWorkspace workspace = new UpgradeWorkspace(temp);
+        workspace.writeText("pack.mcmeta", "{\"pack\":{\"min_format\":" + format
+                + ",\"max_format\":[" + format + ",0],\"description\":\"test\"}}");
+        workspace.writeText(ITEM, source);
+        return workspace;
+    }
+}
+```

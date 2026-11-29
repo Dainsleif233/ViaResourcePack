@@ -86,9 +86,7 @@ public final class ModernPackUpgrades {
         }
 
         if (minor == 0 && (major == 85 || major == 93 || major == 96)) {
-            String migrated = major == 93 && target.equals(PackFormat.of(97, 1))
-                    && LegacyItemShaderUpgrade.apply(from, workspace) ? LegacyItemShaderUpgrade.ITEM : null;
-            ShaderBoundaryDiagnostics.inspect(major, workspace, migrated);
+            ShaderBoundaryDiagnostics.inspect(major, workspace, null);
         }
         if ((major == 65 && minor == 0) || (major == 69 && minor == 0)
                 || (major == 75 && minor == 0) || (major == 84 && minor == 0)

@@ -14,7 +14,7 @@
 ## B 类：着色器与后处理管线
 
 旧包里的 `shaders/core/**`、`shaders/post/**` 不会因为格式号升高而失效——它们只在被原版同名入口引用时才生效。所以这里的缺口不是「加载失败」，而是「作者的着色器覆盖了已改名/已移除的程序，于是静默不生效」。
-唯一会硬失败的是 93.0 起的接口 ABI（`#moj_import` 与缺 `location`），已由 `LegacyItemShaderUpgrade` 按已核验 ABI 处理；其余条目一律只诊断。
+唯一会硬失败的是 93.0 起的接口 ABI（`#moj_import` 与缺 `location`），历史曾由 `LegacyItemShaderUpgrade` 实验处理（已归档至 [archive-legacy-item-shader-upgrade.md](archive-legacy-item-shader-upgrade.md)）；其余条目一律只诊断。
 
 | 格式号 | 首发版本 | 变更 | 现状 |
 | --- | --- | --- | --- |
@@ -25,7 +25,7 @@
 | 68.0 | 25w36a | 移除 `position_color_lightmap`、`position_color_tex_lightmap` 两套；`terrain.vsh` 的 lightmap UV 计算改动 | 缺 |
 | 76.0 | 26.1-snapshot-1 | `lightmap.fsh` 大改：`AmbientLightFactor` 并入 `AmbientColor`，`DarkenWorldFactor`→`BossOverlayWorldDarkeningFactor` | 缺 |
 | 80.0 | 26.1-snapshot-6 | `rendertype_item_entity_translucent_cull`→`core/entity`；`rendertype_entity_alpha`/`rendertype_entity_decal` 改为 `DISSOLVE` 宏；物品渲染拆出 `core/item` | 缺 |
-| 90.0 | 26.3-snapshot-2 | `rendertype_clouds`→`clouds`、`rendertype_world_border`→`world_border`；引入 `OIT`、`B3D_IS_ZERO_TO_ONE` 等定义 | 缺（97.1 的 `OIT_*` 变体由 `LegacyItemShaderUpgrade` 在 item 一处覆盖） |
+| 90.0 | 26.3-snapshot-2 | `rendertype_clouds`→`clouds`、`rendertype_world_border`→`world_border`；引入 `OIT`、`B3D_IS_ZERO_TO_ONE` 等定义 | 缺（97.1 的 `OIT_*` 变体曾由 `LegacyItemShaderUpgrade` 覆盖（已下线归档）） |
 | 92.0 | 26.3-snapshot-4 | 新增 `oit_depth_bounds_cull.fsh`、`OIT_ALWAYS_WRITE_DEPTH` | 缺 |
 
 核实方式：26.2 与 26.3 客户端 jar 中 `assets/minecraft/shaders/core/` 与 `shaders/post/` 的条目集合直接对比可确认改名与移除，例如 26.3 已无 `rendertype_clouds.vsh`、`rendertype_world_border.vsh`，只剩 `clouds.*` 与 `world_border.*`。
