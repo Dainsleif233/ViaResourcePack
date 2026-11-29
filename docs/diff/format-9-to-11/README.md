@@ -24,7 +24,7 @@
 1. **原版内置旧包兼容适配层全面剥离**：
    - 彻底移除了原版沿用数年的兼容门面 `LegacyPackResourcesAdapter.java`（-941 行）与 `PackResourcesAdapterV4.java`（-355 行）。
    - **影响**：游戏客户端彻底不再代为执行 1.12 扁平化重映射、双箱贴图（`normal_double.png`）动态裁剪为左右箱、以及盾牌/旗帜图元动态缝合。
-   - **ViaResourcePack 应对**：由离线转换管线承接迁移；若旧包仍持有未拆分的双箱贴图，在格式 11 节点触发 `warnOldEntityLayouts` 警告诊断。
+   - **ViaResourcePack 应对**：由离线转换管线承接迁移；双箱贴图已在格式 5（1.15）由转换器直接切分为左右箱，格式 11 节点不再输出诊断警告。
 2. **对勾图标（Checkmark）资源路径规范化**：
    - 聊天举报选择界面将对勾图标从 Realms 命名空间（`realms:textures/gui/realms/checkmark.png`）正式搬迁至 Minecraft 主命名空间（`minecraft:textures/gui/checkmark.png`）。
    - **ViaResourcePack 应对**：通过 `copyTexture` 将旧包可能存在的 Realms 对勾图标复制至原版命名空间，安全不覆盖已有资源。

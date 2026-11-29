@@ -33,19 +33,7 @@
 ### 1.3 破坏性影响与 ViaResourcePack 诊断应对
 由于游戏本体不再在运行时托底代办：
 - **旧资源包直接在 1.19.3+ 运行**：若旧包仍停留在 Format 3 或 Format 4，方块/物品将全部丢失，箱子与盾牌将显示为紫黑缺失材质；
-- **ViaResourcePack 升包职责**：ViaResourcePack 是离线工作副本直接重构文件，在升至 Format 4 时已完成扁平化与贴图移动。但对于双箱贴图：由于箱子左右切分属于图像生成而非定义搬迁，为严守**红线 12**（不伪造/合成新贴图），ViaResourcePack 在进入格式 11 节点时显式检查并发出警告：
-  ```java
-  // ClassicPackUpgrades.java
-  private static void warnOldEntityLayouts(UpgradeWorkspace workspace, int edge) throws IOException {
-      for (String variant : new String[] {"normal", "trapped", "christmas"}) {
-          String chest = VANILLA + "textures/entity/chest/" + variant;
-          if (workspace.hasFile(chest + "_double.png")
-                  && (!workspace.hasFile(chest + "_left.png") || !workspace.hasFile(chest + "_right.png"))) {
-              workspace.warnFormat(edge, chest + "_double.png", "原版不再从旧双箱图生成缺少的左右纹理");
-          }
-      }
-  }
-  ```
+- **ViaResourcePack 升包职责**：ViaResourcePack 是离线工作副本直接重构文件，在升至 Format 4 时已完成扁平化与贴图移动；而双箱贴图已在 Format 5（1.15）由 `ClassicEntityTextures.splitChest` 自动切分为左右箱。格式 11 遵循精简诊断准则，不再输出额外的格式警告。
 
 ---
 
@@ -71,7 +59,6 @@ diff --git a/net/minecraft/client/gui/screens/reporting/ChatSelectionScreen.java
   在 `ClassicPackUpgrades.java` 格式 11 节点中调用安全复制：
   ```java
   case 11:
-      warnOldEntityLayouts(workspace, 11);
       copyTexture(workspace, 11, REALMS_CHECKMARK, GUI_CHECKMARK);
       break;
   ```

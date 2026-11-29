@@ -72,8 +72,6 @@ public final class ClassicPackUpgrades {
                         VANILLA + "textures/entity/squid/squid.png");
                 break;
             case 11:
-                // 旧资源适配层被移除；再次提示依赖旧 UV 的资源，不能宣称仍由游戏代为修复。
-                warnOldEntityLayouts(workspace, 11);
                 copyTexture(workspace, 11, REALMS_CHECKMARK, GUI_CHECKMARK);
                 break;
             case 12:
@@ -295,16 +293,6 @@ public final class ClassicPackUpgrades {
         ClassicAssetRewriter.rewriteAssets(workspace, 5, id -> id,
                 id -> ClassicAssetRewriter.replaceVanilla(id, textures), id -> id, id -> id, false);
         ClassicEntityTextures.apply(workspace);
-    }
-
-    private static void warnOldEntityLayouts(UpgradeWorkspace workspace, int edge) throws IOException {
-        for (String variant : new String[] {"normal", "trapped", "christmas"}) {
-            String chest = VANILLA + "textures/entity/chest/" + variant;
-            if (workspace.hasFile(chest + "_double.png")
-                    && (!workspace.hasFile(chest + "_left.png") || !workspace.hasFile(chest + "_right.png"))) {
-                workspace.warnFormat(edge, chest + "_double.png", "原版不再从旧双箱图生成缺少的左右纹理");
-            }
-        }
     }
 
     private static void renameDirtPath(UpgradeWorkspace workspace) throws IOException {
