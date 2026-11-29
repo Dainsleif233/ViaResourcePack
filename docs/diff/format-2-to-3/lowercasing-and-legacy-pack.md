@@ -1,164 +1,244 @@
-# 文件名小写化规范与 LegacyResourcePack 机制
+# 文件名小写化规范与 LegacyV2Adapter 机制
 
-> 依据源码补丁：[1.10.2@feather..16w32a@feather.patch](../../../refer/diff/1.10.2@feather..16w32a@feather.patch)
+> 依据源码补丁：[1.10.2@mcp..1.11@mcp.patch](../../../refer/diff/1.10.2@mcp..1.11@mcp.patch)
 > 核心涉及文件：
-> - `net/minecraft/client/resource/pack/LegacyResourcePack.java`（新增类，补丁行号 `4050–4109`）
-> - `net/minecraft/client/resource/pack/ResourcePacks.java`（补丁行号 `4107–4128`）
-> - `net/minecraft/client/resource/language/LanguageManager.java`（补丁行号 `3985–4005`）
+> - `net/minecraft/client/resources/LegacyV2Adapter.java`（新增类，补丁行号 `14547–14618`）
+> - `net/minecraft/client/resources/ResourcePackRepository.java`（补丁行号 `14693–14870`）
+> - `net/minecraft/client/resources/FolderResourcePack.java`（补丁行号 `14391–14468`）
+> - `net/minecraft/client/resources/FileResourcePack.java`（补丁行号 `14371–14390`）
+> - `net/minecraft/client/resources/DefaultResourcePack.java`（补丁行号 `14314–14350`）
+> - `net/minecraft/client/resources/LanguageManager.java`（补丁行号 `14488–14546`）
 
 ---
 
 ## 一、 变革背景：为什么 Minecraft 必须强制全小写？
 
-在 1.11（快照 `16w32a`）之前，Minecraft 对资源路径的大小写规范并不严格：
-- Windows 操作系统的 NTFS / FAT 文件系统默认是**大小写不敏感（Case-Insensitive）**的，`Stone.png`、`stone.png`、`STONE.PNG` 能命中同一个磁盘文件；
-- 但 Linux（ext4 等）与 macOS（APFS/HFS+ 区分大小写配置）是**大小写严格敏感（Case-Sensitive）**的。
-- 许多在 Windows 上制作的资源包使用了大写字母（如 `Textures/Blocks/`、`Cobblestone.png`、`models/item/DiamondSword.json`），在 Windows 上运行正常，一旦部署到 Linux 服务器或被 Mac/Linux 玩家加载，便会出现大量的 `FileNotFoundException`，贴图丢失变为紫黑网格，模型丢失变为默认紫黑块。
-- 同时，语言文件普遍沿用 ISO 标准命名 `zh_CN.lang`、`en_US.lang`、`de_DE.lang`，其中语言代号小写、国家/地区代号大写。
+在 1.11 之前，Minecraft 对资源路径的大小写规范并不严格：
+- Windows 系统底层文件系统（NTFS/FAT32）默认是**大小写不敏感（Case-Insensitive）**的，读取 `Stone.PNG` 与 `stone.png` 完全等价；
+- Linux 与 macOS（部分分区）底层文件系统是**大小写严格敏感（Case-Sensitive）**的。
 
-为了在跨平台、多操作系统以及未来的网络资源分发中确立绝对一致的资源寻址标准，Mojang 在 `16w32a` 启动了**资源全小写化革命**，将资源格式版本号从 `2` 提升至 `3`，并在规范中规定**所有资源路径、文件名和标识符必须使用全小写字符**。
+这导致了极其严重的跨平台兼容性分裂：许多创作者在 Windows 平台制作资源包，在模型 JSON 中引用了 `stone.png`，但实际贴图文件名为 `Stone.png`，在 Windows 上游玩完全正常；然而一旦分发给 Linux/macOS 玩家，或部署在 Linux 服务器上，游戏就会因找不到文件而报出紫黑丢失纹理错误。
+
+为了从根源上彻底终结这一跨平台顽疾，Mojang 在 1.11（格式 3）做出了决定：**所有资源命名空间、路径和文件名强制规范为全小写（`Locale.ROOT`）**。
 
 ---
 
-## 二、 原版应对旧包的运行时设计：`LegacyResourcePack`
+## 二、 源码实证：原版如何强制校验与防穿透
 
-面对存量的数以万计的 format 2 旧资源包，原版并未要求必须升级才能进入游戏，而是在客户端引入了装饰者模式的包装类：`LegacyResourcePack`。
+源码补丁展示了原版在 `FolderResourcePack`、`FileResourcePack` 以及 `DefaultResourcePack` 中构筑的严密防线：
 
-### 1. 拦截与包装时机（`ResourcePacks.java:4110–4128`）
+### 1. `FolderResourcePack.validatePath`：利用规范路径挫败 Windows 大小写不敏感
 
-在 `ResourcePacks.java` 构建资源包实例的工厂方法 `constructPack(File file)` 中，原版加入了对元数据格式号的探测：
+在 `net/minecraft/client/resources/FolderResourcePack.java` 中，Mojang 新增了一个关键的静态校验方法：
 
 ```java
-private ResourcePack constructPack(File file) {
-    ResourcePack resourcePack;
-    if (file.isDirectory()) {
-        resourcePack = new DirectoryResourcePack(file);
-    } else {
-        resourcePack = new ZippedResourcePack(file);
-    }
+private static final boolean ON_WINDOWS = Util.getOSType() == EnumOS.WINDOWS;
+private static final CharMatcher BACKSLASH_MATCHER = CharMatcher.is('\\');
 
-    try {
-        ResourcePackMetadata resourcePackMetadata = resourcePack.getMetadataSection(this.metadataSerializers, "pack");
-        // 关键分支：检测到 pack_format == 2 时，使用 LegacyResourcePack 进行包裹
-        if (resourcePackMetadata != null && resourcePackMetadata.getFormat() == 2) {
-            return new LegacyResourcePack(resourcePack);
-        }
-    } catch (Exception var4) {
-    }
+protected static boolean validatePath(File file, String string) throws IOException {
+   String string2 = file.getCanonicalPath();
+   if (ON_WINDOWS) {
+      string2 = BACKSLASH_MATCHER.replaceFrom(string2, '/');
+   }
 
-    return resourcePack;
+   return string2.endsWith(string);
 }
 ```
 
-### 2. 核心补丁逻辑：`fixLocation`（`LegacyResourcePack.java:4077–4092`）
+**机制深度解析**：
+- 当客户端按小写路径 `string`（例如 `assets/minecraft/textures/blocks/stone.png`）调用 `new File(this.resourcePackFile, string)` 时，在 Windows 下即使磁盘上的实际物理文件是 `assets/minecraft/textures/blocks/Stone.PNG`，`file.isFile()` 依然会返回 `true`！
+- 但 `file.getCanonicalPath()` 会向操作系统内核查询该文件的**真实规范物理路径**（保留磁盘上的真实大小写形式，如 `.../Stone.PNG`）；
+- 通过 `string2.endsWith(string)` 进行严格的尾部匹配断言，如果磁盘上的大小写与传入的全小写路径不匹配，该方法直接返回 `false`！
+- 随后 `getFile(string)` 返回 `null`，`getInputStreamByName` 直接抛出 `ResourcePackFileNotFoundException`。
+- **这标志着：即使在 Windows 平台上，原版 1.11 也通过规范路径反查强制实现了大小写敏感检查！**
 
-`LegacyResourcePack` 实现了标准的 `ResourcePack` 接口，但在向底层委托 `getResource`（方法 `a`）与 `hasResource`（方法 `b`）时，对传入的 `Identifier` 注入了 `fixLocation` 修正函数：
+此外，在 `DefaultResourcePack.java`（行 `14314–14350`）的 `getResourceStream` 中，原版甚至同样引入了 `FolderResourcePack.validatePath` 校验，确保内置 jar 内的资源也不得有任何大小写偏差。
+
+### 2. `FileResourcePack`：Zip 包命名空间小写校验
+
+在 `net/minecraft/client/resources/FileResourcePack.java`（行 `14371–14390`）中：
 
 ```java
-private Identifier fixLocation(Identifier identifier) {
-    String string = identifier.getPath();
-    // 仅拦截语言文件：以 lang/ 开头、以 .lang 结尾，且排除特殊的施瓦本语 swg_de.lang
-    if (!"lang/swg_de.lang".equals(string) && string.startsWith("lang/") && string.endsWith(".lang")) {
-        int i = string.indexOf(95); // 寻找下划线 '_'
-        if (i != -1) {
-            // 将下划线之后的地区代号部分转回大写！
-            // 例：lang/zh_cn.lang -> lang/zh_CN.lang；lang/en_us.lang -> lang/en_US.lang
-            final String string2 = string.substring(0, i + 1)
-                    + string.substring(i + 1, string.indexOf(46, i)).toUpperCase()
-                    + ".lang";
-            return new Identifier(identifier.getNamespace(), "") {
-                public String a() {
-                    return string2;
-                }
+String string2 = (String)list.get(1);
+if (string2.equals(string2.toLowerCase(Locale.ROOT))) {
+   set.add(string2);
+} else {
+   this.logNameNotLowercase(string2);
+}
+```
+
+遍历 ZipEntry 时，提取命名空间（`assets/<namespace>/`），若不等于全小写，直接记录告警 `ResourcePack: ignored non-lowercase namespace: {} in {}` 并拒绝将其作为合法资源域注册。
+
+---
+
+## 三、 `LegacyV2Adapter` 的机制与局限性
+
+为了让大量声明为格式 2（`pack_format: 2`）的旧资源包不至于在 1.11 瞬间完全崩溃，客户端在 `ResourcePackRepository` 中引入了向下兼容适配器：
+
+### 1. 拦截注入点：`ResourcePackRepository.java`（行 `14741–14760`）
+
+```java
+private IResourcePack getResourcePack(File file) {
+   IResourcePack iResourcePack;
+   if (file.isDirectory()) {
+      iResourcePack = new FolderResourcePack(file);
+   } else {
+      iResourcePack = new FileResourcePack(file);
+   }
+
+   try {
+      PackMetadataSection packMetadataSection = iResourcePack.getPackMetadata(this.rprMetadataSerializer, "pack");
+      if (packMetadataSection != null && packMetadataSection.getPackFormat() == 2) {
+         return new LegacyV2Adapter(iResourcePack);
+      }
+   } catch (Exception var4) {
+   }
+
+   return iResourcePack;
+}
+```
+
+### 2. 核心实现：`LegacyV2Adapter.java`（行 `14547–14618`）
+
+```java
+package net.minecraft.client.resources;
+
+import java.awt.image.BufferedImage;
+import java.io.IOException;
+import java.io.InputStream;
+import java.util.Set;
+import javax.annotation.Nullable;
+import net.minecraft.client.resources.data.IMetadataSection;
+import net.minecraft.client.resources.data.MetadataSerializer;
+import net.minecraft.util.ResourceLocation;
+
+public class LegacyV2Adapter implements IResourcePack {
+   private final IResourcePack pack;
+
+   public LegacyV2Adapter(IResourcePack iResourcePack) {
+      this.pack = iResourcePack;
+   }
+
+   @Override
+   public InputStream getInputStream(ResourceLocation resourceLocation) throws IOException {
+      return this.pack.getInputStream(this.fudgePath(resourceLocation));
+   }
+
+   private ResourceLocation fudgePath(ResourceLocation resourceLocation) {
+      String string = resourceLocation.getResourcePath();
+      if (!"lang/swg_de.lang".equals(string) && string.startsWith("lang/") && string.endsWith(".lang")) {
+         int i = string.indexOf(95); // 查找下划线 '_'
+         if (i != -1) {
+            // 将下划线后、扩展名前的国家/地区码转回大写
+            final String string2 = string.substring(0, i + 1) + string.substring(i + 1, string.indexOf(46, i)).toUpperCase() + ".lang";
+            return new ResourceLocation(resourceLocation.getResourceDomain(), "") {
+               @Override
+               public String getResourcePath() {
+                  return string2;
+               }
             };
-        }
-    }
+         }
+      }
 
-    return identifier;
+      return resourceLocation;
+   }
+
+   @Override
+   public boolean resourceExists(ResourceLocation resourceLocation) {
+      return this.pack.resourceExists(this.fudgePath(resourceLocation));
+   }
+
+   @Override
+   public Set<String> getResourceDomains() {
+      return this.pack.getResourceDomains();
+   }
+
+   @Nullable
+   @Override
+   public <T extends IMetadataSection> T getPackMetadata(MetadataSerializer metadataSerializer, String string) throws IOException {
+      return this.pack.getPackMetadata(metadataSerializer, string);
+   }
+
+   @Override
+   public BufferedImage getPackImage() throws IOException {
+      return this.pack.getPackImage();
+   }
+
+   @Override
+   public String getPackName() {
+      return this.pack.getPackName();
+   }
 }
 ```
 
-#### 关键源码细节：
-1. **为什么排除 `"lang/swg_de.lang"`？**
-   - 绝大多数语言代码格式均为 `xx_YY`（如中文 `zh_CN`、美式英语 `en_US`、德语 `de_DE`），下划线后为 2 位大写国家代码；
-   - 只有德国施瓦本语（Swabian German）在游戏内的官方代码为 `swg_de`，其下划线后原本就是小写 `de`。若盲目将其转为大写 `swg_DE` 反而会导致在旧包中寻址失败，因此原版源码硬编码排除了这一特例。
-2. **为什么使用匿名内部类重写 `getPath()`？**
-   - `Identifier` 的构造函数在内部会做规范化校验；为了直接返回已拼合好的含有大写字母的目标路径，源码直接创建了一个匿名 `Identifier` 子类，覆盖其获取路径的抽象方法。
+### 3. `fudgePath` 关键细节剖析
+
+1. **仅针对语言文件**：
+   `fudgePath` 仅匹配 `string.startsWith("lang/") && string.endsWith(".lang")`。如果资源是贴图、模型或声音，它直接返回原路径，**不做任何大小写回退**！
+2. **下划线后大写化**：
+   在 1.10.2 及以前，语言文件名格式为 `语言代码_国家代码.lang`（如 `en_US.lang`、`zh_CN.lang`）。1.11 引擎向资源包请求的是小写 `lang/en_us.lang`，当旧包被 `LegacyV2Adapter` 包装后，会将查询路径动态改写为 `lang/en_US.lang`，从而成功命中旧包中的大写语言文件。
+3. **`swg_de.lang` 豁免特例**：
+   代码特意排除了 `"lang/swg_de.lang"`（施瓦本德语，Swabian German），因为该语言代码在 Mojang 官方语言列表中本来就没有大写国家后缀，若盲目大写转成 `swg_DE.lang` 反而会导致找不到文件。
+
+### 4. 原版适配器的致命局限
+
+原版的 `LegacyV2Adapter` 仅仅解决了一件事：**旧包的语言文件在 1.11 不会因为国家码大写而失效**。
+对于旧包中可能存在的大写纹理（如 `textures/blocks/Stone.png`）、大写模型（`models/item/Bow.json`）以及大写声音路径，原版**一概不提供回退**。由于 1.11 客户端通过全小写请求资源，并在 Windows 上增加了 `validatePath` 校验，旧包中所有非小写的非语言资源将**彻底丢失（紫黑格）或抛出异常**。
 
 ---
 
-## 三、 原版 `LegacyResourcePack` 的致命局限性
+## 四、 `LanguageManager` 全小写化联动
 
-从源码实现可以看出，原版的向下兼容方案存在非常严重的**脆弱性与技术债**：
-
-1. **原版只救了语言文件，其余大写资源完全不兜底！**
-   - `fixLocation` 的 `if` 门控条件严格限定为 `lang/*.lang`；
-   - 如果一个 1.9/1.10 旧资源包在纹理中包含了大写（例如 `textures/blocks/Stone.png` 或 `textures/items/Apple.png`），或者在模型 JSON 中包含了大写路径，16w32a 的原版客户端**根本不做任何修复**。在 Linux 或 macOS 运行环境下，这些材质将全部因大小写不匹配而丢失！
-2. **模型 JSON 内部引用依然是破损的**：
-   - 即使文件系统大小写不敏感，如果一个模型 JSON（`assets/minecraft/models/item/diamond_sword.json`）内部写着 `"layer0": "Items/Diamond_Sword"`，而模型加载器在 1.11 开始统一向资源管理器索取小写资源，引用链依然会发生断裂。
-3. **运行时开销与后续版本废弃**：
-   - 每次资源包查询都产生额外的字符串处理和对象分配；更关键的是，到了 1.13 扁平化重构时，原版彻底删除了 `LegacyResourcePack`，直接放弃了对 format 2 的容错。
-
----
-
-## 四、 语言管理器的全小写重构（`LanguageManager.java`）
-
-配合资源小写化，客户端的本地化中心 `LanguageManager` 同步修改了核心常量：
+在 `net/minecraft/client/resources/LanguageManager.java`（行 `14488–14546`）中：
 
 ```java
-// LanguageManager.java:50–54
-public void a(ResourceManager resourceManager) {
--   List<String> list = Lists.newArrayList(new String[]{"en_US"});
--   if (!"en_US".equals(this.currentCode)) {
-+   List<String> list = Lists.newArrayList(new String[]{"en_us"});
-+   if (!"en_us".equals(this.currentCode)) {
-        list.add(this.currentCode);
-    }
-    // ...
+@Override
+public void onResourceManagerReload(IResourceManager iResourceManager) {
+   List<String> list = Lists.newArrayList(new String[]{"en_us"});
+   if (!"en_us".equals(this.currentLanguage)) {
+      list.add(this.currentLanguage);
+   }
+   // ...
 }
 
-// LanguageManager.java:72–75
-public Language getLanguage() {
--   String string = this.languages.containsKey(this.currentCode) ? this.currentCode : "en_US";
-+   String string = this.languages.containsKey(this.currentCode) ? this.currentCode : "en_us";
-    return (Language)this.languages.get(string);
+public Language getCurrentLanguage() {
+   String string = this.languageMap.containsKey(this.currentLanguage) ? this.currentLanguage : "en_us";
+   return (Language)this.languageMap.get(string);
 }
 ```
-客户端不仅不再请求 `en_US`，同时原版内置的全部 `.lang` 文件也全部重命名为小写。
+
+- 默认语言代码从硬编码的 `"en_US"` 全面改为小写 `"en_us"`；
+- 所有语言包的查找链完全基于小写标识符展开。
 
 ---
 
-## 五、 ViaResourcePack `case 3` 的工程实现方案
+## 五、 与 ViaResourcePack 转换实现的对照
 
-ViaResourcePack 没有采取原版那种“在内存中做局部只读拦截、不管其余文件”的残缺方案，而是在 [ClassicPackUpgrades.java](../../../src/main/java/top/syshub/viarp/convert/classic/ClassicPackUpgrades.java) 中实现了**一次性深层物理全小写化重构**：
+ViaResourcePack 并没有采用原版那种仅在内存中针对语言文件做动态伪装的脆弱方式，而是在 `ClassicPackUpgrades.lowercaseAssets` 中执行了彻底的物理规范化迁移：
 
-### 1. 物理文件全小写化（`lowercaseAssets`）
-```java
-// 扫描 assets/ 下所有文件
-for (String file : files) {
-    if (!file.startsWith("assets/")) continue;
-    // 字符集安全校验：禁止奇偶特殊字符
-    if (!file.matches("assets/[A-Za-z0-9_.-]+/[A-Za-z0-9/_.-]+")) {
-        workspace.warnFormat(3, file, "目标资源 ID 不支持原路径中的字符；保留原文件");
-        continue;
-    }
-    String target = UpgradeWorkspace.fold(file); // 转换为全小写
-    if (!file.equals(target)) {
-        changes.put(file, target);
-    }
-}
-workspace.moveFiles(changes); // 执行物理重命名
-```
+### 1. 物理重命名（`workspace.moveFiles`）
 
-### 2. JSON 内部引用深度改写（`ClassicAssetRewriter`）
-改完物理文件名后，调用 AST 重写器遍历包内所有 JSON：
-- **模型文件（`models/**/*.json`）**：
-  - 改写 `textures` 贴图映射中的所有值：`ClassicAssetRewriter.lowercaseId`；
-  - 改写 `parent` 继承父模型路径：转换为小写。
-- **方块状态（`blockstates/*.json`）**：
-  - 改写 `variants` 与 `multipart` 中指向的模型路径（`lowercaseStateModelId`）。
+- 扫描资源包中所有 `assets/` 下的文件；
+- 校验字符集合法性（`assets/[A-Za-z0-9_.-]+/[A-Za-z0-9/_.-]+`）；
+- 使用 `UpgradeWorkspace.fold` 对文件名和目录执行确定性 ASCII 小写重命名，并捕获大小写冲突；
+- 一次性将所有大写的贴图、模型、语言文件物理重命名为全小写，直接在源头满足 1.11 的 `FolderResourcePack.validatePath` 与 ZipEntry 校验。
 
-### 3. `pack.mcmeta` 语言元数据规范化（`lowerLanguageMetadata`）
-解析 `pack.mcmeta` 中的 `language` 节点：
-- 将自定义语言键（如 `"zh_CN": { ... }`）转换为小写（`"zh_cn"`）；
-- 严格进行碰撞检测：若包内不慎同时声明了 `"zh_CN"` 与 `"zh_cn"`，抛出明确异常拒绝破坏性合并，确保元数据绝对健全。
+### 2. JSON 内部引用级联重写（`ClassicAssetRewriter.rewriteAssets`）
+
+原版的 `LegacyV2Adapter` 无法重写模型 JSON 内部的引用。ViaResourcePack 深入解析：
+- `models/item/*.json` 与 `models/block/*.json` 中的 `parent` 与 `textures` 字典；
+- `blockstates/*.json` 中的 `model` 属性；
+将其引用的所有资源 ID 通过 `ClassicAssetRewriter.lowercaseId` 同步小写化，确保不会出现「磁盘文件已小写，但模型内部仍引用大写 ID 导致紫黑」的隐式断裂。
+
+### 3. 元数据语言小写化（`lowerLanguageMetadata`）
+
+检查 `pack.mcmeta` 中的 `language` 节点，将旧格式中声明的大写语言代码（如 `"en_US"`）递归小写化为 `"en_us"`，使 1.11 的 `LanguageManager` 能够顺利挂载自定义语言。
+
+| 转换维度 | 原版 1.11 内置 `LegacyV2Adapter` | ViaResourcePack 转换实现 |
+| --- | --- | --- |
+| 物理文件与目录 | 不修改（保持原样） | 物理递归重命名为全小写（`workspace.moveFiles`） |
+| Windows 路径校验 | 容易被 `validatePath` 拦截报错 | 彻底消除大小写不一致，完美通过 `validatePath` |
+| 大写纹理/模型 | 无法生效（紫黑格） | 纹理、模型与声音全面小写适配 |
+| 模型内部 ID 引用 | 无法处理 | 递归重写 JSON 内部引用（`rewriteAssets`） |
+| 语言文件兼容 | 仅动态回退 `lang/*.lang` | 物理小写化并同步更新 `pack.mcmeta` 语言键 |
+| 后续格式链支持 | 无法支持后续格式（1.13+） | 转换为标准格式 3，平滑支持后续的 3→4（扁平化）升级 |
