@@ -10,13 +10,14 @@
 | `2 → 3` | `refer/diff/1.10.2@mcp..1.11@mcp.patch` | [format-2-to-3/README.md](format-2-to-3/README.md) | 已完善 |
 | `3 → 4` | `refer/diff/1.12.2@mcp..1.13@mcp.patch` | [format-3-to-4/README.md](format-3-to-4/README.md) | 已完善 |
 | `4 → 5` | `refer/diff/1.14.4@mojmap..1.15@mojmap.patch` | [format-4-to-5/README.md](format-4-to-5/README.md) | 已完善 |
-| `5 → 6` | `refer/diff/1.15.2@mojmap..1.16.2@mojmap.patch` | [format-5-to-6/README.md](format-5-to-6/README.md) | 已建立 |
+| `5 → 6` | `refer/diff/1.15.2@mojmap..1.16.2@mojmap.patch` | [format-5-to-6/README.md](format-5-to-6/README.md) | 已完善 |
+| `6 → 7` | `refer/diff/1.16.5@mojmap..1.17@mojmap.patch` | [format-6-to-7/README.md](format-6-to-7/README.md) | 已建立 |
 
 ## 阅读约定
 
 1. **映射符号体系**：
    - 早期系列（`1 → 2`、`2 → 3`、`3 → 4`）文档均基于完整的正式版 MCP 补丁（`1.8.9@mcp..1.9@mcp.patch`、`1.10.2@mcp..1.11@mcp.patch` 与 `1.12.2@mcp..1.13@mcp.patch`），统一采用官方 MCP 映射类名与方法名（如 `LegacyResourcePackWrapper`、`ModelBakery`、`BlockFluidRenderer`、`Locale`）；
-   - 从 `4 → 5`（1.14.4 到 1.15）以及 `5 → 6`（1.15.2 到 1.16.2）开始，全面采用官方 Mojang 命名规范（Mojang Official Mappings，`mojmap`），使用现代官方类名与字段名（如 `PackResourcesAdapterV4`、`PackSelectionScreen`、`ItemProperties`、`StringSplitter`、`PoseStack` 等）；所有引用均附补丁行号范围，可在补丁原文中直接定位。
+   - 从 `4 → 5`（1.14.4 到 1.15）、`5 → 6`（1.15.2 到 1.16.2）及 `6 → 7`（1.16.5 到 1.17）开始，全面采用官方 Mojang 命名规范（Mojang Official Mappings，`mojmap`），使用现代官方类名与方法名（如 `ShaderInstance`、`ModelLayers`、`LayerDefinitions`、`PackResourcesAdapterV4`、`PackSelectionScreen` 等）；所有引用均附补丁行号范围，可在补丁原文中直接定位。
 2. **完整生命周期与快照基准对照**：
    - 相比于仅涵盖首个升号快照的局部补丁，以完整正式版生命周期为基准能够全面捕捉到格式变更涉及的所有实体拆分、新生物/方块渲染器、GUI 容器重构、语言格式突变与协议版本号演进。
 3. **仅作源码证据记录**：这里的资料客观记录客户端与共享逻辑对资源的真实读取和渲染改动；ViaResourcePack 实际执行的转换子集、拒绝条件与测试验证范围以 [docs/research/classic-pack-formats.md](../research/classic-pack-formats.md) 与源码为准。
