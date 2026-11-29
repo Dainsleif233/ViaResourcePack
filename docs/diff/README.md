@@ -7,6 +7,7 @@
 | 格式边 | 源码补丁基准 | 资料入口 | 状态 |
 | --- | --- | --- | --- |
 | `1 → 2` | `refer/diff/1.8.8@feather..15w31a@feather.patch` | [format-1-to-2/README.md](format-1-to-2/README.md) | 已整理 |
+| `2 → 3` | `refer/diff/1.10.2@feather..16w32a@feather.patch` | [format-2-to-3/README.md](format-2-to-3/README.md) | 已整理 |
 
 ## 阅读约定
 
