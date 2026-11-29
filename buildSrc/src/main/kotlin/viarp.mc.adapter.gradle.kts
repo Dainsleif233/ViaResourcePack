@@ -28,13 +28,12 @@ repositories {
     maven("https://maven.aliyun.com/repository/public/")
 }
 
-// 版本矩阵选择两个路径接点、一个原版菜单重载接点，以及相应屏幕桥。
+// 版本矩阵选择两个路径接点与一个原版菜单重载接点。
 val sharedRoots = listOf(
     rootDir.resolve("adapters/shared/common/src/main/java"),
     rootDir.resolve("${adapter.localHookDir}/src/main/java"),
     rootDir.resolve("${adapter.serverHookDir}/src/main/java"),
-    rootDir.resolve("${adapter.reloadHookDir}/src/main/java"),
-    rootDir.resolve("${adapter.reloadUiDir}/src/main/java")
+    rootDir.resolve("${adapter.reloadHookDir}/src/main/java")
 )
 sharedRoots.forEach { root ->
     require(root.isDirectory) { "${project.path}: shared mixin source root missing: $root" }

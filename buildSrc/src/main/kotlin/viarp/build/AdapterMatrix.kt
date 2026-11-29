@@ -14,7 +14,6 @@ import java.io.File
  * @param localHook  本地资源包拦截方案（见 docs/DESIGN.md §1.2）
  * @param serverHook 服务器资源包拦截方案（见 docs/DESIGN.md §1.3）
  * @param reloadHook 原版菜单提交的生命周期入口
- * @param reloadUi  与客户端屏幕 ABI 对应的 UI 桥
  */
 data class McAdapter(
     val version: String,
@@ -23,8 +22,7 @@ data class McAdapter(
     val java: Int,
     val localHook: String,
     val serverHook: String,
-    val reloadHook: String,
-    val reloadUi: String
+    val reloadHook: String
 ) {
     val projectPath: String get() = "adapters:mc:$version"
 
@@ -42,8 +40,6 @@ data class McAdapter(
     val serverHookDir: String get() = "adapters/shared/server/$serverHook"
 
     val reloadHookDir: String get() = "adapters/shared/reloadHook/$reloadHook"
-
-    val reloadUiDir: String get() = "adapters/shared/reloadUi/$reloadUi"
 
     /** 该族启用的 mixin 类名（相对 mixin 配置的 package）。 */
     val mixins: List<String>
@@ -109,8 +105,7 @@ class AdapterMatrix(val mc: List<McAdapter>) {
                     java = row.int("java"),
                     localHook = row.string("localHook"),
                     serverHook = row.string("serverHook"),
-                    reloadHook = row.string("reloadHook"),
-                    reloadUi = row.string("reloadUi")
+                    reloadHook = row.string("reloadHook")
                 )
             }
             require(mc.isNotEmpty()) { "$RELATIVE_PATH declares no [[mc]] adapters" }

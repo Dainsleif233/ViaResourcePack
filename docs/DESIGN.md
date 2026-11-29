@@ -153,10 +153,10 @@ checkHash(declaredHash, file);              // 之后才校验内容
 | 1.19.4 – 1.21.11 | `options` | `Options.updateResourcePacks(PackRepository)V`，`class_315.method_49598(Lnet/minecraft/class_3283;)V` |
 | 26.1 – 26.3 | `options` | `Options.updateResourcePacks(PackRepository)V`，26.2 起屏幕由 `Minecraft.gui` 管理 |
 
-- 本地菜单提交：把整个批次交给有界工作池，进度页继续由客户端线程刷新；单包失败保留原路径并显示包名。批次就绪、原版没有待处理重载时，回到客户端线程发起一次原版重载；不包装 `PackResources`，也不改写原版的选择顺序。
+- 本地菜单提交：把整个批次交给有界工作池，就绪后发起一次原版重载并把转换产物传递给原版发现流程；单包失败保留原路径。不包装 `PackResources`，也不改写原版的选择顺序。
 - 启动选包（`options` 适配器，1.19.4–26.3）：原版 `Options.loadSelectedResourcePacks(PackRepository)V` 在资源包发现之后执行；1.19.4 的对应指纹为 `class_315.method_1627(Lnet/minecraft/class_3283;)V`，26.1–26.3 保持原名。对仍在已启用列表、原版当前已判兼容且有当前有效转换缓存的本地包，先移除内存中的旧不兼容标记，避免原版删除标记时 `continue` 而跳过本轮。选包和保存仍由原版执行。
 - 服务器与世界：1.20.3+ 的 `loadRequestedPacks` 已提供整组路径，批内并行；原版同步入口仍要等该批就绪。旧服务器回调只有单包。启动以及 F3+T 不经过菜单提交，继续使用原版同步入口。
-- 工作者最多 4 个，按 CPU 和 JVM 最大堆大小收缩；一个逻辑处理器或少量堆时至少 1 个工作者。缓存命中跳过解包、迁移和打包；同一完整缓存键只由一个任务发布产物。界面百分比按已处理包数，不估算压缩字节或剩余时间。
+- 工作者最多 4 个，按 CPU 和 JVM 最大堆大小收缩；一个逻辑处理器或少量堆时至少 1 个工作者。缓存命中跳过解包、迁移和打包；同一完整缓存键只由一个任务发布产物。
 
 ---
 
@@ -177,9 +177,9 @@ checkHash(declaredHash, file);              // 之后才校验内容
 
 八个适配器共用同一个 mod id `viarp-adapter-mc`，版本号 `<modVersion>-<mcVersion>`，`depends.minecraft` 写 `>=<mcVersion>`。Fabric Loader 在同 id 候选中挑「满足依赖且版本最高」的一个，因此跑在 1.21.4 时只有 `1.20.5` 适配器被选中（`26.1` 因 `minecraft >= 26.1` 不满足而淘汰）。`:validateAdapterMatrix` 会把这套选择逻辑模拟一遍。
 
-26.3 复用 `26.1` 适配器：Minecraft 参考仓库的 26.3 版本提交 `634debadbbb7d440370f6ad29a86d1587058ce76` 中，本地与服务器路径拦截点的用法均未改变，原有 `>=26.1` 已匹配。菜单重载调用点也不变，屏幕所有者从 `Minecraft` 迁到 `Gui` 的差异由界面桥处理。[Mojang 的 26.3 版本元数据](https://piston-meta.mojang.com/v1/packages/ead839cbccf0ddf013c3f935f2840080b5cb0d26/26.3.json) 确认 Java 25（`java-runtime-epsilon`），且未发布 `client_mappings`。
+26.3 复用 `26.1` 适配器：Minecraft 参考仓库的 26.3 版本提交 `634debadbbb7d440370f6ad29a86d1587058ce76` 中，本地与服务器路径拦截点的用法均未改变，原有 `>=26.1` 已匹配。菜单重载调用点也不变。[Mojang 的 26.3 版本元数据](https://piston-meta.mojang.com/v1/packages/ead839cbccf0ddf013c3f935f2840080b5cb0d26/26.3.json) 确认 Java 25（`java-runtime-epsilon`），且未发布 `client_mappings`。
 
-mixin 源码不放在各适配器目录下，而是集中在 `adapters/shared/{common,local/<hook>,server/<hook>,reloadHook/<hook>,reloadUi/<bridge>}`，由 `viarp.mc.adapter` 插件按矩阵挂进对应适配器的 sourceSet。这样「1.20.3 与 1.20.5 的 hook 完全相同」这件事在源码层面就是同一份文件，不会漂移。
+mixin 源码不放在各适配器目录下，而是集中在 `adapters/shared/{common,local/<hook>,server/<hook>,reloadHook/<hook>}`，由 `viarp.mc.adapter` 插件按矩阵挂进对应适配器的 sourceSet。这样「1.20.3 与 1.20.5 的 hook 完全相同」这件事在源码层面就是同一份文件，不会漂移。
 
 `26.1+` 的游戏 jar 已带 Mojang 名，不需要映射表，构建用 `fabric-loom` + `jar`；1.21.11 及以下用 `fabric-loom-remap` + `remapJar` + `officialMojangMappings()`。
 

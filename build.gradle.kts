@@ -406,9 +406,6 @@ val validateAdapterMatrix = tasks.register("validateAdapterMatrix") {
 
             val reload = rootDir.resolve("${adapter.reloadHookDir}/src/main/java")
             if (!reload.isDirectory) fail("MC ${adapter.version}: missing reload hook sources ${reload.path}")
-
-            val reloadUi = rootDir.resolve("${adapter.reloadUiDir}/src/main/java")
-            if (!reloadUi.isDirectory) fail("MC ${adapter.version}: missing progress UI sources ${reloadUi.path}")
         }
 
         val duplicates = matrix.mc.groupingBy { it.version }.eachCount().filter { it.value > 1 }

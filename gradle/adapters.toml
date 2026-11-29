@@ -16,7 +16,7 @@
 ##     且 `officialMojangMappings()` 不可用。
 ##   - `java` 是该族编译目标与 mixin compatibilityLevel 的 Java 版本，取该 MC 区间的
 ##     最低 JRE 要求。
-##   - localHook / serverHook / reloadHook / reloadUi 各自对应 adapters/shared/ 下的源码目录。
+##   - localHook / serverHook / reloadHook 各自对应 adapters/shared/ 下的源码目录。
 ##     各族的拦截点差异见 docs/DESIGN.md §1。
 ##
 ## 本项目不依赖 Fabric API：只用 fabric-loader + minecraft + mixin。
@@ -32,7 +32,6 @@ java = 8
 localHook = "createSupplier"
 serverHook = "setServerPack"
 reloadHook = "selectScreen"
-reloadUi = "legacy"
 
 [[mc]]
 version = "1.16"
@@ -42,7 +41,6 @@ java = 8
 localHook = "createSupplier"
 serverHook = "setServerPack"
 reloadHook = "optionsScreen"
-reloadUi = "legacy"
 
 [[mc]]
 version = "1.19.3"
@@ -52,7 +50,6 @@ java = 17
 localHook = "folderDetector"
 serverHook = "setServerPackDownloaded"
 reloadHook = "optionsScreen"
-reloadUi = "obfuscated"
 
 [[mc]]
 version = "1.19.4"
@@ -62,7 +59,6 @@ java = 17
 localHook = "folderDetector"
 serverHook = "setServerPackDownloaded"
 reloadHook = "options"
-reloadUi = "obfuscated"
 
 [[mc]]
 version = "1.20.2"
@@ -72,7 +68,6 @@ java = 17
 localHook = "packDetector"
 serverHook = "setServerPackDownloaded"
 reloadHook = "options"
-reloadUi = "obfuscated"
 
 [[mc]]
 version = "1.20.3"
@@ -82,7 +77,6 @@ java = 17
 localHook = "packDetector"
 serverHook = "loadRequestedPacks"
 reloadHook = "options"
-reloadUi = "obfuscated"
 
 [[mc]]
 version = "1.20.5"
@@ -92,7 +86,6 @@ java = 21
 localHook = "packDetector"
 serverHook = "loadRequestedPacks"
 reloadHook = "options"
-reloadUi = "obfuscated"
 
 [[mc]]
 version = "26.1"
@@ -102,4 +95,3 @@ java = 25
 localHook = "packDetector"
 serverHook = "loadRequestedPacks"
 reloadHook = "options"
-reloadUi = "unobfuscated"

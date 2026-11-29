@@ -54,7 +54,6 @@ adapters/
   shared/local/<hook>/   本地资源包拦截 mixin
   shared/server/<hook>/  服务器资源包拦截 mixin（1.14.4–1.20.2 族的下载去重注入也在这）
   shared/reloadHook/<hook>/  选包确认后发起重载的 mixin
-  shared/reloadUi/<bridge>/  原版进度界面桥
 gradle/
   adapters.toml    版本矩阵单一数据源（[[mc]] 表）
   libs.versions.toml  依赖版本目录
@@ -75,7 +74,7 @@ refer/             gitignore 的参考资料（原版资源包加载调用链）
    `PackResources` / `Pack`。菜单 hook 只把保存后的重载交给后台准备桥，不拦截全局重载入口；
    启动 hook 只清理本模组有效转换缓存对应的旧不兼容标记，不增删已启用包或写原版配置。
 4. **每个适配器恰好 3 个 mixin**（本地路径、服务器路径和选包确认），验包检查矩阵声明的精确类集合。
-5. **mixin 源码只放在 `adapters/shared/{common,local/<hook>,server/<hook>,reloadHook/<hook>,reloadUi/<bridge>}`**，不在
+5. **mixin 源码只放在 `adapters/shared/{common,local/<hook>,server/<hook>,reloadHook/<hook>}`**，不在
    `adapters/mc/` 下复制；`fabric.mod.json` 与 `viarp-adapter-mc.mixins.json` 由
    `generateAdapterResources` 按矩阵生成，不要手写。
 6. **版本矩阵单一数据源 `gradle/adapters.toml`**：`settings.gradle.kts` 的 include 列表和
@@ -101,7 +100,7 @@ refer/             gitignore 的参考资料（原版资源包加载调用链）
 
 ### 新增 / 调整版本族
 1. `gradle/adapters.toml` 加一条 `[[mc]]`（`version`/`covers`/`obfuscated`/`java`/
-   `localHook`/`serverHook`/`reloadHook`/`reloadUi`）。
+   `localHook`/`serverHook`/`reloadHook`）。
 2. 建 `adapters/mc/<version>/build.gradle.kts`，内容照抄现有族（apply 对应的 Loom 插件 +
    `viarp.mc.adapter`；`obfuscated = false` 的族用普通 `fabric-loom`）。
 3. 拦截点签名变化时，在对应 `adapters/shared/` 子目录新增实现，并在 `AdapterMatrix.kt`
