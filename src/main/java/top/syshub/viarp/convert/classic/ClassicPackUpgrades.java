@@ -2,6 +2,7 @@ package top.syshub.viarp.convert.classic;
 
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -15,6 +16,7 @@ import top.syshub.viarp.convert.UpgradeWorkspace;
 import top.syshub.viarp.convert.classic.ClassicAssetRewriter.ResourceId;
 import top.syshub.viarp.json.Json;
 import top.syshub.viarp.json.JsonAccess;
+import top.syshub.viarp.json.JsonException;
 import top.syshub.viarp.pack.PackFormat;
 
 /** 仅执行有原版依据的迁移子集；依据见 docs/research/classic-pack-formats.md。 */
@@ -88,8 +90,7 @@ public final class ClassicPackUpgrades {
                 break;
             case 15:
                 ClassicUnicodeFonts.apply(workspace);
-                workspace.warnFormatFile(15, VANILLA + "texts/credits.json",
-                        "Legacy credits titles hierarchy and layout require review against disciplines");
+                upgradeCredits(workspace);
                 break;
             case 16:
                 copyTexture(workspace, 16, GUI_CHECKMARK, GUI_CHECKMARK_SPRITE);
@@ -436,5 +437,60 @@ public final class ClassicPackUpgrades {
             examples.add(id);
         }
         return String.join(", ", examples) + (ids.size() > examples.size() ? " (" + ids.size() + " total)" : "");
+    }
+
+    private static void upgradeCredits(UpgradeWorkspace workspace) throws IOException {
+        for (String file : workspace.files()) {
+            if (file.startsWith("assets/") && file.endsWith("/texts/credits.json")) {
+                migrateCreditsFile(workspace, file);
+            }
+        }
+    }
+
+    private static void migrateCreditsFile(UpgradeWorkspace workspace, String file) throws IOException {
+        String text = workspace.readText(file, "Format 15");
+        if (text == null) {
+            return;
+        }
+        try {
+            Object parsed = Json.parse(text);
+            if (!(parsed instanceof List)) {
+                workspace.warnFormat(15, file, "Credits JSON root is not an array; retaining original file");
+                return;
+            }
+            List<?> list = (List<?>) parsed;
+            List<Object> migrated = new ArrayList<Object>(list.size());
+            boolean changed = false;
+            for (Object item : list) {
+                if (!(item instanceof Map)) {
+                    migrated.add(item);
+                    continue;
+                }
+                @SuppressWarnings("unchecked")
+                Map<String, Object> section = (Map<String, Object>) item;
+                if (!section.containsKey("disciplines") && section.get("titles") instanceof List) {
+                    Map<String, Object> migratedSection = new LinkedHashMap<String, Object>();
+                    for (Map.Entry<String, Object> entry : section.entrySet()) {
+                        if ("titles".equals(entry.getKey())) {
+                            Map<String, Object> discipline = new LinkedHashMap<String, Object>();
+                            discipline.put("discipline", "");
+                            discipline.put("titles", entry.getValue());
+                            migratedSection.put("disciplines", Collections.singletonList(discipline));
+                        } else {
+                            migratedSection.put(entry.getKey(), entry.getValue());
+                        }
+                    }
+                    migrated.add(migratedSection);
+                    changed = true;
+                } else {
+                    migrated.add(section);
+                }
+            }
+            if (changed) {
+                workspace.writeText(file, Json.write(migrated));
+            }
+        } catch (JsonException ex) {
+            workspace.warnFormat(15, file, "Could not parse credits JSON; retaining original file");
+        }
     }
 }

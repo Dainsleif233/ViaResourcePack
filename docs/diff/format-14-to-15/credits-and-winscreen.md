@@ -132,22 +132,9 @@
 
 ---
 
-## 3. ViaResourcePack 现状对照与迁移实现完整性评估
+## 3. ViaResourcePack 迁移实现与完整性评估
 
-### 3.1 现状审查
-
-在当前代码库中：
-[ClassicPackUpgrades.java](file:///D:/Code/jsucraft/Mods/ViaResourcePack/src/main/java/top/syshub/viarp/convert/classic/ClassicPackUpgrades.java#L89-L93)：
-```java
-            case 15:
-                ClassicUnicodeFonts.apply(workspace);
-                workspace.warnFormatFile(15, VANILLA + "texts/credits.json",
-                        "Legacy credits titles hierarchy and layout require review against disciplines");
-                break;
-```
-目前，ViaResourcePack 仅通过 `workspace.warnFormatFile(15, ...)` 对存在 `texts/credits.json` 的旧包发出提示性警告，**尚未实现自动结构迁移**。
-
-### 3.2 自动迁移可行性与设计分析（红线 12 严格合规）
+### 3.1 自动迁移设计与落地（红线 12 严格合规）
 
 经对 `WinScreen.java:199-204` 深入分析：
 ```java
@@ -158,7 +145,7 @@ if (StringUtils.isNotEmpty(string2)) {
    this.addEmptyLine();
 }
 ```
-**关键发现**：
+**关键机制**：
 - 当 `discipline` 的取值为**空字符串 `""`** 时，`StringUtils.isNotEmpty(string2)` 判定为 `false`，原版代码将**直接跳过**任何黄色领域标题和空行渲染，紧接着以原有的灰色/白色排版直接渲染其下属的 `titles`！
 - 这意味着：如果我们将旧版每个章节中的 `titles` 数组无损包装进：
   ```json
@@ -171,9 +158,24 @@ if (StringUtils.isNotEmpty(string2)) {
   ```
   在新版游戏中播放时，视觉效果、字体颜色、缩进、行距与旧版**100% 严格一致**，既不伪造新版领域分类，又彻底消除了由于 `disciplines` 缺失导致的客户端 NPE 崩溃！
 
-### 3.3 结论与改进建议
+### 3.2 实现细节（`ClassicPackUpgrades.upgradeCredits`）
 
-| 检查项 | 当前状态 | 评估结论 |
-| :--- | :--- | :--- |
-| **`credits.json` 结构兼容性** | 仅发出格式警告 | **迁移尚未完整**：旧版文件直接装载到 Format 15+ 会触发 NPE 崩溃。 |
-| **自动适配可行性** | 理论已验证完全可行 | 建议在后续步骤中为 Format 15 新增 `ClassicCreditsUpgrade`，将旧版 `titles` 自动包装进空领域 `disciplines` 中，并移除警告。 |
+在 [ClassicPackUpgrades.java](file:///D:/Code/jsucraft/Mods/ViaResourcePack/src/main/java/top/syshub/viarp/convert/classic/ClassicPackUpgrades.java) 中实现自动保真迁移：
+```java
+            case 15:
+                ClassicUnicodeFonts.apply(workspace);
+                upgradeCredits(workspace);
+                break;
+```
+1. 扫描工作区内所有 `assets/*/texts/credits.json` 资源；
+2. 校验 JSON 根层为数组结构；
+3. 对每个章节对象，若未包含 `"disciplines"` 且挂载了旧版 `"titles"` 列表，将其原地转换为 `"disciplines": [ { "discipline": "", "titles": ... } ]`，保留其他所有键和字段顺序；
+4. 若已包含 `"disciplines"` 则保留不触碰；若 JSON 损坏则安全发出格式诊断并保留原文件。
+
+### 3.3 评估结论
+
+| 检查项 | 迁移前状态 | 当前实现状态 | 评估结论 |
+| :--- | :--- | :--- | :--- |
+| **`credits.json` 结构兼容性** | 仅发出格式警告，客户端遇旧文件报 NPE | 自动原地包装为单空领域 `disciplines`，无损渲染 | **完全修复，闭环合规** |
+| **视觉呈现与行距保真度** | 未迁移无法播放 | 空 `discipline` 自动抑制空行与黄色大字，字距与旧版完全一致 | **100% 保真** |
+

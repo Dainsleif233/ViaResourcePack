@@ -34,7 +34,7 @@
 2. **终末之诗演职员名单层级变更（`texts/credits.json`）**：
    - **历史定义**：章节对象直接挂载职位名单数组：`"titles": [ { "title": "...", "names": [...] } ]`。
    - **新版定义**：`WinScreen.java:198` 变更为：`jsonObject.getAsJsonArray("disciplines")`，要求在章节与职位间嵌套一层 `disciplines` 对象，格式为 `[ { "discipline": "...", "titles": [...] } ]`。若旧包提供旧格式 `credits.json`，在新版反序列化时将直接抛出 `NullPointerException` 导致黑屏或无法正常播放名单。
-   - **ViaResourcePack 现状与对比**：当前在 `ClassicPackUpgrades.java` 中通过 `workspace.warnFormatFile(15, VANILLA + "texts/credits.json", ...)` 发出诊断告警。由于新版允许 `discipline` 字段为空字符串 `""` 且不绘制任何额外黄色标题或空行，将旧版 `titles` 自动包装进 `{"discipline": "", "titles": ...}` 在技术上完全可保真迁移，避免游戏崩溃。
+   - **ViaResourcePack 应对**：由 `ClassicPackUpgrades.upgradeCredits` 实现自动保真包装迁移。将每个章节顶层的 `titles` 数组无损迁移包装为 `"disciplines": [ { "discipline": "", "titles": ... } ]`。在新版客户端中，当 `discipline` 为空字符串 `""` 时原版显式跳过黄色标题与空行渲染，视觉渲染效果与旧版 100% 完全一致，同时彻底根除了反序列化 NPE 崩溃。
 
 ### 2.2 A 类：纯增量新内容与渲染引擎重构（遵循红线 12 无需后向补全）
 
