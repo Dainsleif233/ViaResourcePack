@@ -26,6 +26,8 @@ public final class ClassicPackUpgrades {
     private static final String REALMS_CHECKMARK = "assets/realms/textures/gui/realms/checkmark.png";
     private static final String GUI_CHECKMARK = VANILLA + "textures/gui/checkmark.png";
     private static final String GUI_CHECKMARK_SPRITE = VANILLA + "textures/gui/sprites/icon/checkmark.png";
+    private static final String GUI_VILLAGER2 = VANILLA + "textures/gui/container/villager2.png";
+    private static final String GUI_VILLAGER = VANILLA + "textures/gui/container/villager.png";
     private static final String BLOCK_ATLAS = VANILLA + "atlases/blocks.json";
     private static final String EARLY_TEXTURE_TABLE = "/viarp/migrations/classic/format-2-early-textures.tsv";
     private static final Map<String, String> PATH_TEXTURES = MigrationTables.pairs(
@@ -94,6 +96,7 @@ public final class ClassicPackUpgrades {
                 break;
             case 16:
                 copyTexture(workspace, 16, GUI_CHECKMARK, GUI_CHECKMARK_SPRITE);
+                upgradeVillagerGui(workspace);
                 GuiAtlasUpgrade.apply(workspace);
                 break;
             default:
@@ -424,6 +427,16 @@ public final class ClassicPackUpgrades {
             workspace.copyFile(glint, target);
             if (workspace.hasFile(glint + ".mcmeta")) {
                 workspace.copyFile(glint + ".mcmeta", target + ".mcmeta");
+            }
+        }
+    }
+
+    private static void upgradeVillagerGui(UpgradeWorkspace workspace) throws IOException {
+        List<String> files = workspace.files();
+        for (String file : files) {
+            if (file.startsWith("assets/") && file.endsWith("/textures/gui/container/villager2.png")) {
+                String target = file.substring(0, file.length() - "villager2.png".length()) + "villager.png";
+                copyTexture(workspace, 16, file, target);
             }
         }
     }

@@ -41,11 +41,15 @@
 3. **村民交易界面底图重命名（`villager2.png` → `villager.png`）**：
    - **历史定义**：1.14~1.20.1 使用 `textures/gui/container/villager2.png`（512×256）。
    - **新版定义**：23w31a 将其重命名回 `textures/gui/container/villager.png`，并将子交互部件拆分至 `container/villager/*`。
-   - **ViaResourcePack 应对**：**当前项目存在覆盖空白**。旧材质包若修改了 `villager2.png`，跃迁至 16+ 后将因原版只读 `villager.png` 而失效。需在后续计划中补齐映射。
+   - **ViaResourcePack 应对**：由 `ClassicPackUpgrades.upgradeVillagerGui` 实现自动映射复制，遍历所有命名空间下的 `textures/gui/container/villager2.png` 并复制为 `villager.png`，连带复制 `.mcmeta` 侧车文件；若目标已存在则安全保护不覆盖并发出警告，保留旧路径保证双端与模组兼容。
 4. **资源包元数据跨版本声明（`supported_formats`）**：
    - **历史定义**：仅支持单整数 `pack_format`。
    - **新版定义**：支持单整数、双整数数组 `[min, max]` 或 `{ "min_inclusive": min, "max_inclusive": max }`。
    - **ViaResourcePack 应对**：`PackMetadata.java` 完备支持格式 16 开始的整数范围解析与投射。
+5. **细碎容器交互小部件切片（熔炉/酿造台/铁砧/织布机/村民等）**：
+   - **历史定义**：作为已有素材直接绘制在各容器底图边缘（如 `furnace.png` 的火焰/箭头、`brewing_stand.png` 的气泡/燃料条等），通过硬编码静态 UV 采样。
+   - **新版定义**：拆解为 `textures/gui/sprites/container/*` 下的独立 Sprite。
+   - **红线 12 判定**：**此类小部件属于旧包既有素材，其定义方式（贴图组织）发生变化，完全属于红线 12 划定的合法迁移范畴**。此前未全部切片系由于工程优先级考量（优先攻克全局公共大图集），属于待逐步扩充的切片覆盖项，绝非“新版本新增内容交由原版兜底”。
 
 ### 2.2 A 类：纯增量新内容与渲染引擎重构（遵循红线 12 无需后向补全）
 
@@ -80,5 +84,5 @@
 | **信标 / 创造背包 / 马匹** | 各 `container/*.png` | `sprites/container/*` | `ClassicGuiSheets` 拆解对应已知槽位与页签 | **完整实现** |
 | **对勾图标** | `gui/checkmark.png` | `sprites/icon/checkmark.png` | `ClassicPackUpgrades` 原样复制 | **完整实现** |
 | **元数据范围声明** | 仅 `pack_format` 整数 | 支持 `supported_formats` | `PackMetadata` 原生解析与投影 | **完整实现** |
-| **村民交易底图重命名** | `container/villager2.png` | `container/villager.png` | **未处理** | **待跟进补齐** |
-| **次要容器与小部件** | 散落在各容器底图边缘 | `sprites/container/*` 等 | 未逐个细切（依赖原版默认资源兜底） | **符合红线 12** |
+| **村民交易底图重命名** | `container/villager2.png` | `container/villager.png` | `ClassicPackUpgrades.upgradeVillagerGui` 自动映射与侧车复制 | **完整实现** |
+| **次要容器与小部件** | 散落在各容器底图边缘 | `sprites/container/*` 等 | 当前仅覆盖信标/创造栏/马匹等核心大项，熔炉/酿造等细碎小部件待逐步扩展 | **待后续扩充（属既有内容定义变更）** |

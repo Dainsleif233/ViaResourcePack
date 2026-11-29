@@ -137,7 +137,8 @@ ViaResourcePack 迁移类
   │                               container/beacon; container/creative_inventory; container/horse)
   ├── ClassicWidgetDetails.java  (widgets.png 锁定按钮; checkbox.png; tab_button.png;
   │                               book.png 翻页按钮; slider.png 滑杆与手柄; realms 小图标)
-  └── ClassicPackUpgrades.java   (checkmark.png -> icon/checkmark.png 路径复制)
+  └── ClassicPackUpgrades.java   (checkmark.png -> icon/checkmark.png 路径复制;
+                                  villager2.png -> villager.png 容器底图映射)
 ```
 
 1. **`GuiAtlasUpgrade.java`**：
@@ -154,8 +155,9 @@ ViaResourcePack 迁移类
 3. **`ClassicWidgetDetails.java`**：
    - 提取锁定/解锁按钮、复选框、页签（带 `TAB_BORDER` 九宫格）、书本翻页按钮、Realms 图标。
    - **滑杆尺寸跨代自适应**：同一旧滑杆在格式 16 与 17+ 尺寸不同：格式 16 提取完整的 200×20 并附带 `border: 3` 九宫格元数据；格式 17+ 则适配 8×20 紧凑手柄。
-4. **`ClassicPackUpgrades.java:95-98`**：
-   - 执行 `copyTexture(workspace, 16, GUI_CHECKMARK, GUI_CHECKMARK_SPRITE)`，将 `textures/gui/checkmark.png` 原样提升至 `textures/gui/sprites/icon/checkmark.png`。
+4. **`ClassicPackUpgrades.java`**：
+   - 执行 `copyTexture(workspace, 16, GUI_CHECKMARK, GUI_CHECKMARK_SPRITE)`，将 `textures/gui/checkmark.png` 原样提升至 `textures/gui/sprites/icon/checkmark.png`；
+   - 执行 `upgradeVillagerGui(workspace)`，将各命名空间下的 `textures/gui/container/villager2.png`（及其 `.mcmeta`）安全映射复制为 `textures/gui/container/villager.png`，保留旧路径保证双端与模组兼容。
 
 ---
 
@@ -164,11 +166,11 @@ ViaResourcePack 迁移类
 ### 5.1 符合红线 12 的高度保真领域
 - **零猜测、零伪造**：未从不存在的旧图中编造新版新增的 GUI 槽位；对已提取的九宫格元数据，严格依据 23w31a 官方逻辑像素配置，不随高分辨率材质的物理像素倍率放大。
 - **保护旧材质底图**：切片后原 `widgets.png`、`icons.png`、`bars.png` 等旧图完整保留，避免破坏仍引用旧路径的非原版或向下兼容逻辑。
+- **底图重命名适配完成**：村民交易界面 `villager2.png` → `villager.png` 已通过 `upgradeVillagerGui` 补全。
 
-### 5.2 差异点与潜在优化空间
-1. **`container/villager2.png` → `container/villager.png` 的底图迁移**：
-   - 当前项目完全未处理 `villager2.png` 恢复为 `villager.png` 的迁移。
-   - 1.14~1.20.1 时代的旧材质包若修改了村民交易界面，在升级至 16+ 后将因原版路径重命名而无法生效。此项属于典型的 **B 类定义变更**，后续可考虑补齐 `villager2.png` → `villager.png` 的重命名/复制规则。
-2. **其余次要容器与独立 UI 切片**：
-   - 熔炉（`furnace`）、酿造台（`brewing_stand`）、铁砧（`anvil`）、织布机（`loom`）等容器界面的进度小箭头、气泡、火焰在 23w31a 也被切为独立 Sprite。
-   - 当前 ViaResourcePack 未切这部分容器子部件。由于新版原版容器底图依然保留，且原版客户端默认会用默认 Sprite 覆盖在容器底图之上，若旧材质包大幅定制了这些小部件的样式，可能会被原版默认 Sprite 覆盖。但由于这些小部件在旧材质中与背景高度耦合且尺寸细碎，保持原样由原版兜底符合红线 12 中“对高复杂度、低独立性的次级部件交由原版默认资源兜底”的工程取舍。
+### 5.2 差异点与后续切片扩展规划
+1. **细碎容器部件（熔炉/酿造台/铁砧/织布机/村民等）的红线 12 定性**：
+   - 熔炉（`burn_progress` 烧炼箭头、`lit_progress` 火焰）、酿造台（`bubbles` 气泡、`fuel_length` 燃料条）、铁砧（`error` 红叉）、村民交易（`trade_arrow` 箭头、`out_of_stock` 戳印、`experience_bar_*` 经验条）等部件，**全部属于旧包已有的绘制内容**。
+   - 23w31a 将其从旧版大图 UV 采样改为独立 Sprite，**在定义上属于正统的 B 类贴图组织变更，完全属于红线 12 划定的合法迁移范围**。
+   - 此前未切片系由于工程优先级（优先解决全局影响面最大的公共大图集如快捷栏、心形、Boss条、页签等），绝非“新版本新增内容交由原版兜底”。
+   - 若旧包定制了这些小部件，新版客户端用默认 Sprite 覆盖会导致自定义部件失效。后续可考虑扩展 `ClassicGuiSheets`，逐一按官方 Slicer 规则切出这些既有小部件。
