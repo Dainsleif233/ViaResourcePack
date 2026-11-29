@@ -24,9 +24,6 @@ import top.syshub.viarp.pack.PackMetadata;
 /** 升级内部工作树：固定原版源格式视图，逐节点迁移，最后才发布新的格式声明。 */
 final class ResourcePackUpgrader {
 
-    // 产物、源视图或缓存内诊断有变化时递增；不得重用旧规则的结果。
-    static final String RULES_VERSION = "builtin-43";
-
     private ResourcePackUpgrader() {
     }
 

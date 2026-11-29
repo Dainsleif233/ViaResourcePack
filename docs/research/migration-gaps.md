@@ -136,4 +136,4 @@
 4. **20.0**：需要先补出旧的曲名映射表（`calm1` 到底对应哪首），否则不能动。
 5. **50.0 / 74.0 / 78.0**：只能诊断，不要尝试自动改素材。
 
-任何一条落地时，都要按 [AGENTS.md](../../AGENTS.md) 的红线：改产物就升 `ResourcePackUpgrader.RULES_VERSION`，改名表放 `viarp/migrations/` 下的 TSV，并在 `docs/DESIGN.md` §3.3 补研究索引。
+任何一条落地时，都要按 [AGENTS.md](../../AGENTS.md) 的红线：改名表放 `viarp/migrations/` 下的 TSV，并在 `docs/DESIGN.md` §3.3 补研究索引。缓存键名已与模组版本号绑定，发版升级时自动隔离旧缓存。

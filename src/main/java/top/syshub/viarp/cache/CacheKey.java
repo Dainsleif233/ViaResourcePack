@@ -10,7 +10,7 @@ import java.util.regex.Pattern;
 import top.syshub.viarp.io.PathIo;
 import top.syshub.viarp.pack.PackFormat;
 
-/** 缓存键的规范表示；不让外部 SHA-1、索引内容或规则标识直接成为路径。 */
+/** 缓存键的规范表示；不让外部 SHA-1、索引内容或版本标识直接成为路径。 */
 final class CacheKey {
 
     private static final String SHA1 = "[0-9a-f]{40}";
@@ -28,20 +28,20 @@ final class CacheKey {
         this.namespace = namespace;
     }
 
-    static String create(String sourceSha1, boolean zip, PackFormat target, String rulesVersion) {
-        return "v2-" + normalizeSha1(sourceSha1) + "-" + namespace(zip, target, rulesVersion);
+    static String create(String sourceSha1, boolean zip, PackFormat target, String modVersion) {
+        return "v2-" + normalizeSha1(sourceSha1) + "-" + namespace(zip, target, modVersion);
     }
 
-    static String namespace(boolean zip, PackFormat target, String rulesVersion) {
+    static String namespace(boolean zip, PackFormat target, String modVersion) {
         if (target == null || !target.isKnown()) {
             throw new IllegalArgumentException("A known target pack format is required");
         }
-        if (rulesVersion == null || rulesVersion.isEmpty()
-                || !StandardCharsets.UTF_8.newEncoder().canEncode(rulesVersion)) {
-            throw new IllegalArgumentException("A nonempty UTF-8 conversion rules version is required");
+        if (modVersion == null || modVersion.isEmpty()
+                || !StandardCharsets.UTF_8.newEncoder().canEncode(modVersion)) {
+            throw new IllegalArgumentException("A nonempty UTF-8 mod version is required");
         }
         return (zip ? "zip" : "dir") + "-" + target.major() + "-" + target.minor()
-                + "-" + fingerprint(rulesVersion);
+                + "-" + fingerprint(modVersion);
     }
 
     static CacheKey parse(String key) {
@@ -79,10 +79,10 @@ final class CacheKey {
         }
     }
 
-    private static String fingerprint(String rulesVersion) {
+    private static String fingerprint(String modVersion) {
         try {
             MessageDigest digest = MessageDigest.getInstance("SHA-256");
-            return PathIo.hex(digest.digest(rulesVersion.getBytes(StandardCharsets.UTF_8)));
+            return PathIo.hex(digest.digest(modVersion.getBytes(StandardCharsets.UTF_8)));
         } catch (NoSuchAlgorithmException e) {
             throw new IllegalStateException("SHA-256 is unavailable", e);
         }

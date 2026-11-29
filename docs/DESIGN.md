@@ -210,13 +210,13 @@ mixin 源码不放在各适配器目录下，而是集中在 `adapters/shared/{c
 - **维护记录**：[依赖升级](research/dependency-upgrade.md)、[着色器故障复核](research/user-shader-recheck.md)、[26.2 服务端 shader 在 26.3 的受限迁移](research/26.2-to-26.3-server-pack-shaders.md)、[资源包格式变更史 15 → 104.0](research/resource-pack-versions/README.md)。
 - **缺口清单**：[B 类排除项与 C 类静默失效](research/migration-gaps.md)。
 
-新增会改变产物或缓存报告的规则时，更新 `ResourcePackUpgrader.RULES_VERSION`。
+缓存键名以模组版本号为准（`ViaRpVersion.get()`），不同模组版本自动隔离缓存。
 
 通用 JAR 的 `viarp/migrations/` 下有制表符分隔的内置数据表（TSV）：旧图集坐标、纹理与语言键改名、音效事件和文件路径、用于识别原版实体贴图的 RGBA 指纹，以及旧出生蛋染色。Java 规则按对应格式读取这些表；它们不是外置依赖、用户配置或转换缓存。
 
 ## 4. 缓存
 
-持久缓存默认位于 `<gameDir>/resourcepacks/.viaresourcepack/cache/`，不在隐藏根写 `pack.mcmeta`，因此原版不会把它列为可选包。`work/` 和 `stubs/` 同样移到 `.viaresourcepack/` 下；`<gameDir>/config/viaresourcepack/` 只写配置。显式 `-Dviarp.cacheDir` 仍按旧约定覆盖数据根；旧缓存不自动搬动或删除。条目路径含源 SHA-1、ZIP/目录形态、完整目标格式和内置规则指纹，`meta.json` 必须与键匹配。命中时解析产物根元数据确认目标声明，ZIP 另查文件长度和索引可读性。这些检查不过就忽略旧产物；启用时才重转，不逐个核对产物资源内容。ZIP 按原始字节计算 SHA-1，以兼容旧版服务器声明；目录散列排序后的类型、相对路径和定长文件摘要。缓存命中不依赖文件的 mtime。检测到迁移问题时，把有限的 UTF-8 `warnings.txt` 与产物放在同一缓存条目中，再写完才允许命中的 `meta.json`。报告不进包，日志只预览前 8 条并标出报告路径。
+持久缓存默认位于 `<gameDir>/resourcepacks/.viaresourcepack/cache/`，不在隐藏根写 `pack.mcmeta`，因此原版不会把它列为可选包。`work/` 和 `stubs/` 同样移到 `.viaresourcepack/` 下；`<gameDir>/config/viaresourcepack/` 只写配置。显式 `-Dviarp.cacheDir` 仍按旧约定覆盖数据根；旧缓存不自动搬动或删除。条目路径含源 SHA-1、ZIP/目录形态、完整目标格式和模组版本指纹，`meta.json` 必须与键匹配。命中时解析产物根元数据确认目标声明，ZIP 另查文件长度和索引可读性。这些检查不过就忽略旧产物；启用时才重转，不逐个核对产物资源内容。ZIP 按原始字节计算 SHA-1，以兼容旧版服务器声明；目录散列排序后的类型、相对路径和定长文件摘要。缓存命中不依赖文件的 mtime。检测到迁移问题时，把有限的 UTF-8 `warnings.txt` 与产物放在同一缓存条目中，再写完才允许命中的 `meta.json`。报告不进包，日志只预览前 8 条并标出报告路径。
 
 ZIP 产物按路径排序且时间戳固定；目录仍输出为目录。
 

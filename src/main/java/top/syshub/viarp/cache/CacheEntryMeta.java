@@ -33,12 +33,12 @@ public final class CacheEntryMeta {
     public final long createdAt;
     public final long payloadSize;
     public final boolean zip;
-    public final String rulesVersion;
+    public final String modVersion;
 
     public CacheEntryMeta(String sourcePath, String sourceSha1, long sourceSize,
                           int fromMajor, int fromMinor, int toMajor, int toMinor,
                           long createdAt, long payloadSize,
-                          boolean zip, String rulesVersion) {
+                          boolean zip, String modVersion) {
         this.sourcePath = sourcePath;
         this.sourceSha1 = sourceSha1;
         this.sourceSize = sourceSize;
@@ -49,7 +49,7 @@ public final class CacheEntryMeta {
         this.createdAt = createdAt;
         this.payloadSize = payloadSize;
         this.zip = zip;
-        this.rulesVersion = rulesVersion;
+        this.modVersion = modVersion;
     }
 
     public static CacheEntryMeta read(Path dir) throws IOException {
@@ -67,6 +67,10 @@ public final class CacheEntryMeta {
         if (!"zip".equals(kind) && !"dir".equals(kind)) {
             throw new IOException("Invalid cache input kind in " + dir);
         }
+        String modVersion = JsonAccess.string(root, "modVersion", null);
+        if (modVersion == null) {
+            modVersion = JsonAccess.string(root, "rulesVersion", null);
+        }
         return new CacheEntryMeta(
                 JsonAccess.string(root, "sourcePath", ""),
                 JsonAccess.string(root, "sourceSha1", ""),
@@ -78,7 +82,7 @@ public final class CacheEntryMeta {
                 readLong(root, "createdAt"),
                 readLong(root, "payloadSize"),
                 "zip".equals(kind),
-                JsonAccess.string(root, "rulesVersion", null));
+                modVersion);
     }
 
     /** 从元数据还原完整键；读到缺失或不合法的关键字段时不能复用缓存。 */
@@ -87,7 +91,7 @@ public final class CacheEntryMeta {
             throw new IOException("Missing source format in cache metadata");
         }
         try {
-            return CacheKey.create(sourceSha1, zip, PackFormat.of(toMajor, toMinor), rulesVersion);
+            return CacheKey.create(sourceSha1, zip, PackFormat.of(toMajor, toMinor), modVersion);
         } catch (IllegalArgumentException e) {
             throw new IOException("Invalid conversion identity in cache metadata", e);
         }
@@ -108,7 +112,7 @@ public final class CacheEntryMeta {
         root.put("fromMinor", Integer.valueOf(fromMinor));
         root.put("toMajor", Integer.valueOf(toMajor));
         root.put("toMinor", Integer.valueOf(toMinor));
-        root.put("rulesVersion", rulesVersion);
+        root.put("modVersion", modVersion);
         root.put("createdAt", Long.valueOf(createdAt));
         root.put("payloadSize", Long.valueOf(payloadSize));
 

@@ -27,7 +27,7 @@ import top.syshub.viarp.pack.PackMetadata;
  *
  * <p>布局：
  * <pre>
- *   cache/v2-&lt;sourceSha1&gt;-&lt;zip|dir&gt;-&lt;targetMajor&gt;-&lt;targetMinor&gt;-&lt;rulesFingerprint&gt;/
+ *   cache/v2-&lt;sourceSha1&gt;-&lt;zip|dir&gt;-&lt;targetMajor&gt;-&lt;targetMinor&gt;-&lt;versionFingerprint&gt;/
  *       pack.zip | pack/        转换产物（源是 zip 则为 zip，源是目录则为目录）
  *       meta.json              见 {@link CacheEntryMeta}
  *       warnings.txt           有诊断时写入；不属于资源包内容
@@ -49,9 +49,9 @@ public final class ConversionCache {
         this.cacheDir = cacheDir;
     }
 
-    /** rulesVersion 必须随转换引擎或其他影响产物的规则变化。 */
-    public static String cacheKey(String sourceSha1, boolean zip, PackFormat target, String rulesVersion) {
-        return CacheKey.create(sourceSha1, zip, target, rulesVersion);
+    /** modVersion 随模组版本变化以隔离不同版本的转换产物。 */
+    public static String cacheKey(String sourceSha1, boolean zip, PackFormat target, String modVersion) {
+        return CacheKey.create(sourceSha1, zip, target, modVersion);
     }
 
     public Path entryDir(String cacheKey) {
@@ -62,10 +62,10 @@ public final class ConversionCache {
     }
 
     /** 用外部提供的源 SHA-1 查完整缓存键；非法哈希视为未命中。 */
-    public Path lookup(String sourceSha1, boolean zip, PackFormat target, String rulesVersion) {
+    public Path lookup(String sourceSha1, boolean zip, PackFormat target, String modVersion) {
         String cacheKey;
         try {
-            cacheKey = cacheKey(sourceSha1, zip, target, rulesVersion);
+            cacheKey = cacheKey(sourceSha1, zip, target, modVersion);
         } catch (IllegalArgumentException e) {
             return null;
         }
@@ -73,11 +73,11 @@ public final class ConversionCache {
     }
 
     /** 浏览时先排除不可能命中的包；这里只过滤，绝不以名称或文件长度确认命中。 */
-    public boolean hasCandidate(boolean zip, long sourceSize, PackFormat target, String rulesVersion) throws IOException {
+    public boolean hasCandidate(boolean zip, long sourceSize, PackFormat target, String modVersion) throws IOException {
         if (!Files.isDirectory(cacheDir, LinkOption.NOFOLLOW_LINKS)) {
             return false;
         }
-        String namespace = CacheKey.namespace(zip, target, rulesVersion);
+        String namespace = CacheKey.namespace(zip, target, modVersion);
         try (DirectoryStream<Path> entries = Files.newDirectoryStream(cacheDir, "v2-*-" + namespace)) {
             for (Path dir : entries) {
                 String key = dir.getFileName().toString();

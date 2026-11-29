@@ -26,6 +26,7 @@ import java.util.zip.ZipException;
 import top.syshub.viarp.ViaRpConfig;
 import top.syshub.viarp.ViaRpPaths;
 import top.syshub.viarp.ViaRpLog;
+import top.syshub.viarp.ViaRpVersion;
 import top.syshub.viarp.cache.CacheEntryMeta;
 import top.syshub.viarp.cache.ConversionCache;
 import top.syshub.viarp.io.PathIo;
@@ -70,6 +71,7 @@ public final class ConversionService {
     private final ConversionCache cache;
     private final PackSelection selection;
     private final PackPlaceholder placeholder;
+    private final String modVersion;
     private final Map<String, CompletableFuture<Path>> inFlight = new ConcurrentHashMap<String, CompletableFuture<Path>>();
     private final ThreadLocal<Map<Path, Path>> preparedLocal = new ThreadLocal<Map<Path, Path>>();
     private final Set<String> reportedSkips = new HashSet<String>();
@@ -81,10 +83,16 @@ public final class ConversionService {
 
     private ConversionService(ViaRpPaths paths, ViaRpConfig config, ConversionCache cache,
                               PackSelection selection) {
+        this(paths, config, cache, selection, ViaRpVersion.get());
+    }
+
+    ConversionService(ViaRpPaths paths, ViaRpConfig config, ConversionCache cache,
+                      PackSelection selection, String modVersion) {
         this.paths = paths;
         this.config = config;
         this.cache = cache;
         this.selection = selection;
+        this.modVersion = modVersion != null ? modVersion : ViaRpVersion.get();
         this.placeholder = new PackPlaceholder(paths);
     }
 
@@ -98,7 +106,8 @@ public final class ConversionService {
                     ViaRpConfig config = ViaRpConfig.get();
                     existing = new ConversionService(paths, config,
                             new ConversionCache(paths.cacheDir()),
-                            new PackSelection(paths.optionsFile()));
+                            new PackSelection(paths.optionsFile()),
+                            ViaRpVersion.get());
                     instance = existing;
                 }
             }
@@ -290,11 +299,11 @@ public final class ConversionService {
 
     private Path lookupLocalCache(Path source, PackFormat target) throws IOException {
         boolean zip = Files.isRegularFile(source, LinkOption.NOFOLLOW_LINKS);
-        if (!cache.hasCandidate(zip, zip ? Files.size(source) : -1L, target, ResourcePackUpgrader.RULES_VERSION)) {
+        if (!cache.hasCandidate(zip, zip ? Files.size(source) : -1L, target, modVersion)) {
             return null;
         }
         prepareOnce();
-        return cache.lookup(PathIo.sha1(source), zip, target, ResourcePackUpgrader.RULES_VERSION);
+        return cache.lookup(PathIo.sha1(source), zip, target, modVersion);
     }
 
     /**
@@ -415,7 +424,7 @@ public final class ConversionService {
         }
         try {
             prepareOnce();
-            return cache.lookup(sourceSha1, true, target, ResourcePackUpgrader.RULES_VERSION);
+            return cache.lookup(sourceSha1, true, target, modVersion);
         } catch (IOException e) {
             ViaRpLog.debug("Unable to prepare the resource pack cache", e);
             return null;
@@ -427,7 +436,7 @@ public final class ConversionService {
         prepareOnce();
         // 即使路径、大小和 mtime 相同，内容也可能被启动器或同步工具覆盖。
         String sha1 = PathIo.sha1(source);
-        String key = ConversionCache.cacheKey(sha1, zip, target, ResourcePackUpgrader.RULES_VERSION);
+        String key = ConversionCache.cacheKey(sha1, zip, target, modVersion);
         Path payload = cache.lookup(key, zip);
         if (payload != null) {
             return finish(progress, payload, ConversionBatch.Stage.CACHED);
@@ -522,7 +531,7 @@ public final class ConversionService {
                     source.toAbsolutePath().normalize().toString(), sha1, size,
                     from.major(), from.minor(), target.major(), target.minor(),
                     System.currentTimeMillis(), zip ? PathIo.sizeOrMinusOne(destination) : -1L,
-                    zip, ResourcePackUpgrader.RULES_VERSION));
+                    zip, modVersion));
 
             if (!warnings.isEmpty()) {
                 for (int i = 0; i < Math.min(MAX_LOGGED_WARNINGS, warnings.size()); i++) {

@@ -81,7 +81,7 @@ refer/             gitignore 的参考资料（原版资源包加载调用链）
    `buildSrc` 的 hook→mixin 映射都从它推导；绕开矩阵直接改这些会撞上
    `validateAdapterMatrix` 的校验。
 7. **转换只向上**：按发行的 `PackFormat` 节点迁移，保留 major/minor，目标严格高于源声明上界。
-   改变产物、源视图或缓存报告时更新 `ResourcePackUpgrader.RULES_VERSION`，避免沿用旧缓存。
+   缓存键名以模组版本号为准（`ViaRpVersion.get()`），不同模组版本自动隔离缓存；改变产物、源视图或规则时随模组版本更新生效。
 8. **默认只转换已启用的本地包**（`PackSelection` 读 `options.txt`）；保留原 ID 和顺序。
    未启用包只复用有效缓存，或给可识别且无根元数据的旧纹理包提供占位；更高格式保持原样。
 9. **服务器包下载去重**（仅 1.14.4 – 1.20.2）：`ServerPackShortcut` + 三个注入点
