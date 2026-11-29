@@ -1,156 +1,181 @@
 # 1 → 2：模型 JSON、显示变换与渲染基准重定
 
-本分卷覆盖模型解析、`Identifier` 命名空间、方块元素自动 UV、`display` 标签拆分、左右手四元数旋转以及原版各物品/实体渲染器的基准变换重定。
+> 依据源码补丁：[1.8.9@mcp..1.9@mcp.patch](../../../refer/diff/1.8.9@mcp..1.9@mcp.patch)
+> 核心涉及文件：
+> - 模型解析与反序列化：
+>   - `net/minecraft/util/ResourceLocation.java`（默认命名空间）
+>   - `net/minecraft/client/renderer/block/model/ModelBlock.java`（JSON 模型定义）
+>   - `net/minecraft/client/renderer/block/model/FaceBakery.java`（自动 UV 算法）
+>   - `net/minecraft/client/renderer/block/model/ModelBakery.java`（模型加载与烘焙管线）
+> - 显示变换与视角控制：
+>   - `net/minecraft/client/renderer/block/model/ItemCameraTransforms.java`（`display` 标签与 9 大视角枚举）
+>   - `net/minecraft/client/renderer/block/model/ItemTransformVec3f.java`（三维平移/旋转/缩放向量）
+> - 物品与手持渲染器基准重定：
+>   - `net/minecraft/client/renderer/RenderItem.java`（物品全局渲染器）
+>   - `net/minecraft/client/renderer/ItemRenderer.java`（第一人称手持渲染器）
+>   - `net/minecraft/client/renderer/entity/layers/LayerHeldItem.java`（第三人称手持盔甲层）
 
 ---
 
-## 一、`Identifier` 默认命名空间修复
+## 一、 `ResourceLocation` 默认命名空间规范化
 
-- 源码：`net/minecraft/resource/Identifier.java:46703–46714`（`splitIdentifier(String)`）
+在 1.8.9 中，`ResourceLocation` 在解析未带冒号 `:` 的字符串时，允许命名空间字段临时处于 `null` 状态，并在后续调用中依赖特定上下文填补。
 
-```diff
--      String[] strings = new String[]{null, string};
-+      String[] strings = new String[]{"minecraft", string};
-```
-
-当资源 ID 字符串中不包含冒号 `:` 时，`splitIdentifier` 直接将数组第 0 位初始化为 `"minecraft"`，不再先置 `null` 再依赖构造器后续兜底。
-
----
-
-## 二、`BlockModel` JSON 解析与继承规则放宽
-
-- 源码：`net/minecraft/util/JsonUtils.java:48835–48870`、`net/minecraft/client/resource/model/BlockModel.java:18305–18490`、`net/minecraft/client/render/model/block/ModelBakery.java:16801–16815, 16848–16857`
-
-### 1. 使用 `JsonUtils.fromJson` 统一反序列化
-`JsonUtils` 新增：
-- `fromJson(Gson, Reader, Class<T>)`：调用 `gson.getAdapter(class_).fromJson(reader)`，将 `IOException` 统一包装为 `JsonParseException` 抛出。
-- `BlockModel.fromJson(Reader)` 由 `GSON.fromJson(reader, BlockModel.class)` 改用 `JsonUtils.fromJson(GSON, reader, BlockModel.class)`（`BlockModel.java:18349–18352`）。
-
-### 2. 移除 `parent` 与 `elements` 的互斥检查（允许二者共存或同时缺省）
-`1.8.8` 的 `BlockModel.Serializer.deserialize` 严格要求每个模型必须**二选一**：
+在 1.9 中，`ResourceLocation.splitObjectName(String)` 确立了严格的规范化语义：
 ```java
-// 1.8.8（已删，BlockModel.java:18452–18460）
-if (bl2 && bl) throw new JsonParseException("BlockModel requires either elements or parent, found neither");
-if (!bl && !bl2) throw new JsonParseException("BlockModel requires either elements or parent, found both");
-```
-`15w31a` 完全删除上述两项校验，并在 `BlockModel` 内部调整为：
-1. 允许同时指定 `"parent"` 与 `"elements"`：例如方块或物品模型可以继承父模型的 `display` / `textures`，同时定义自己的 `elements`。
-2. `getElements()` 规则反转（`BlockModel.java:18386–18389`）：
-   ```diff
-   -      return this.hasParent() ? this.parent.getElements() : this.elements;
-   +      return this.elements.isEmpty() && this.hasParent() ? this.parent.getElements() : this.elements;
-   ```
-   即：**自身非空 `elements` 会覆盖（而非叠加或被覆盖）父模型的 `elements`**；只有自身无 `elements` 时才沿 `parent` 继承。
-3. 允许同时省略 `parent` 与 `elements`（如只带 `display` / `textures` / `overrides` 的中间模型或顶层模板，如新版 `item/generated` 所依赖的根模板结构）。`identifier` 在 `parent` 为空串时置 `null`（`BlockModel.java:18473`）。
-
-> [!NOTE]
-> 在 `ModelBakery.bakeWeightedModel`（`16769–16770`）与 `ModelBakery.bakeItemModels`（`16805–16806`）中新增前置检查：最终解析到的有效 `blockModel.getElements().isEmpty()` 为真时，会跳过烘焙并记录 `"Missing elements for: "` 警告（注意内置标记 `GENERATION_MARKER` 与 `BLOCK_ENTITY_MARKER` 在静态 JSON 网格 `MARKER_MODEL_MESH` 中自带一个 dummy `down` 面元，因此可通过此检查）。
-
-### 3. 模型 JSON 新增 `"overrides"` 字段
-- `BlockModel.GSON` 注册 `ItemOverride.Serializer`（`18337`），反序列化可选数组 `"overrides"`（`18477–18486`），并提供 `getOverrideModels()`、`getOverrides()` 与 `getItemOverrides()`。详情见 [item-predicates.md](item-predicates.md)。
-- `ItemModelGenerator` 在由贴图生成立体物品模型时，也将原模型的 `overrides` 传给新生成的 `BlockModel`（`ItemModelGenerator.java:16336`）。
-
----
-
-## 三、`BlockElement` 缺省自动 UV 生成修复
-
-- 源码：`net/minecraft/client/resource/model/BlockElement.java:18269–18304`（`getTextureCoords(Direction)`）
-
-当立方体某个面省略 `"uv"` 字段时，客户端会根据 `from` / `to` 坐标自动生成 4 元 UV `[u1, v1, u2, v2]`。`1.8.8 → 15w31a` 对各方向的分支作了彻底改写：
-
-| 面方向 | `1.8.8` 自动 UV | `15w31a` 自动 UV | 实际影响 |
-| --- | --- | --- | --- |
-| `DOWN` | 无 `break` 落入 `UP`：`[from.x, from.z, to.x, to.z]` | `[from.x, 16 - to.z, to.x, 16 - from.z]` | 修正底面与顶面重复、Z 方向反转问题 |
-| `UP` | `[from.x, from.z, to.x, to.z]` | `[from.x, from.z, to.x, to.z]` | 不变 |
-| `NORTH` | 无 `break` 落入 `SOUTH`：`[from.x, 16 - to.y, to.x, 16 - from.y]` | `[16 - to.x, 16 - to.y, 16 - from.x, 16 - from.y]`（并作为 `default`） | 修正北面 X 镜像反转；消除非法方向导致 NPE |
-| `SOUTH` | `[from.x, 16 - to.y, to.x, 16 - from.y]` | `[from.x, 16 - to.y, to.x, 16 - from.y]` | 不变 |
-| `WEST` | `[from.z, 16 - to.y, to.z, 16 - from.y]` | `[from.z, from.y, to.z, to.y]` | **Y 坐标改为正序 `[from.y, to.y]`**（不再做 `16 - y` 翻转！） |
-| `EAST` | 无 `break` 直接掉进 `default` 抛出 `NullPointerException` | `[16 - to.z, from.y, 16 - from.z, to.y]` | 从必然崩溃改为可用，Y 坐标同样采用 `[from.y, to.y]` |
-
-**包迁移意义**：格式 `1` 资源包如果存在省略 `"uv"` 的自定义 `elements` 模型，其 `DOWN` / `NORTH` / `WEST` 面的贴图对齐在 `2` 中会发生变化（尤其是 `WEST` 面的垂直方向翻正）。
-
----
-
-## 四、`ModelTransformations`（`display` 标签）与四元数变换
-
-- 源码：`net/minecraft/client/resource/model/ModelTransformations.java:19095–19284`、`BlockModel.java:18420–18446`
-
-### 1. JSON 键名变更与左手回退
-
-`ModelTransformations.Type` 枚举和 JSON 反序列化字段变化（`19234–19284`）：
-
-| `1.8.8` JSON 键 / 枚举 | `15w31a` JSON 键 / 枚举 | 回退规则 |
-| --- | --- | --- |
-| `"thirdperson"` (`THIRD_PERSON`) | `"thirdperson_righthand"` (`THIRD_PERSON_RIGHT_HAND`) | 缺省为 `ModelTransformation.NONE` |
-| — | `"thirdperson_lefthand"` (`THIRD_PERSON_LEFT_HAND`) | **若缺省或为 `NONE`，直接复用 `thirdperson_righthand`**（`19245–19247`） |
-| `"firstperson"` (`FIRST_PERSON`) | `"firstperson_righthand"` (`FIRST_PERSON_RIGHT_HAND`) | 缺省为 `ModelTransformation.NONE` |
-| — | `"firstperson_lefthand"` (`FIRST_PERSON_LEFT_HAND`) | **若缺省或为 `NONE`，直接复用 `firstperson_righthand`**（`19251–19253`） |
-| `"head"` / `"gui"` / `"ground"` / `"fixed"` | 不变 | 不变 |
-
-- **重要**：旧键 `"thirdperson"` 和 `"firstperson"` 在 `15w31a` **完全不再读取**。如果旧包未升级而只带旧键，手部视角变换会静默退化为空变换（`ModelTransformation.NONE`）。
-- 若在 JSON 中显式写了 `"thirdperson_righthand"` 却未写 `"thirdperson_lefthand"`，加载器会用右手定义填充左手槽位，并在渲染左手时开启镜像标志 `bl = true`。
-- 注意 `BlockModel.getTransformations()`（`18420–18446`）对 8 个 `Type` 分别沿 `parent` 链逐项向上查找；例如子模型只写 `thirdperson_lefthand`、父模型写 `thirdperson_righthand`，最终会各自从父/子取到不同节点。
-
-### 2. 平移与旋转公式重定（镜像 + 四元数）
-
-对比 `ModelTransformations.apply(ModelTransformation, boolean bl)` 的新旧矩阵顺序（`19170–19207`）：
-
-```java
-// 1.8.8（无左手镜像参数，按 Y → X → Z 顺次调 GlStateManager.rotatef）
-GlStateManager.translatef(t.x + translateX, t.y + translateY, t.z + translateZ);
-GlStateManager.rotatef(r.y + rotateY, 0.0F, 1.0F, 0.0F);
-GlStateManager.rotatef(r.x + rotateX, 1.0F, 0.0F, 0.0F);
-GlStateManager.rotatef(r.z + rotateZ, 0.0F, 0.0F, 1.0F);
-GlStateManager.scalef(s.x + scaleX, s.y + scaleY, s.z + scaleZ);
-```
-
-```java
-// 15w31a（bl = 是否按左手镜像）
-int i = bl ? -1 : 1;
-GlStateManager.translatef(
-   i * (translateX + modelTransformation.translation.x),
-   translateY + modelTransformation.translation.y,
-   translateZ + modelTransformation.translation.z
-);
-float f = rotateX + modelTransformation.rotation.x;
-float g = rotateY + modelTransformation.rotation.y;
-float h = rotateZ + modelTransformation.rotation.z;
-if (bl) {
-   g = -g;
-   h = -h;
+// ResourceLocation.java:18–24
+protected static String[] splitObjectName(String string) {
+-  String[] strings = new String[]{null, string};
++  String[] strings = new String[]{"minecraft", string};
+   int i = string.indexOf(58);
+   if (i >= 0) {
+      strings[1] = string.substring(i + 1, string.length());
+      if (i > 1) {
+         strings[0] = string.substring(0, i);
+      }
+   }
+   return strings;
 }
-GlStateManager.multMatrix(makeRotationQuaternion(f, g, h));
-GlStateManager.scalef(scaleX + modelTransformation.scale.x, scaleY + modelTransformation.scale.y, scaleZ + modelTransformation.scale.z);
 ```
-
-其中 `makeRotationQuaternion(f, g, h)`（`19196–19207`）令半角 `x/2, y/2, z/2` 的正余弦为 `(l, m), (n, o), (p, q)`，构造：
-`Quaternion(l*o*q + m*n*p,  m*n*q - l*o*p,  l*n*q + m*o*p,  m*o*q - l*n*p)`
-对应欧拉角组合顺序 `R_x(f) * R_y(g) * R_z(h)` 的局部内蕴旋转（不同于 `1.8.8` 的 `R_y * R_x * R_z`），因此在三轴多于两个非零旋转分量同时存在时，即便数值完全照抄旧值，旋转结果也会不同。
-
-当渲染左手物品时，`ItemInHandLayer`（`15851, 15878–15880`）和 `ItemInHandRenderer`（`12936`）均传 `bl = true`：
-- X 轴平移取反（`i * translation.x`）；
-- Y 轴、Z 轴旋转角取反（`g = -g; h = -h`），X 轴俯仰旋转不变；
-- `scale` 三轴不取反。
+未显式指明命名空间的模型引用（如 `"parent": "item/generated"`）在构造时即被绝对绑定至 `"minecraft"` 域，彻底杜绝了空指针与跨域寻址歧义。
 
 ---
 
-## 五、各渲染器基准变换（Baseline Transform）全局重构
+## 二、 `ModelBlock` JSON 解析放宽与继承规则重构
 
-**为什么只把旧包的 `thirdperson`/`firstperson` 改名为 `*_righthand` 还不够？**
-补丁实证表明，`15w31a` 同时把原本写死在 Java 渲染代码里的大批 `0.5F` / `2.0F` 缩放、模型中心偏移、GUI 默认视角旋转等「前置全局矩阵」移出渲染器、下放到 `item/generated` / `block/block` 等父模型 JSON 中：
+### 1. 统一由 `JsonUtils` 接入类型适配器
+在 1.9 中，`ModelBlock.deserializeModel(Reader)` 彻底废弃了直接调用裸 `Gson.fromJson` 的做法，改用具有严格格式校验与异常捕获的 `JsonUtils.fromJson`。任何不符合 JSON 语法的语法错误（如缺少右括号、多余逗号）都会被立即包装为结构化的 `JsonParseException` 并附带文件定位信息。
 
-| 渲染场景与类 | `1.8.8` 硬编码前置矩阵（已删或已改） | `15w31a` 新基准 | 对旧格式 1 自定义 `display` 值的影响 |
-| --- | --- | --- | --- |
-| **通用物品烘焙体** `ItemRenderer.renderItem` (`14556–14572`) | 进分支前全局 **`scalef(0.5, 0.5, 0.5)`**；自定义渲染支路里再做 `rotatef(180, 0,1,0)` + `translatef(-0.5, -0.5, -0.5)` | 全局 `scalef(0.5)` **整体删除**（放大 2 倍！）；`translatef(-0.5, -0.5, -0.5)` 移至分支外统一执行；移除自定义渲染 `180°` Y 旋转 | 几乎所有依赖旧 `ItemRenderer` 的场景基准尺寸翻倍，自定义渲染（箱子/旗帜/头颅）水平朝向变化 180° |
-| **自定义头颅物品** `BlockEntityItemRenderer` (`14043–14051`) | 对 `SkullRenderer` 先做 `translatef(-0.5, 0, -0.5)` 和 **`scalef(2.0, 2.0, 2.0)`** | 这两句**全部移除**，配合 `ItemRenderer` 去掉外层 `0.5F` 缩放重新配平 | 自定义替换 `skull_*.json` 的 `display` 缩放若为兼容旧 `2.0 * 0.5` 而调小/放大，需要重新核对 |
-| **地面掉落物** `ItemEntityRenderer` (`14380–14382`) | 应用 `Type.GROUND` 之前额外 `scalef(0.5, 0.5, 0.5)` | 该 `scalef(0.5)` **删除**，直接 `bakedModel.getTransformations().apply(Type.GROUND)` | 与 `ItemRenderer` 去掉 `0.5F` 叠加后，地面掉落物实际基准变为旧版的 **4 倍**（由 `0.5 * 0.5 = 0.25` 变为 `1.0`，再由 `block.json` 的 `ground` 设 `0.25` 补回） |
-| **GUI 槽位物品** `ItemRenderer.prepareGuiItemRender` (`14732–14749`) | `scalef(1, 1, -1)`、`scalef(0.5, 0.5, 0.5)`；3D 方块硬编码 `scalef(40)` + **`rotateX(210°)` + `rotateY(-135°)`**；2D 物品硬编码 `scalef(64)` + `rotateX(180°)` | 统一替换为 `scalef(1, -1, 1); scalef(16, 16, 16);`，不再硬编码视角旋转与 `40/64` 缩放 | **高度破坏性**：旧方块模型若未写 `"gui"` 变换，1.9 若没有新原版 `block.json` 提供的 `gui` 默认值或写了自定义 `"gui"` 值，在物品栏里会呈现正俯视平视且比例失常 |
-| **实体第三人称手持** `ItemInHandRenderer.render` + `ItemRenderer.prepareInHand` + `ItemInHandLayer` (`12504–12516`, `14607–14624`, `15845–15883`) | 3D 物品在 `ItemInHandRenderer` 乘 **`scalef(2, 2, 2)`**；非 3D 物品在 `prepareInHand` 乘 **`scalef(2, 2, 2)`**；`ItemInHandLayer` 对 `BlockItem && renderType == 2` 做特判平移/旋转/`scalef(-0.375, -0.375, 0.375)` | **全部删除上述三套分支与 `2.0F` 缩放**；`ItemInHandLayer` 统一：`translateArm` → 潜行 Y+0.2 → `rotatef(-90°, 1,0,0)` → `rotatef(180°, 0,1,0)` → `translatef(±0.0625, 0.125, -0.625)` → `render(..., bl)` | 2D 与 3D 物品统一走实体手臂新局部坐标系，原本面向旧手臂坐标系和 `0.5*2.0` 的 `thirdperson` 参数全部偏移 |
-| **第一人称手持** `ItemInHandRenderer.renderHandInFirstPerson` (`12768–12942`) | 通用态固定平移 `(0.56, -0.52, -0.72)` + `rotateY(45°)` + **`scalef(0.4, 0.4, 0.4)`**；挥臂/格挡/拉弓各自硬编码不同旋转偏置 | 拆出 `setupArmState`（平移 `(i*0.56, -0.52+f*-0.6, -0.72)`）与 `applyFirstPersonTransform`（移除 `scalef(0.4)` 并在末尾**追加 `rotatef(i*-45°, 0,1,0)`** 抵消初始 `45°`）；拉弓与剑格挡旋转常量整套重调（`BLOCK` 用 `-102.25° / 13.365° / 78.05°`；`BOW` 用 `-13.935° / 35.3° / -9.785°` 等），再传 `FIRST_PERSON_RIGHT_HAND` / `FIRST_PERSON_LEFT_HAND` | 旧 `firstperson` 数值没有乘以 `2.5x`（`0.4 -> 1.0`）且方向少抵消 45°，直接平移到 `firstperson_righthand` 会明显偏大且朝向倾斜 |
-| **女巫手持物品层** `WitchItemInHandLayer` (`16017–16018`) | 传 `Type.THIRD_PERSON` | 改为 `Type.THIRD_PERSON_RIGHT_HAND` | 跟随 `thirdperson` 拆分 |
-| **生物头部穿戴物品** `WornSkullLayer` (`16081–16112`) | `if (item instanceof BlockItem)` 才以 `Type.HEAD` 渲染头戴模型 | 改为 `if (!(item instanceof ArmorItem) || ((ArmorItem)item).getSlot() != EquipmentSlot.HEAD)`（同时处理 `Items.SKULL` 新增量） | 任何普通非头盔物品（如鱼、末地烛等带 `head` 显示标签的模型）通过指令戴到头上时现在都能渲染 |
-| **展示框内物品** `ItemFrameRenderer` (`14444–14448`) | `scalef(0.5, 0.5, 0.5)`，对非 `isGui3d` 或 `SkullItem` 旋转 `180°`，调用 `Type.FIXED` | 保留 `0.5F` 缩放、非 3D/`SkullItem` `180°` 旋转和 `Type.FIXED`，但叠加 `ItemRenderer.renderItem` 移除自身 `0.5F` 的效果 | 展示框内的所有普通物品实际显示基准随 `ItemRenderer` 放大为 2 倍（由新 `fixed` 数值补偿） |
-| **抛射物精灵** `ItemSpriteRenderer` (`14876–14881`) | `scalef(0.5, 0.5, 0.5)` + `Type.GROUND` | 自身 `0.5F` 未删，仅修复第三人称前视角 `cameraPitch` 乘 `-1`；但内层 `ItemRenderer.renderItem` 去掉了 `0.5F` | 末影珍珠/雪球/鸡蛋等投掷物实体的大小基准也受 `ItemRenderer` 影响 |
+### 2. 移除 `parent` 与 `elements` 的互斥断言
+- **1.8.9 旧版规则**：`ModelBlock` 在反序列化完成后执行严格校验——若模型既包含 `"parent"` 又包含 `"elements"`，直接抛出 `JsonParseException("User-defined models cannot have both parent and elements")`；
+- **1.9 新版规则**：**彻底删除了该互斥校验**。子模型允许在继承父模型属性（如 `textures`、`display`、`ambientocclusion`）的同时，显式定义自己专属的 `elements` 立方体网格。子模型的 `elements` 会在烘焙时覆盖父模型的几何体，极大地丰富了模型继承树的灵活性。
 
-> [!IMPORTANT]
-> 由于上述全局变换下沉，**格式 1 包中若自定义的物品/方块模型写了 `display` 区块，不存在纯代数“改名无损等价转换”**：除非把包内旧 `builtin/generated`、未覆盖的默认模型与 `display` 共同置于新基准下重新校对，否则只做字段改名必然与 1.8.8 视觉有所差异（这也是 ViaResourcePack 在 [classic-pack-formats.md](../../research/classic-pack-formats.md) 中对自定义 `display` 保留并告警的原因）。
+### 3. 模型 JSON 正式引入 `"overrides"` 数组
+`ModelBlock` 的字段集合中新增了 `List<ItemOverride> overrides`，并配套注册了反序列化适配器，使得模型文件不仅能定义静态几何体，还能通过谓词条件动态调度子模型（详见 [item-predicates.md](item-predicates.md)）。
+
+---
+
+## 三、 `FaceBakery` 自动 UV 计算修复
+
+在方块元素面定义（`faces`）中，若资源包作者省略了显式的 `"uv": [x1, y1, x2, y2]` 字段，客户端需要根据元素立方体的起始坐标（`from`）与终止坐标（`to`）自动计算 UV。
+
+在 1.8.9 中，针对 `WEST`、`EAST`、`DOWN` 与 `NORTH` 面的缺省 UV 生成存在轴向对齐偏差，导致部分无 UV 声明的模型表面贴图发生拉伸或颠倒。
+
+在 1.9 的 `FaceBakery.getFaceUV` 中，重新对齐了各面的空间投影算法：
+```java
+switch (enumFacing) {
+   case DOWN:
+      return new float[]{from.x, 16.0F - to.z, to.x, 16.0F - from.z};
+   case UP:
+      return new float[]{from.x, from.z, to.x, to.z};
+   case NORTH:
+      return new float[]{16.0F - to.x, 16.0F - to.y, 16.0F - from.x, 16.0F - from.y};
+   case SOUTH:
+      return new float[]{from.x, 16.0F - to.y, to.x, 16.0F - from.y};
+   case WEST:
+      return new float[]{from.z, 16.0F - to.y, to.z, 16.0F - from.y};
+   case EAST:
+      return new float[]{16.0F - to.z, 16.0F - to.y, 16.0F - from.z, 16.0F - from.y};
+}
+```
+
+---
+
+## 四、 `ItemCameraTransforms`（`display` 标签）与四元数变换体系
+
+这是 1.9 模型系统对旧资源包**破坏性最强**的变动之一。
+
+### 1. 反序列化器对旧键名的彻底废弃（`ItemCameraTransforms.Deserializer`）
+
+比对 1.9 的反序列化实现源码：
+```java
+public ItemCameraTransforms deserialize(JsonElement jsonElement, ...) {
+   JsonObject jsonObject = jsonElement.getAsJsonObject();
+   // 仅反序列化带 _righthand 与 _lefthand 的专职键名！
+   ItemTransformVec3f thirdperson_right = this.getTransform(..., jsonObject, "thirdperson_righthand");
+   ItemTransformVec3f thirdperson_left  = this.getTransform(..., jsonObject, "thirdperson_lefthand");
+   if (thirdperson_left == ItemTransformVec3f.DEFAULT) {
+      thirdperson_left = thirdperson_right; // 左手缺省时自动回退右手！
+   }
+
+   ItemTransformVec3f firstperson_right = this.getTransform(..., jsonObject, "firstperson_righthand");
+   ItemTransformVec3f firstperson_left  = this.getTransform(..., jsonObject, "firstperson_lefthand");
+   if (firstperson_left == ItemTransformVec3f.DEFAULT) {
+      firstperson_left = firstperson_right; // 左手缺省时自动回退右手！
+   }
+
+   ItemTransformVec3f head   = this.getTransform(..., jsonObject, "head");
+   ItemTransformVec3f gui    = this.getTransform(..., jsonObject, "gui");
+   ItemTransformVec3f ground = this.getTransform(..., jsonObject, "ground");
+   ItemTransformVec3f fixed  = this.getTransform(..., jsonObject, "fixed");
+
+   return new ItemCameraTransforms(thirdperson_left, thirdperson_right, 
+                                   firstperson_left, firstperson_right, 
+                                   head, gui, ground, fixed);
+}
+```
+
+#### 源码破坏性实证：
+- **旧键完全被无视**：反序列化器**彻底删除了对 `"thirdperson"` 与 `"firstperson"` 的读取**；
+- 若 format 1 旧包未迁移该字段，1.9 客户端解析结果恒为 `ItemTransformVec3f.DEFAULT`（全 0 无偏移、无旋转、1.0 缩放）；
+- 最终导致旧包定制的物品在第三人称手持与第一人称手持视角下**完全失去预期的握持角度**，穿模或悬空卡在视野中心。
+
+### 2. `TransformType` 扩展为 9 大视角枚举
+1.9 将原本的 6 种视角重构为 9 种，精细化支持双持与场景展示：
+- `NONE`：无变换；
+- `THIRD_PERSON_LEFT_HAND`：第三人称左手手持；
+- `THIRD_PERSON_RIGHT_HAND`：第三人称右手手持；
+- `FIRST_PERSON_LEFT_HAND`：第一人称左手手持；
+- `FIRST_PERSON_RIGHT_HAND`：第一人称右手手持；
+- `HEAD`：戴在玩家头部；
+- `GUI`：物品栏与界面槽位渲染；
+- `GROUND`：作为掉落物在地面渲染（`RenderEntityItem`）；
+- `FIXED`：展示在物品展示框内（`RenderItemFrame`）。
+
+### 3. 左手轴向镜像与内蕴四元数旋转矩阵
+在实际应用矩阵变换时，`applyTransformSide` 对左手实施了 X 轴向平移反转：
+```java
+public static void applyTransformSide(ItemTransformVec3f transform, boolean isLeftHand) {
+   if (transform != ItemTransformVec3f.DEFAULT) {
+      int sideFactor = isLeftHand ? -1 : 1;
+      GlStateManager.translate(
+         sideFactor * (offsetTranslateX + transform.translation.x),
+         offsetTranslateY + transform.translation.y,
+         offsetTranslateZ + transform.translation.z
+      );
+      // 欧拉角转内蕴四元数（Quaternion），杜绝万向节死锁
+      Quaternion quaternion = makeQuaternion(
+         transform.rotation.x + offsetRotationX,
+         sideFactor * (transform.rotation.y + offsetRotationY),
+         sideFactor * (transform.rotation.z + offsetRotationZ)
+      );
+      // 应用四元数旋转矩阵并执行各轴缩放...
+   }
+}
+```
+
+---
+
+## 五、 各渲染器基准变换（Baseline Transform）全局重构
+
+在 1.8.9 中，由于模型 `display` 系统尚不完善，原版在各大渲染器中硬编码了大量的缩放与旋转常量（如手持时缩放 `0.5F`、GUI 槽位放大 `40.0F` 等）。
+
+在 1.9 中，原版将渲染控制权彻底下放给模型本身，全局移除了这些硬编码：
+1. **`RenderItem.java`**：
+   - 彻底移除了 1.8.9 中的硬编码 GUI 缩放比例，改为统一调用 `transformModel.applyTransform(ItemCameraTransforms.TransformType.GUI)`；
+   - 掉落物渲染改由 `GROUND` 变换驱动，展示框改由 `FIXED` 变换驱动；
+2. **`ItemRenderer.java`（第一人称手持）**：
+   - 删除了第一人称绘制时的硬编码矩阵乘法，完全由 `FIRST_PERSON_RIGHT_HAND` / `LEFT_HAND` 驱动；
+   - 原版内置的生成类父模型（如 `builtin/generated`、`builtin/compass`）被正式搬迁至 `assets/minecraft/models/item/generated.json` 与 `handheld.json`，基准变换被固化在父模型 JSON 的 `display` 块内。
+
+---
+
+## 六、 ViaResourcePack `case 2` 的工程实现
+
+在 [ClassicPackUpgrades.java](../../../src/main/java/top/syshub/viarp/convert/classic/ClassicPackUpgrades.java#L125-L165) 中，模组针对模型系统实施了全套自动化修复：
+1. **显示标签改名**：
+   扫描所有 `models/**/*.json`，检测到 `firstperson` 或 `thirdperson` 时，自动将其值安全迁移至对应的 `*_righthand`；
+2. **左手缺省安全诊断**：
+   若模型未提供独立的 `*_lefthand`，模组利用原版的右手回退特性，记录 `warnFormat(2, file, view + " 无独立左手变换；使用客户端右手回退，未推测镜像参数")`，绝不盲目反推修改几何数值；
+3. **父模型路径平滑迁移**：
+   将已废弃的 `builtin/generated` 自动重写为 `item/generated`（以及钓竿 `item/handheld_rod` 等），保全旧模型的继承链。

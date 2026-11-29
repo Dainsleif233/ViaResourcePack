@@ -1,8 +1,8 @@
-# 资源包格式 1 → 2 源码变更总览（1.8.8 → 15w31a）
+# 资源包格式 1 → 2 源码变更总览（1.8.9 → 1.9）
 
-> 依据源码补丁：[1.8.8@feather..15w31a@feather.patch](../../../refer/diff/1.8.8@feather..15w31a@feather.patch)（全补丁共 634 个改动文件，54,906 行；其中 `net/minecraft/client/` 186 个文件、`net/minecraft/resource/` 1 个文件）。
+> 依据源码补丁：[1.8.9@mcp..1.9@mcp.patch](../../../refer/diff/1.8.9@mcp..1.9@mcp.patch)（全补丁共 478 个改动文件，62,477 行代码变动；全部位于客户端与核心渲染/GUI/音频模块，采用官方标准 MCP 映射名称）。
 >
-> 官方更新日志概括为「更改了模型系统（如加入物品标签谓词、加入 Multipart、更改显示标签）」，源码补丁表明此次改版远不止上述三项，还包含默认命名空间修复、JSON 严格解析、自动 UV 修正、物品渲染全局基准缩放重定、HUD/背包/Boss 血条纹理重构以及多类新旧实体的模型与贴图调整。
+> 官方更新日志概括为「更改了模型系统（如加入物品标签谓词、加入 Multipart、更改显示标签）」，源码补丁表明此次改版远不止上述三项，还涵盖了资源包格式从 1 升至 2 的判定逻辑、默认命名空间修复、自动 UV 修正、各视角基准变换重构、Boss 血条独立为 `bars.png`、HUD 双持与攻击指示器、音效系统底层重构（移除 `category`、新增 `subtitle`、事件名全面现代化），以及鞘翅、潜影贝、盾牌、药箭等全套新资产。
 
 ---
 
@@ -10,47 +10,51 @@
 
 | 分卷 | 涵盖主题 |
 | --- | --- |
-| [模型 JSON、显示变换与渲染基准重定](models-and-display.md) | `Identifier` 默认命名空间、父子 `elements` 共存与覆盖、自动 UV 修复、`display` 左右手标签与四元数旋转、`ItemRenderer` / `ItemInHandRenderer` / 实体手持层基准变换重构 |
-| [物品标签谓词与动态覆写（Overrides）](item-predicates.md) | `ItemProperty` / `ItemOverrides` 机制、末行优先与 `>=` 匹配规则、`lefthanded` / `damaged` / `damage` / `pull` / `pulling` / `cast` / `time` / `angle` 精确公式与 `15w31a` 快照怪癖、取代 `ClockSprite` / `CompassSprite` 与硬编码模型切换 |
-| [方块状态、Multipart 组合与变体机制](blockstates-and-multipart.md) | `BlockModelDefinition` 多包混合/覆盖优先级、`MultiPart` / `Selector` / `Condition` 语法全集、`WeightedBakedModel` 下沉与移除 `allowBlockAlternatives`、`StateDefinition` `[a-z0-9_]+` 校验、具体方块状态变化（火、墙、栅栏、玻璃板等） |
-| [贴图路径、GUI/HUD、新增/移除资源与声音现状](assets-ui-and-misc.md) | `arrow.png` 目录迁移、龙首/潜影贝/末地折跃门/结构方块/粒子、Boss 血条与状态图标与双持槽 GUI/HUD 变更、药水与箭拆分及翻译键、移除 Super Secret Settings 与 Twitch、声音系统现状（`15w31a` vs 1.9） |
+| [模型 JSON、显示变换与渲染基准重定](models-and-display.md) | `ResourceLocation` 默认命名空间、父子 `elements` 共存与覆盖、自动 UV 修复、`ItemCameraTransforms`（`display` 标签）9 大视角枚举、左右手四元数旋转与 `ItemRenderer` / 实体手持层基准变换重构 |
+| [物品标签谓词与动态覆写（Overrides）](item-predicates.md) | `ItemOverrideList` / `ItemOverride` 机制、末行优先倒序遍历与 `>=` 阈值匹配算法、全部 9 个内置谓词（含 1.9 新增 `cooldown`）、取代 `ClockSprite` / `CompassSprite` 与钟表 64 帧 / 指南针 32 帧动态帧模型 |
+| [方块状态、Multipart 组合与变体机制](blockstates-and-multipart.md) | `ModelBlockDefinition` 多包叠加规则（`multipart` 覆盖清空 `variants`）、`MultiPart` / `Selector` / `Condition` 语法全集、`WeightedBakedModel` 下沉、`BlockFire` 属性重构（移除 `flip`/`alt`/`upper`，引入 `up`） |
+| [贴图路径、GUI/HUD、新增/移除资源与声音系统重构](assets-ui-and-misc.md) | 箭纹理迁移至 `projectiles/arrow.png`；Boss 血条独立为 `bars.png`（`GuiBossOverlay`）；HUD 双持副手框与攻击指示器（`widgets.png` / `icons.png`）；声音系统彻底重构（`SoundCategory` 扩至 10 类、`sounds.json` 移除 `category` 增 `subtitle`、事件名全重构）；无障碍字幕（`GuiSubtitleOverlay`）；鞘翅、潜影贝、盾牌与 4 类新粒子 |
 
 ---
 
 ## 一、格式号升版判定（`1 → 2`）
 
-客户端在 4 个位置将兼容的 `pack_format` 硬编码从 `1` 改为 `2`：
+客户端在 4 个关键位置将兼容的 `pack_format` 从 `1` 改为 `2`：
 
-| 源码文件（补丁行号） | 改动位置 | 影响 |
+| 源码文件 | 改动位置 | 影响 |
 | --- | --- | --- |
-| `client/resource/pack/ResourcePacks.java` (`19790–19801`) | 加载已保存选中列表：`unopenedPack.getFormat() == 1` → `== 2` | 未写入 `incompatibleResourcePacks` 的 format 1 旧包重启后不再自动启用 |
-| `client/gui/screen/menu/resourcepacks/DefaultResourcePackEntry.java` (`10491–10502`) | 默认内置资源包版本方法 `a()`：`return 1;` → `return 2;` | 默认包声明为格式 2 |
-| `client/gui/screen/menu/resourcepacks/ResourcePackEntry.java` (`10503–10539`) | 条目背景告警标红 `p != 1` → `p != 2`；过旧/过新提示阈值 `< 1` / `> 1` → `< 2` / `> 2`；点击移入已选区确认框 `o != 1` / `o > 1` → `o != 2` / `o > 2` | format 1 资源包首次出现「Made for an older version of Minecraft」红色警示与二次确认弹窗 |
-| `client/gui/screen/menu/resourcepacks/ResourcePacksScreen.java` (`10540–10551`) | 保存已选列表时 `unopenedPack.getFormat() != 1` → `!= 2` | 强行启用旧包后会写入 `options.txt` 的 `incompatibleResourcePacks` |
+| `client/resources/ResourcePackRepository.java` | 加载已选列表：`entry.getPackFormat() == 1` → `== 2` | 未写入 `incompatibleResourcePacks` 的 format 1 旧包重启后不再自动启用 |
+| `client/resources/ResourcePackListEntryFound.java` | 资源包条目格式方法：返回 `this.resourcePackEntry.getPackFormat()` | 获取当前资源包在 `pack.mcmeta` 中声明的格式版本号 |
+| `client/gui/GuiScreenResourcePacks.java` | 保存已选列表时：`entry.getPackFormat() != 1` → `!= 2` | 强行启用旧包后会记入 `options.txt` 的 `incompatibleResourcePacks` |
+| `client/resources/data/PackMetadataSection.java` | `pack_format` 属性存储与解析 | 资源包元数据模型字段，不匹配 2 时触发红色警告与二次确认弹窗 |
 
 ---
 
 ## 二、官方更新日志与源码补丁逐项核对
 
-| 官方日志提及项 | 源码实际对应的主要改动 | 易遗漏但源码实有破坏性/重要改动 |
+| 官方日志提及项 | 源码实际对应的主要改动 | 易遗漏但源码实有的破坏性/重大架构改动 |
 | --- | --- | --- |
-| 加入物品标签谓词 | 新增 `ItemProperty`、`ItemOverride`、`ItemOverrides`；为 `Item` / `BowItem` / `FishingRodItem` / `ClockItem` / `CompassItem` 注册 8 个内置谓词；删除 `ClockSprite` / `CompassSprite` / `builtin/clock` / `builtin/compass` | **所有**通过原版模型解析器加载的 `display`、无 `elements` 根模型现在可合法存在；`FishingRodItem.cast` 在 `15w31a` 无持有者或非玩家时误判为 `1.0F`；`BowItem.pull` 未做 `[0, 1]` 截断 |
-| 加入 Multipart | `BlockModelDefinition` 支持 `multipart` 数组与 `variants` 共存；新增 `MultiPart`、`Selector`、`Condition`、`SinglePropertyCondition`、`AndChainedCondition`、`OrChainedCondition`、`MultiPartBakedModel` | 高层包含 `multipart` 会清空低层 `variants`；同状态若在 `variants` 定义则压过 `multipart`；强制开启 `WeightedBakedModel` 并删除选项 `allowBlockAlternatives`；`StateDefinition` 增加 `^[a-z0-9_]+$` 强制正则校验；`FireBlock` 移除 `flip`/`alt`/`upper` 并新增 `up` |
-| 更改显示标签 | `ModelTransformations` 将 `thirdperson`/`firstperson` 拆分为 `thirdperson_righthand`/`thirdperson_lefthand`/`firstperson_righthand`/`firstperson_lefthand`；左手轴向镜像；改用 `Quaternion` | **不仅是重命名字段**：`ItemRenderer`、`ItemInHandRenderer`、`ItemEntityRenderer`、`BlockEntityItemRenderer`、`ItemInHandLayer` 同步删除了大量 1.8 硬编码缩放（`0.5F` / `2.0F` / GUI `40.0F` / `64.0F`）与旋转，且旋转顺序由 `Y→X→Z` 改为内蕴四元数 |
-| （日志未展开的资源改动） | 见[贴图、GUI 与杂项分卷](assets-ui-and-misc.md) | 箭纹理路径变为 `textures/entity/projectiles/arrow.png`；Boss 血条从 `icons.png` 迁往 `bars.png`；HUD 状态效果借用 `inventory.png`；快捷栏新增副手框（`widgets.png`）且创造模式物品栏坐标重排；模型默认命名空间由 `null` 修正为 `"minecraft"`；隐含 `uv` 的 `WEST`/`EAST`/`DOWN`/`NORTH` 生成规则修改 |
+| **加入物品标签谓词** | 新增 `ItemOverrideList`、`ItemOverride`、`IItemPropertyGetter`；为 `Item` 及其子类注册 9 个内置谓词（`damaged`, `damage`, `lefthanded`, `cooldown`, `pull`, `pulling`, `cast`, `time`, `angle`）；删除硬编码钟表/指南针精灵 | 模型反序列化时若声明 `overrides`，`ItemOverrideList` 采用**倒序遍历**实现「末行优先」；匹配判断严格执行 `apply >= threshold`；旧版无 `elements` 的 `builtin/clock` 根模型在 1.9 彻底失效 |
+| **加入 Multipart** | `ModelBlockDefinition` 支持 `multipart` 数组与 `variants` 映射共存；新增 `Multipart`、`Selector`、`Condition`；新增 `MultipartBakedModel` | **多包叠加优先级断层**：高层资源包若包含 `multipart`，会直接执行 `this.mapVariants.clear()` 清空所有底层包的 `variants`；方块状态 JSON 必须包含二者之一，否则直接抛出 `JsonParseException`；`BlockFire` 废弃 `flip`/`alt`/`upper` 并新增 `up` |
+| **更改显示标签** | `ItemCameraTransforms` 将 `thirdperson`/`firstperson` 拆分为 `thirdperson_righthand`/`thirdperson_lefthand`/`firstperson_righthand`/`firstperson_lefthand`；新增 `GROUND` 与 `FIXED` 视角；引入内蕴四元数旋转 | **旧键直接丢弃**：1.9 的反序列化器**完全不再读取** `thirdperson` 与 `firstperson`，旧模型若不改名在 1.9 会被视为空变换而回退默认；同时各渲染器删除了大量硬编码缩放（如 `0.5F` / `2.0F` / GUI `40.0F`） |
+| **音效系统全面重构** | `SoundCategory` 移出客户端并扩充至 10 个类别；`sounds.json` 彻底删除条目级 `"category"` 字段，新增可选 `"subtitle"` 本地化键；引入 `SoundEvent.REGISTRY`；新增 `GuiSubtitleOverlay` 无障碍字幕 | 全局音效事件名称全面现代化重命名（由 1.8 的 `mob.*`、`gui.*`、`game.*`、`step.*` 重组为 `entity.*`、`ui.*`、`block.*`、`item.*`）；旧版事件键在 1.9 无法被事件注册表识别 |
+| **GUI 与 HUD 视觉革新** | Boss 血条从 `icons.png` 迁往独立的 `bars.png`（`GuiBossOverlay`）；HUD 增加攻击冷却指示器与副手槽（`widgets.png` / `icons.png`）；药水效果浮动展示于屏幕右上角（复用 `inventory.png`） | Boss 血条由单一红条重构为 7 种颜色 × 5 种分段样式；快捷栏副手框根据主手偏好动态布局于左右两侧 |
+| **新增核心游戏资产** | 新增箭纹理路径 `textures/entity/projectiles/arrow.png` 与 `tipped_arrow.png`；新增鞘翅（`LayerElytra`）、潜影贝（`RenderShulker`）、盾牌（`shield_base.png`）；新增 4 类粒子（龙息、末地烛、伤害、横扫） | 箭纹理路径是直接导致旧箭白模的破坏性变更；旧包缺失新实体/粒子贴图时由原版默认资源兜底 |
 
 ---
 
-## 三、快照 `15w31a` 与 1.9 正式版 / ViaResourcePack `case 2` 的边界对照
+## 三、1.8.9 → 1.9 完整周期与 ViaResourcePack `case 2` 实现对照
 
-ViaResourcePack 的格式 `2` 目标是面向正式版 **1.9 – 1.10.2**（详见 [classic-pack-formats.md](../../research/classic-pack-formats.md) 与 [ClassicPackUpgrades.java](../../../src/main/java/top/syshub/viarp/convert/classic/ClassicPackUpgrades.java)）。把本次 `1.8.8 → 15w31a` 源码 diff 与 ViaResourcePack 现有 `case 2` 规则逐项比对如下：
+ViaResourcePack 的格式 `2` 迁移目标面向 **1.9 – 1.10.2**（详见 [classic-pack-formats.md](../../research/classic-pack-formats.md) 与 [ClassicPackUpgrades.java](../../../src/main/java/top/syshub/viarp/convert/classic/ClassicPackUpgrades.java)）。比对 1.8.9 → 1.9 完整源码 diff 与 ViaResourcePack 现行实现的对照如下：
 
-| 变更点 | `15w31a` 是否已包含 | ViaResourcePack `case 2` 当前处理情况 |
-| --- | --- | --- |
-| `builtin/generated` → `item/generated`（及钓竿 `item/handheld_rod`、钻石剑 `item/handheld`） | **是**（基准变换从硬编码下放到父模型，参见 `ItemRenderer` 与 `ItemInHandRenderer` 变更） | **已实现**（仅在原版父链未被包内覆盖时替换） |
-| 弓 / 钓竿 `overrides` 自动补齐 | **是**（`BowItem` `pull`/`pulling`，`FishingRodItem` `cast`） | **已实现**（未显式声明 `overrides` 时为原版 `bow.json` / `fishing_rod.json` 补全；自定义包与钟表/指南针帧模型留待人工告警） |
-| `clock` / `compass` 帧条拆分 | **是**（`15w31a` 删除了 `ClockSprite` / `CompassSprite`） | **已实现**（`ClassicClockTextures` 把原版布局 `clock.png` 拆成 64 帧、`compass.png` 拆成 32 帧，并保留旧图） |
-| `display` 中 `firstperson`/`thirdperson` 迁移与基准警告 | **是**（`ModelTransformations` 重命名与左手回退规则已在 `15w31a` 确立） | **已实现保守改名 + 警告**（改写为 `*_righthand`，无独立 `*_lefthand` 与基准差异时发出格式 2 告警，不盲目重算几何常数） |
-| 1.6 早期物理贴图别名（`fish_raw`/`fish_cooked`）与早期音频池迁移 | **前置兼容**（发生在 1.7 但同属 format 1） | **已实现**（`format-2-early-textures.tsv`、`ClassicSoundUpgrades.migrateLegacyFiles`） |
-| 音效事件重命名（`gui.button.press` → `ui.button.click` 等 10 项） | **否**（`15w31a` 仍沿用 `1.8.8` 旧事件名，重命名发生在 1.9 后续快照） | **已实现**（面向 1.9 正式版基准的 `format-2-sound-events.tsv`） |
-| `arrow.png` → `projectiles/arrow.png` | **是**（`ArrowRenderer` 在 `15w31a` 即已修改路径） | 截至本次整理 `ClassicPackUpgrades.apply`（`case 2`）**未覆盖实体纹理、GUI (`bars.png`/`widgets.png`/`inventory.png`)、方块 `FireBlock.up` 或 `BlockElement` 自动 UV 修复**；相关差异清单记录在 [assets-ui-and-misc.md](assets-ui-and-misc.md) |
+| 变更项 | 1.9 正式版行为 | ViaResourcePack `case 2` 实现状态 | 架构设计考量 |
+| --- | --- | --- | --- |
+| **箭纹理路径搬迁** | `RenderArrow` / `RenderTippedArrow` 统一从 `textures/entity/projectiles/arrow.png` 加载 | **已完整实现**（`upgradeArrowTextures`） | 自动将 `textures/entity/arrow.png` 搬迁至新目录，新文件已存在时安全保留并警告 |
+| **Boss 血条切片** | `GuiBossOverlay` 从 `textures/gui/bars.png` 加载 7 色 × 5 分段血条 | **已完整实现**（`ClassicBossBarUpgrade`） | 从旧 `icons.png`（y=74..84）自动提取背景与满条，切片生成符合 1.9 规范的 256×256 `bars.png`，支持高清自适应缩放 |
+| **钟表 / 指南针动态帧条** | 彻底移除硬编码精灵，改由模型 `overrides`（`time` / `angle`）索引独立帧模型 | **已完整实现**（`ClassicClockTextures`） | 自动将纵向钟表 64 帧条、指南针 32 帧条切片为独立帧纹理，并自动生成 65/33 项 `overrides` 根模型与帧模型 |
+| **显示标签 `display` 迁移** | 废弃 `thirdperson` / `firstperson`，仅反序列化 `*_righthand` 与 `*_lefthand` | **已完整实现**（`upgradeModels`） | 自动将旧视角键名改写为 `*_righthand`，在缺少左手或存在基准差异时发出告警，不破坏几何定义 |
+| **生成类父模型继承搬迁** | `builtin/generated` 搬迁至 `item/generated`（及 `item/handheld` 等） | **已完整实现**（`upgradeModels`） | 自动更新旧 `parent` 引用链，包内已覆盖该父模型时保守保留 |
+| **火方块状态清理** | `BlockFire` 移除 `flip`/`alt`/`upper`，引入布尔型 `up` | **已完整实现**（`ClassicFireBlockUpgrade`） | 自动清理 `blockstates/fire.json` 中的旧废弃属性，并将 `upper=1/0` 映射为 `up=true/false` |
+| **音效事件现代化重命名** | `SoundEvent.REGISTRY` 全面启用规范化键名（`ui.button.click` 等） | **已完整实现**（`ClassicSoundUpgrades.migrateEvents`） | 依据 [format-2-sound-events.tsv](../../../src/main/resources/viarp/migrations/classic/format-2-sound-events.tsv) 自动改写，同时保留旧键防止跨包引用断裂 |
+| **1.6 早期音频池遗留兼容** | 规范音效文件存放于 `sounds/` 目录下 | **已完整实现**（`ClassicSoundUpgrades.migrateLegacyFiles`） | 将遗留的 `sound/`、`records/`、`music/` 自动移动至 `sounds/` |
+| **HUD 副手槽、攻击指示器与新实体贴图** | `widgets.png` 新增副手框，新增鞘翅/潜影贝/盾牌/药箭贴图 | **保持原样（原版兜底）** | 严格遵循红线 12：新版本新增的特性、槽位与实体不凭空伪造，缺失时由游戏原版默认资源自然兜底 |
