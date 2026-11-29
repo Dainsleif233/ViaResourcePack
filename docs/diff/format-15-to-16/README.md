@@ -85,4 +85,4 @@
 | **对勾图标** | `gui/checkmark.png` | `sprites/icon/checkmark.png` | `ClassicPackUpgrades` 原样复制 | **完整实现** |
 | **元数据范围声明** | 仅 `pack_format` 整数 | 支持 `supported_formats` | `PackMetadata` 原生解析与投影 | **完整实现** |
 | **村民交易底图重命名** | `container/villager2.png` | `container/villager.png` | `ClassicPackUpgrades.upgradeVillagerGui` 自动映射与侧车复制 | **完整实现** |
-| **次要容器与小部件** | 散落在各容器底图边缘 | `sprites/container/*` 等 | 当前仅覆盖信标/创造栏/马匹等核心大项，熔炉/酿造等细碎小部件待逐步扩展 | **待后续扩充（属既有内容定义变更）** |
+| **次要容器与小部件** | 散落在各容器底图边缘 | `sprites/container/*` 等 | `ClassicGuiSheets` 完整实现熔炉、酿造台、铁砧、砂轮、锻造台、制图台、切石机、织布机、附魔台、原版背包、村民交易、收纳袋、模式切换器与统计图标等 62+ 个切片提取 | **完整实现** |
