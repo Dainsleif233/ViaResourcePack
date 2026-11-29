@@ -180,6 +180,32 @@ class ClassicFormat16UpgradeTest {
         assertThat(slotImg.getRGB(0, 0)).isEqualTo(Color.CYAN.getRGB());
     }
 
+    @Test
+    void slicesSliderIntoWideHandleForFormat16() throws IOException {
+        BufferedImage sliderSheet = new BufferedImage(256, 256, BufferedImage.TYPE_INT_ARGB);
+        fill(sliderSheet, 0, 40, 200, 20, Color.RED.getRGB());
+        writeImage("assets/minecraft/textures/gui/slider.png", sliderSheet);
+
+        List<String> warnings = upgrade();
+
+        assertThat(warnings).noneMatch(w -> w.contains("slider"));
+
+        Path handle = temp.resolve("assets/minecraft/textures/gui/sprites/widget/slider_handle.png");
+        Path mcmeta = temp.resolve("assets/minecraft/textures/gui/sprites/widget/slider_handle.png.mcmeta");
+
+        assertThat(handle).exists();
+        assertThat(mcmeta).exists();
+
+        BufferedImage handleImg = ImageIO.read(handle.toFile());
+        assertThat(handleImg.getWidth()).isEqualTo(200);
+        assertThat(handleImg.getHeight()).isEqualTo(20);
+        assertThat(handleImg.getRGB(0, 0)).isEqualTo(Color.RED.getRGB());
+
+        String metaContent = Files.readString(mcmeta, StandardCharsets.UTF_8);
+        assertThat(metaContent).contains("\"border\":3");
+        assertThat(metaContent).contains("\"width\":200");
+    }
+
     private void fill(BufferedImage image, int startX, int startY, int w, int h, int rgb) {
         for (int y = startY; y < startY + h; y++) {
             for (int x = startX; x < startX + w; x++) {

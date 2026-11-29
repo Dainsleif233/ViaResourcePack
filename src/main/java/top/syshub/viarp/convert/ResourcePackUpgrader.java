@@ -47,13 +47,13 @@ final class ResourcePackUpgrader {
             // config 已主动开启详细日志，不要求另外开启 Minecraft 的 DEBUG 级别。
             ViaRpLog.info("Resource pack migration route: {} -> {}", from, route);
         }
-        // 同一旧滑杆在格式 16 与 17+ 的缺省尺寸不同，只按最终格式生成一次。
+        // 旧小部件（按钮/复选框/页签/滑杆等）在格式 16 引入；滑杆手柄在 16 为宽版，跨入 17 时升级为紧凑版。
         int widgetBoundary = Math.max(16, from.major() + 1);
         // 独立绘画纹理在格式 4 内引入。首次到 4 时拆分；以旧格式 4 为源时在 5 补做。
         int paintingBoundary = Math.max(4, from.major() + 1);
         for (PackFormat entered : route) {
             if (widgetBoundary <= 18 && entered.major() == widgetBoundary) {
-                ClassicWidgetDetails.apply(pack, target.major() >= 17);
+                ClassicWidgetDetails.apply(pack);
             }
             if (entered.equals(PackFormatHistory.LOOSE_TEXTURES)) {
                 LegacyTextureUpgrade.unstitch(pack);

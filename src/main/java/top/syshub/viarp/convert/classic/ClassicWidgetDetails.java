@@ -3,6 +3,7 @@ package top.syshub.viarp.convert.classic;
 import top.syshub.viarp.convert.UpgradePng;
 import top.syshub.viarp.convert.UpgradeWorkspace;
 
+import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
 import java.awt.image.ColorModel;
 import java.awt.image.WritableRaster;
@@ -69,15 +70,67 @@ public final class ClassicWidgetDetails {
     private ClassicWidgetDetails() {
     }
 
-    /** 格式 16–18 相同的精灵。未知最终格式时，不生成跨界时改变尺寸的滑杆手柄。 */
+    /** 提取格式 16 经典控件精灵；手柄默认为 16 的 200x20 宽版，后续在格式 17+ 阶段由 compactSliderHandles 升级为 8x20。 */
     public static void apply(UpgradeWorkspace workspace) throws IOException {
-        apply(workspace, new Sheet(SLIDER, 256, 256, TRACKS));
+        apply(workspace, false);
     }
 
-    /** 同时回补滑杆手柄：最终格式是 16 时传 false，最终格式至少 17 时传 true。 */
+    /** 提取小部件并按参数决定生成宽手柄（16 规范）或紧凑手柄（17+ 规范）。 */
     public static void apply(UpgradeWorkspace workspace, boolean compactSliderHandles) throws IOException {
         Sprite[] sliders = compactSliderHandles ? COMPACT_HANDLES : WIDE_HANDLES;
         apply(workspace, new Sheet(SLIDER, 256, 256, TRACKS[0], TRACKS[1], sliders[0], sliders[1]));
+    }
+
+    /**
+     * 将任何命名空间下的格式 16 宽版滑杆手柄（200x20 及其等比缩放）升级为 17+ 规范的 8x20 紧凑九宫格手柄。
+     */
+    public static void compactSliderHandles(UpgradeWorkspace workspace) throws IOException {
+        List<String> files = workspace.files();
+        for (String file : files) {
+            if (isSliderHandle(file)) {
+                compactHandle(workspace, file);
+            }
+        }
+    }
+
+    private static boolean isSliderHandle(String file) {
+        return file.endsWith("/textures/gui/sprites/widget/slider_handle.png")
+                || file.endsWith("/textures/gui/sprites/widget/slider_handle_highlighted.png");
+    }
+
+    private static void compactHandle(UpgradeWorkspace workspace, String file) throws IOException {
+        BufferedImage image;
+        try {
+            image = ImageIO.read(workspace.path(file).toFile());
+        } catch (IOException ex) {
+            workspace.warnFormatFile(17, file, "Cannot read slider handle image (" + ex.getMessage() + "); retaining image");
+            return;
+        }
+        if (image == null) {
+            return;
+        }
+        int width = image.getWidth();
+        int height = image.getHeight();
+        if (width % 200 == 0 && height % 20 == 0 && width / 200 == height / 20) {
+            int scale = width / 200;
+            int half = 4 * scale;
+            int newWidth = 8 * scale;
+            int newHeight = 20 * scale;
+            ColorModel color = image.getColorModel();
+            WritableRaster compact = color.createCompatibleWritableRaster(newWidth, newHeight);
+            compact.setRect(image.getSubimage(0, 0, half, newHeight).getRaster());
+            compact.setRect(half, 0, image.getSubimage(width - half, 0, half, newHeight).getRaster());
+            BufferedImage result = new BufferedImage(color, compact, color.isAlphaPremultiplied(), null);
+            try {
+                UpgradePng.write(workspace.path(file), result);
+                String metadata = "{\"gui\":{\"scaling\":{\"type\":\"nine_slice\",\"width\":8,\"height\":20,\"border\":"
+                        + COMPACT_HANDLE_BORDER + "}}}\n";
+                workspace.writeText(file + ".mcmeta", metadata);
+            } finally {
+                result.flush();
+                image.flush();
+            }
+        }
     }
 
     private static void apply(UpgradeWorkspace workspace, Sheet slider) throws IOException {

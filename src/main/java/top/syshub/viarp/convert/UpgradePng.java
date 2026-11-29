@@ -105,8 +105,16 @@ public final class UpgradePng {
     }
 
     public static void writeNew(Path path, BufferedImage image) throws IOException {
+        write(path, image, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE);
+    }
+
+    public static void write(Path path, BufferedImage image) throws IOException {
+        write(path, image, StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING, StandardOpenOption.WRITE);
+    }
+
+    private static void write(Path path, BufferedImage image, StandardOpenOption... options) throws IOException {
         Files.createDirectories(path.getParent());
-        try (OutputStream bytes = Files.newOutputStream(path, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE);
+        try (OutputStream bytes = Files.newOutputStream(path, options);
                 MemoryCacheImageOutputStream stream = new MemoryCacheImageOutputStream(bytes)) {
             if (!ImageIO.write(image, "PNG", stream)) {
                 throw new IOException("JDK does not provide a PNG writer");

@@ -99,6 +99,9 @@ public final class ClassicPackUpgrades {
                 upgradeVillagerGui(workspace);
                 GuiAtlasUpgrade.apply(workspace);
                 break;
+            case 17:
+                ClassicWidgetDetails.compactSliderHandles(workspace);
+                break;
             default:
                 // 10 未发行；其余版本由其他迁移组负责。
                 break;
