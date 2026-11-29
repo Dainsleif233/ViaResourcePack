@@ -1,156 +1,165 @@
-# 模型渲染管线与随机种子传播机制
+# 模型烘焙重写、随机数管线与方块状态解析
 
-> 依据源码补丁：[17w47b@feather..17w48a@feather.patch](../../../refer/diff/17w47b@feather..17w48a@feather.patch)
+> 依据源码补丁：[1.12.2@mcp..1.13@mcp.patch](../../../refer/diff/1.12.2@mcp..1.13@mcp.patch)
 > 核心涉及文件：
-> - 烘焙模型接口与实现：
->   - `net/minecraft/client/render/model/block/BakedModel.java`（补丁行号 `787–802`）
->   - `net/minecraft/client/render/model/block/BasicBakedModel.java`（补丁行号 `803–855`）
->   - `net/minecraft/client/render/model/block/MultiPartBakedModel.java`（补丁行号 `876–896`）
->   - `net/minecraft/client/render/model/block/WeightedBakedModel.java`（补丁行号 `897–917`）
->   - `net/minecraft/client/resource/model/EmptyBakedModel.java`（补丁行号 `1231–1246`）
-> - 模型渲染器与调度：
->   - `net/minecraft/client/render/block/BlockModelRenderer.java`（补丁行号 `711–766`）
->   - `net/minecraft/client/render/block/BlockRenderDispatcher.java`（补丁行号 `767–786`）
->   - `net/minecraft/client/render/entity/ItemRenderer.java`（补丁行号 `770–786`）
-> - 模型与图集诊断：
->   - `net/minecraft/client/render/model/block/ModelBakery.java`（补丁行号 `856–875`）
->   - `net/minecraft/client/render/texture/TextureAtlas.java`（补丁行号 `1200–1215`）
+> - 模型四边形提取接口：`net/minecraft/client/renderer/block/model/IBakedModel.java`（补丁行号 `61299–61317`）
+> - 简单烘焙模型实现与构建器：`net/minecraft/client/renderer/block/model/SimpleBakedModel.java`（补丁行号 `63634–63715`）
+> - 分段多部件模型：`net/minecraft/client/renderer/block/model/MultipartBakedModel.java`（补丁行号 `63519–63633`）
+> - 核心模型烘焙器：`net/minecraft/client/renderer/block/model/ModelBakery.java`（补丁行号 `61649–62938`）
+> - 模型资源定位符：`net/minecraft/client/renderer/block/model/ModelResourceLocation.java`（补丁行号 `63400–63448`）
+> - 方块元件几何体：`net/minecraft/client/renderer/block/model/BlockPart.java`（补丁行号 `60928–61055`）
+> - 方块模型管线中心：`net/minecraft/client/renderer/BlockModelShapes.java`（补丁行号 `49282–49687`）
 
 ---
 
-## 一、 `BakedModel.getQuads` 接口重大升级：`randomSeed` 参数引入
+## 一、 `IBakedModel.getQuads` 接口参数签名重构
 
-在 1.12.2（格式 3）及更早版本中，模型烘焙面（`BakedQuad`）的获取方法签名仅接收三项参数：
+在 1.12.2 中，`IBakedModel` 提取烘焙四边形顶点列表（`BakedQuad`）的方法签名如下：
 ```java
-List<BakedQuad> getQuads(@Nullable BlockState state, @Nullable Direction direction, Random random);
+// 1.12.2 IBakedModel.java
+List<BakedQuad> getQuads(@Nullable IBlockState iBlockState, @Nullable EnumFacing enumFacing, long l);
+```
+第三个参数为一个标量长整型数字（代表方块的世界坐标哈希）。
+
+而在 1.13 补丁中（行 `61299–61317`），Mojang 对渲染管线底层进行了面向对象的重构：
+```java
+// 1.13 IBakedModel.java
+List<BakedQuad> getQuads(@Nullable IBlockState iBlockState, @Nullable EnumFacing enumFacing, Random random);
+```
+- **核心变化**：参数从硬编码的 `long l` 演进为传入一个受控的随机数生成器实例 `Random random`；
+- **构建器装配细节（`SimpleBakedModel.Builder`，行 `63634–63715`）**：
+  ```java
+  public Builder(IBlockState iBlockState, IBakedModel iBakedModel, TextureAtlasSprite textureAtlasSprite, Random random, long l) {
+     this(iBakedModel.isAmbientOcclusion(), iBakedModel.isGui3d(), iBakedModel.getItemCameraTransforms(), iBakedModel.getOverrides());
+     this.builderTexture = iBakedModel.getParticleTexture();
+
+     for (EnumFacing enumFacing : EnumFacing.values()) {
+        random.setSeed(l); // 对每个面重设确定性种子
+        for (BakedQuad bakedQuad : iBakedModel.getQuads(iBlockState, enumFacing, random)) {
+           this.addFaceQuad(enumFacing, new BakedQuadRetextured(bakedQuad, textureAtlasSprite));
+        }
+     }
+
+     random.setSeed(l);
+     for (BakedQuad bakedQuad2 : iBakedModel.getQuads(iBlockState, null, random)) {
+        this.addGeneralQuad(new BakedQuadRetextured(bakedQuad2, textureAtlasSprite));
+     }
+  }
+  ```
+- **渲染优势**：渲染引擎在烘焙或绘制具有随机纹理旋转、UV 抖动或变体随机平铺的方块（如草方块、沙砾、石块等）时，能够基于方块位置种子生成完全确定且无规律重复的自然随机效果。
+
+---
+
+## 二、 `ModelBakery.java` 扁平化彻底重写
+
+在 1.12.2 中，由于方块与物品大量依赖元数据附加值，`ModelBakery` 充斥着极其臃肿繁琐的映射逻辑（如 `loadItemModels`、`registerVariantNames`、`variantNames`、`itemLocations` 等多层嵌套哈希表），用来处理 `wool:14` 到 `red_wool` 的非标准映射。
+
+在 1.13 扁平化后，Mojang 将 `ModelBakery.java`（行 `61649–62938`）中的历史包袱**整段彻底删除**，重构为极其纯粹的 1:1 注册机制：
+
+### 1. 统一 1:1 注册循环
+
+```java
+// 遍历 Block 注册表，直接为每个有效状态获取状态模型
+for (Block block : Block.REGISTRY) {
+   block.getStateContainer().getValidStates().forEach(
+      iBlockState -> this.getUnbakedModel(map, BlockModelShapes.getModelLocation(iBlockState))
+   );
+}
+
+// 遍历 Item 注册表，每个物品统一映射为 <namespace>:item/<path>#inventory
+for (ResourceLocation resourceLocation : Item.REGISTRY.getKeys()) {
+   this.getUnbakedModel(map, new ModelResourceLocation(resourceLocation, "inventory"));
+}
 ```
 
-这种设计存在严重的随机稳定性隐患：由于每个方块在分块网格（Chunk Mesh）构建时共享渲染器传入的同一个 `Random` 实例，当模型包含权重多变体（`WeightedBakedModel`）或随机旋转时，渲染执行顺序的微小改变就会导致方块变体在不同帧、不同视距或重新分块时发生随机跳变（Texture Frying / Z-Flicker）。
+### 2. 状态与物品模型的直取加载（`loadBlockstate`）
 
-在快照 `17w48a` 中，Mojang 对整个渲染层实施了确定性随机重构，在接口中显式增加了 64 位整型种子参数 `long randomSeed`：
-
+当加载 `inventory` 变体时，代码直接拼接单数化的 `item/` 目录：
 ```java
-// BakedModel.java:18-22，补丁行号 796-798
--  List<BakedQuad> getQuads(@Nullable BlockState blockState, @Nullable Direction direction, Random random);
-+  List<BakedQuad> getQuads(@Nullable BlockState blockState, @Nullable Direction direction, Random random, long randomSeed);
+if (Objects.equals(modelResourceLocation.getVariant(), "inventory")) {
+   ResourceLocation resourceLocation2 = new ResourceLocation(resourceLocation.getNamespace(), "item/" + resourceLocation.getPath());
+   ModelBlock modelBlock = this.loadModel(resourceLocation2);
+   this.putModel(modelResourceLocation, modelBlock);
+   this.unbakedModels.put(resourceLocation2, modelBlock);
+} else {
+   // 普通方块状态直接寻找 assets/<namespace>/blockstates/<block_id>.json
+   ResourceLocation resourceLocation3 = new ResourceLocation(resourceLocation.getNamespace(), "blockstates/" + resourceLocation.getPath() + ".json");
+   // ...
+}
+```
+不再需要任何硬编码字典或补丁表，所有模型文件的默认命名空间和相对路径与游戏内的注册名 100% 镜像对齐。
+
+### 3. 内置纹理常量单数化
+
+`ModelBakery` 中注册的缝合图集常量全面替换为单数命名：
+```java
+public static final ResourceLocation LOCATION_FIRE_0 = new ResourceLocation("block/fire_0");
+public static final ResourceLocation LOCATION_FIRE_1 = new ResourceLocation("block/fire_1");
+public static final ResourceLocation LOCATION_LAVA_FLOW = new ResourceLocation("block/lava_flow");
+public static final ResourceLocation LOCATION_WATER_FLOW = new ResourceLocation("block/water_flow");
+public static final ResourceLocation LOCATION_WATER_OVERLAY = new ResourceLocation("block/water_overlay");
+public static final ResourceLocation LOCATION_DESTROY_STAGE_0 = new ResourceLocation("block/destroy_stage_0");
+// ... 装备空槽贴图：
+new ResourceLocation("item/empty_armor_slot_helmet"),
+new ResourceLocation("item/empty_armor_slot_chestplate"),
+new ResourceLocation("item/empty_armor_slot_leggings"),
+new ResourceLocation("item/empty_armor_slot_boots"),
+new ResourceLocation("item/empty_armor_slot_shield")
 ```
 
 ---
 
-## 二、 方块世界坐标哈希注入机制（`BlockModelRenderer`）
+## 三、 方块状态解析（`parseVariantKey`）强类型化
 
-为了保证同一个世界坐标处的方块变体具有恒定不变的渲染表现，`BlockModelRenderer` 在平滑光照（Ambient Occlusion）与平面光照渲染路径中，全量引入了空间哈希种子注入：
+在 1.13 中，方块状态文件（`blockstates/*.json`）的键解析从原本的模糊字符串匹配重构为直接面向方块 `StateContainer` 属性定义的强类型绑定：
 
 ```java
-// BlockModelRenderer.java:55–65，平滑光照路径
-   public boolean tesselateWithAmbientOcclusion(...) {
-      // ...
-      BlockModelRenderer.AmbientOcclusionFace ambientOcclusionFace = new BlockModelRenderer.AmbientOcclusionFace();
-+     long l = MathHelper.hashCode(blockPos); // 基于方块三维坐标产生唯一确定性 64 位哈希
+private static Predicate<IBlockState> parseVariantKey(StateContainer<Block, IBlockState> stateContainer, String string) {
+   Map<IProperty<?>, Comparable<?>> map = Maps.newHashMap();
 
-      for (Direction direction : Direction.values()) {
--        List<BakedQuad> list = bakedModel.getQuads(blockState, direction, random);
-+        List<BakedQuad> list = bakedModel.getQuads(blockState, direction, random, l);
-         // ...
+   for (String string2 : SPLITTER_COMMA.split(string)) {
+      Iterator<String> iterator = EQUALS_SPLITTER.split(string2).iterator();
+      if (iterator.hasNext()) {
+         String string3 = (String)iterator.next();
+         IProperty<?> iProperty = stateContainer.getProperty(string3);
+         if (iProperty != null && iterator.hasNext()) {
+            String string4 = (String)iterator.next();
+            Comparable<?> comparable = parseValue((IProperty<Comparable<?>>)iProperty, string4);
+            if (comparable == null) {
+               throw new RuntimeException("Unknown value: '" + string4 + "' for blockstate property: '" + string3 + "' " + iProperty.getAllowedValues());
+            }
+            map.put(iProperty, comparable);
+         } else if (!string3.isEmpty()) {
+            throw new RuntimeException("Unknown blockstate property: '" + string3 + "'");
+         }
       }
-
--     List<BakedQuad> list2 = bakedModel.getQuads(blockState, null, random);
-+     List<BakedQuad> list2 = bakedModel.getQuads(blockState, null, random, l);
-      // ...
    }
+   // ...
+}
 ```
 
-#### 架构优势：
-1. **渲染确定性**：无论该方块是在主视锥裁剪内、异步分块线程中、还是阴影通道中渲染，其传入的 `randomSeed` 恒等于其世界坐标的空间哈希，变体选择绝对恒定；
-2. **多线程安全**：不再依赖全局可变的 `Random` 内部线性同余生成器（LCG）状态，避免多线程异步区块构建时的并发竞态污染。
+- 若资源包中的方块状态声明了不存在的属性名（如遗留旧属性），直接抛出 `Unknown blockstate property` 运行时异常；
+- 若声明了非法属性值，直接抛出 `Unknown value` 异常；
+- 这一改动强制要求旧资源包的方块状态必须完全适配 1.13 的属性定义，无法靠旧版本的容错机制混过去。
 
 ---
 
-## 三、 多变体与权重模型的种子消费架构
+## 四、 未烘焙模型体系抽象（`IUnbakedModel` 诞生）
 
-接口变动直接影响了全部烘焙模型的实现子类：
-
-### 1. 权重模型无锁快速分派（`WeightedBakedModel.java`，补丁行号 `907–913`）
-在旧版中，权重选择需要调用 `random.nextInt(totalWeight)`；而在 `17w48a` 中，直接利用传入的高熵空间种子进行位移取模，彻底消除了伪随机数生成器的调用开销：
-```java
-// WeightedBakedModel.java:23–27
-public List<BakedQuad> getQuads(@Nullable BlockState blockState, @Nullable Direction direction, Random random, long randomSeed) {
-   return ((WeightedBakedModel.ModelEntry)WeightedPicker.getAt(
-       this.models, 
-       Math.abs((int)randomSeed >> 16) % this.totalWeight // 直接消费 randomSeed 高 16 位！
-   )).model.getQuads(blockState, direction, random, randomSeed);
-}
-```
-
-### 2. 复合多部分模型级联传播（`MultiPartBakedModel.java`，补丁行号 `886–892`）
-`MultiPartBakedModel` 遍历所有通过谓词测试（`predicate.test(blockState)`）的子模型时，将 `randomSeed` 原样向下透传：
-```java
-// MultiPartBakedModel.java:41–48
-for (MultiPartBakedModel.Entry entry : this.selectors) {
-   if (entry.predicate.test(blockState)) {
-      list.addAll(entry.model.getQuads(blockState, direction, random, randomSeed));
-   }
-}
-```
+在 1.12.2 中，模型从 JSON 加载到烘焙成 quads 的流程与 `ModelBlock` 强耦合。
+1.13 首次引入了 **`IUnbakedModel`** 顶层抽象接口：
+- 将未烘焙模型（包含状态依赖、材质占位符、多部件选择器）与最终上传至 GPU 显存的烘焙模型（`IBakedModel`）彻底解耦；
+- `ModelBlock`、`VariantList` 与 `Multipart` 均实现了 `IUnbakedModel`；
+- 模型烘焙统一调用：
+  ```java
+  IBakedModel iBakedModel = iUnbakedModel.bake(this::getUnbakedModel, this.textureMap::getSprite, ModelRotation.X0_Y0, false);
+  ```
 
 ---
 
-## 四、 物品渲染与破坏开采遮罩特化
+## 五、 与 ViaResourcePack 转换规则的边界关联
 
-### 1. 物品渲染固定常数种子（`ItemRenderer.java`，补丁行号 `776–784`）
-由于手持物品或掉落物不具备固定的世界坐标方块，物品渲染管线统一注入固定常数种子 `42L`：
-```java
-// ItemRenderer.java:79–86
-Tesselator tesselator = Tesselator.getInstance();
-BufferBuilder bufferBuilder = tesselator.getBuffer();
-bufferBuilder.begin(7, DefaultVertexFormat.BLOCK_NORMALS);
-+ long l = 42L;
-Random random = new Random(42L);
-
-for (Direction direction : Direction.values()) {
--  this.renderQuads(bufferBuilder, bakedModel.getQuads(null, direction, random), i, itemStack);
-+  this.renderQuads(bufferBuilder, bakedModel.getQuads(null, direction, random, 42L), i, itemStack);
-}
-```
-这一设计确保了相同物品在物品栏、快捷栏以及手持视角下的模型状态完全一致，不会因为掉落物物理旋转而产生纹理跳变。
-
-### 2. 开采破坏进度动画重构（`BlockRenderDispatcher.java` 与 `BasicBakedModel.Builder`）
-在玩家挖掘方块展示开采破坏裂纹（0–9 阶段纹理）时，破坏遮罩 Quad 的构建器同步接收方块空间种子：
-```java
-// BlockRenderDispatcher.java:38–45
-public void renderMiningProgress(...) {
-   if (blockState.getRenderType() == RenderType.MODEL) {
-      BakedModel bakedModel = this.modelShaper.getModel(blockState);
-+     long l = MathHelper.hashCode(blockPos);
-+     this.random.setSeed(l);
-+     BakedModel bakedModel2 = new Builder(blockState, bakedModel, textureAtlasSprite, this.random, l).build();
-      // ...
-   }
-}
-```
-在 `BasicBakedModel.Builder` 内部，通过该种子获取当前方块实际生效的 Quad 几何形态，使得裂纹能够精确贴合带随机变体的方块表面，彻底杜绝了旧版裂纹悬空与朝向不匹配的 Bug。
-
----
-
-## 五、 模型与图集解析异常日志参数化重构
-
-在 `17w48a` 中，Mojang 对模型加载中心 `ModelBakery` 与图集中心 `TextureAtlas` 的异常输出进行了规范化治理：
-
-```java
-// ModelBakery.java:232，补丁行号 862
-- LOGGER.error("Encountered an exception when loading model definition of model " + identifier2, iOException);
-+ LOGGER.error("Encountered an exception when loading model definition of model {} : {}", identifier2, iOException);
-
-// ModelBakery.java:360，补丁行号 871
-- LOGGER.warn("Unable to load item model: '{}' for item: '{}'", identifier, identifier2, exception);
-+ LOGGER.warn("Unable to load item model: '{}' for item: '{}': {}", identifier, identifier2, exception);
-
-// TextureAtlas.java:85，补丁行号 1205
-- LOGGER.error("Unable to parse metadata from {}", identifier2, runtimeException);
-+ LOGGER.error("Unable to parse metadata from {} : {}", identifier2, runtimeException);
-```
-
-#### 意义：
-- 由早期的字符串拼接（`+ identifier2`）转为带类型参数的 slf4j 风格占位符 `{}`；
-- 避免了在解析百万字节的密集模型 JSON 发生语法错误时频繁产生字符串中间对象垃圾；
-- 保证了在模型定义或 `.mcmeta` 元数据损坏时，错误堆栈能够被异常捕获器完整结构化保留。
+1. **状态定义的完整重写（`ClassicBlockStates.apply`）**：
+   - 1.13 的 `parseVariantKey` 极其严苛，不接受任何旧属性名。ViaResourcePack 深入解析旧状态文件，将复合附加值拆解为独立方块状态，并将被重命名的属性键值映射为合法属性，确保不会触发 `Unknown blockstate property`。
+2. **模型 JSON 内部引用的物理更新（`ClassicAssetRewriter.rewriteAssets`）**：
+   - 将 `models/**/*.json` 中引用的 `blocks/` 全部重写为 `block/`，`items/` 重写为 `item/`，并将扁平化前后的数百种材质 ID 对应替换，使模型能够顺利通过 `ModelBakery` 的材质图集依赖解析。

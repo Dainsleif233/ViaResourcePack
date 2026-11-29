@@ -8,13 +8,12 @@
 | --- | --- | --- | --- |
 | `1 → 2` | `refer/diff/1.8.9@mcp..1.9@mcp.patch` | [format-1-to-2/README.md](format-1-to-2/README.md) | 已完善 |
 | `2 → 3` | `refer/diff/1.10.2@mcp..1.11@mcp.patch` | [format-2-to-3/README.md](format-2-to-3/README.md) | 已完善 |
-| `3 → 4` | `refer/diff/17w47b@feather..17w48a@feather.patch` | [format-3-to-4/README.md](format-3-to-4/README.md) | 已整理 |
+| `3 → 4` | `refer/diff/1.12.2@mcp..1.13@mcp.patch` | [format-3-to-4/README.md](format-3-to-4/README.md) | 已完善 |
 
 ## 阅读约定
 
 1. **映射符号体系**：
-   - `1 → 2` 与 `2 → 3` 文档基于完整的正式版 MCP 补丁（`1.8.9@mcp..1.9@mcp.patch` 与 `1.10.2@mcp..1.11@mcp.patch`），统一使用官方 MCP 映射类名与方法名（如 `LegacyV2Adapter`、`ResourcePackRepository`、`RenderItem`）；
-   - `3 → 4` 文档基于扁平化转折点快照补丁（`17w47b@feather..17w48a@feather.patch`），采用 Feather 映射类名与方法名。所有引用均附补丁行号范围，可在补丁原文中直接定位。
+   - 全系列（`1 → 2`、`2 → 3`、`3 → 4`）文档均基于完整的正式版 MCP 补丁（`1.8.9@mcp..1.9@mcp.patch`、`1.10.2@mcp..1.11@mcp.patch` 与 `1.12.2@mcp..1.13@mcp.patch`），统一采用官方 MCP 映射类名与方法名（如 `LegacyResourcePackWrapper`、`ModelBakery`、`BlockFluidRenderer`、`Locale`）；所有引用均附补丁行号范围，可在补丁原文中直接定位。
 2. **完整生命周期与快照基准对照**：
-   - 相比于仅涵盖首个升号快照的局部补丁，以完整正式版生命周期（如 1.10.2 到 1.11 正式版）为基准能够全面捕捉到格式变更涉及的所有实体拆分、新生物/方块渲染器、GUI 容器重构与协议版本号演进。
+   - 相比于仅涵盖首个升号快照的局部补丁，以完整正式版生命周期为基准能够全面捕捉到格式变更涉及的所有实体拆分、新生物/方块渲染器、GUI 容器重构、语言格式突变与协议版本号演进。
 3. **仅作源码证据记录**：这里的资料客观记录客户端与共享逻辑对资源的真实读取和渲染改动；ViaResourcePack 实际执行的转换子集、拒绝条件与测试验证范围以 [docs/research/classic-pack-formats.md](../research/classic-pack-formats.md) 与源码为准。

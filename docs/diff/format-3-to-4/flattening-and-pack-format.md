@@ -1,187 +1,166 @@
 # 扁平化重构、格式号升级与数据包配方剥离
 
-> 依据源码补丁：[17w47b@feather..17w48a@feather.patch](../../../refer/diff/17w47b@feather..17w48a@feather.patch)
+> 依据源码补丁：[1.12.2@mcp..1.13@mcp.patch](../../../refer/diff/1.12.2@mcp..1.13@mcp.patch)
 > 核心涉及文件：
-> - 格式升版：`net/minecraft/client/resource/pack/repository/ClientPackSource.java`（补丁行号 `1247–1256`）
-> - 配方与数据包重构：
->   - `net/minecraft/client/crafting/ClientRecipeBook.java`（补丁行号 `181–226`）
->   - `net/minecraft/client/RecipeCollection.java`（补丁行号 `136–180`）
->   - `net/minecraft/client/gui/widget/RecipeBookTabButton.java`（补丁行号 `568–585`）
->   - `net/minecraft/client/network/handler/ClientPlayNetworkHandler.java`（补丁行号 `627–710`）
->   - `net/minecraft/client/ClientPlayerInteractionManager.java`（补丁行号 `1–28`）
->   - `net/minecraft/client/Minecraft.java`（补丁行号 `92–135`）
->   - `net/minecraft/client/world/ClientWorld.java`（补丁行号 `1308–1324`）
+> - 格式升版判定：`net/minecraft/client/Minecraft.java`（补丁行号 `2837–2846`）
+> - 官方旧版包装适配器：`net/minecraft/client/resources/LegacyResourcePackWrapper.java`（新增类，补丁行号 `85882–86881`）
+> - 旧适配器废除：`net/minecraft/client/resources/LegacyV2Adapter.java`（**已彻底删除**，补丁行号 `86882–86953`）
+> - 服务端资源包加载：`net/minecraft/client/resources/DownloadingPackFinder.java`（补丁行号 `85091–85349`）
+> - 语言读取引擎：`net/minecraft/client/resources/Locale.java`（补丁行号 `86954–87069`）
+> - 语言管理器：`net/minecraft/client/resources/LanguageManager.java`（补丁行号 `85816–85881`）
+> - 资源条目与列表项：`net/minecraft/client/resources/ResourcePackInfoClient.java`（`87206–87294`）、`ResourcePackListEntryFound.java`（`87527–87749`）
 
 ---
 
-## 一、 扁平化（The Flattening）变革全景与格式号升版实证
+## 一、 格式号升版与客户端兼容性判定机制
 
-在 Minecraft 1.12.2（资源包格式 3）及更早版本中，整个游戏严重依赖「数值型 ID（0–255 方块，256+ 物品）+ 4 位元数据（Metadata / Data Value / 附加值）」架构：
-- 羊毛（`minecraft:wool`）依赖 0–15 附加值代表 16 种颜色；
-- 原木（`minecraft:log`）依赖附加值区分橡木、云杉、白桦、丛林木以及朝向；
-- 贴图目录混杂着复数与单数历史遗留（`textures/blocks/`、`textures/items/`，但实体又是单数 `textures/entity/`）；
-- 语言文件采用源自 Java 属性文件的等号语法（`.lang`）；
-- 配方系统在 1.12 首次 JSON 化时被仓促塞入了资源包目录（`assets/minecraft/recipes/`）。
+在 1.13 源码中，客户端在初始化主资源包仓库（`ResourcePackList`）时，正式确立了格式 **4** 的兼容基准线：
 
-为了彻底打破 256 方块数字 ID 的技术天花板，Mojang 在 1.13（快照 `17w47a`）启动了 Minecraft 历史上最大规模的底层系统重构——**扁平化（The Flattening）**。
-
-### 1. 格式号升版实证（`ClientPackSource.java:74–80`，补丁行号 `1247–1256`）
-
-在客户端向服务端发起网络资源包下载或向中央服务器拉取清单时，`ClientPackSource` 构造专属 HTTP 请求头：
+### 1. `Minecraft.java` 中的核心分流拦截（行 `2837–2846`）
 
 ```java
-   private Map<String, String> getUserAgentProperties() {
-      Map<String, String> map = Maps.newHashMap();
-      map.put("X-Minecraft-Username", Minecraft.getInstance().getSession().getUsername());
-      map.put("X-Minecraft-UUID", Minecraft.getInstance().getSession().getUuid());
--     map.put("X-Minecraft-Version", "17w47b");
--     map.put("X-Minecraft-Pack-Format", String.valueOf(3));
--     map.put("User-Agent", "Minecraft Java/17w47b");
-+     map.put("X-Minecraft-Version", "17w48a");
-+     map.put("X-Minecraft-Pack-Format", String.valueOf(4));
-+     map.put("User-Agent", "Minecraft Java/17w48a");
-      return map;
+this.resourcePackRepository = new ResourcePackList<>((string, bl, supplier, iResourcePack, packMetadataSection, priority) -> {
+   Supplier<IResourcePack> supplier2;
+   if (packMetadataSection.getPackFormat() < 4) {
+      supplier2 = () -> new LegacyResourcePackWrapper((IResourcePack)supplier.get(), LegacyResourcePackWrapper.NEW_TO_LEGACY_MAP);
+   } else {
+      supplier2 = supplier;
    }
+
+   return new ResourcePackInfoClient(string, bl, supplier2, iResourcePack, packMetadataSection, priority);
+});
 ```
 
-#### 关键源码历史背景：
-- `17w47a` 引入了扁平化的绝大部分底层破坏性重构，但官方失误未修改格式号，导致大量 1.12 旧包被当作合法包加载并发生毁灭性崩溃；
-- `17w48a` 正式修正了这一失误，将 `pack_format` 从 `3` 升至 **`4`**，成为 1.13 全套扁平化体系的正式法定格式版本号。
+- 当旧资源包声明的 `pack_format < 4`（即格式 1、2、3）时，客户端不再直接挂载该资源包实例，而是用全新的 `LegacyResourcePackWrapper` 将其包裹；
+- 只有声明为 `pack_format >= 4` 的资源包，才被视为符合 1.13 原生规范的原生包。
+
+### 2. `PackCompatibility` 枚举与界面标红（行 `85342`、`87579–87608`）
+
+1.13 彻底移除了旧版在 GUI 类中对比数字大小的代码（如 `p != 3`），重构为强类型的 `PackCompatibility` 枚举：
+- `PackCompatibility.func_198969_a(format)`：
+  - `format < 4` 判定为 `TOO_OLD`（过旧）；
+  - `format > 4` 判定为 `TOO_NEW`（过新）；
+  - `format == 4` 判定为 `COMPATIBLE`。
+- 在 `ResourcePackListEntryFound.java` 中，当 `!packCompatibility.func_198968_a()` 时，界面将条目底色绘制为红色警告条，并提示「此资源包为旧版本制作，可能无法正常工作」。
 
 ---
 
-## 二、 资源路径规范重构：单数化与命名空间独立
+## 二、 千行 `LegacyResourcePackWrapper` 深度剖析与致命局限
 
-### 1. 纹理路径单数化规范
-在格式 4 中，Mojang 统一了资源文件夹命名规范，将长久以来的复数目录名全面改为单数：
-- `assets/minecraft/textures/blocks/` → **`assets/minecraft/textures/block/`**
-- `assets/minecraft/textures/items/` → **`assets/minecraft/textures/item/`**
+为了兼容格式 1–3 的旧资源包，Mojang 在 1.13 中**彻底删除了 1.11 引入的 `LegacyV2Adapter.java`**，转而新建了一个代码长达近千行的降级代理类：`LegacyResourcePackWrapper.java`（行 `85882–86881`）。
 
-这一变动直接导致所有声明格式 3 的旧资源包在 1.13 客户端上**找不到任何方块和物品贴图**，全游戏直接呈现紫黑丢失网格。
+### 1. 核心结构：`NEW_TO_LEGACY_MAP`
 
-### 2. 标识符独立化（去数字化）
-所有原本依赖数字 ID 和 metadata 的方块被全量拆分为具有独立命名的方块和物品：
-- `wool_colored_red.png` → `red_wool.png`
-- `planks_oak.png` → `oak_planks.png`
-- `grass_top.png` → `grass_block_top.png`
-- `dye_powder_red.png` → `red_dye.png`（并在 1.14 进一步统一为 `red_dye`）
-
-同时，模型 JSON 的 `parent` 引用也由 `block/cube_all` 等新单数路径接管，旧格式 3 的 `blocks/cube_all` 引用链彻底断裂。
-
----
-
-## 三、 语言文件彻底革命：从 `.lang` 到 `.json`
-
-在 1.12.2 及更早版本中，语言文件为键值等号文本文件（`assets/minecraft/lang/zh_cn.lang`）：
-```properties
-# 1.12 旧版语法
-item.apple.name=苹果
-tile.dirt.default.name=泥土
+该类在静态块中通过不可变字典 `NEW_TO_LEGACY_MAP` 集中注册了数百条 1.13 新路径到 1.12.2 旧路径的对应关系：
+```java
+Builder<ResourceLocation, ResourceLocation> builder = ImmutableMap.builder();
+builder.put(new ResourceLocation("textures/block/melon_stem.png"), new ResourceLocation("textures/block/pumpkin_stem.png"));
+builder.put(new ResourceLocation("textures/block/anvil.png"), new ResourceLocation("textures/blocks/anvil_base.png"));
+builder.put(new ResourceLocation("textures/block/anvil_top.png"), new ResourceLocation("textures/blocks/anvil_top_damaged_0.png"));
+builder.put(new ResourceLocation("textures/block/chipped_anvil_top.png"), new ResourceLocation("textures/blocks/anvil_top_damaged_1.png"));
+builder.put(new ResourceLocation("textures/block/damaged_anvil_top.png"), new ResourceLocation("textures/blocks/anvil_top_damaged_2.png"));
+builder.put(new ResourceLocation("textures/block/beacon.png"), new ResourceLocation("textures/blocks/beacon.png"));
+// ... 下接数百条方块与物品贴图映射
+builder.put(new ResourceLocation("textures/item/apple.png"), new ResourceLocation("textures/items/apple.png"));
+builder.put(new ResourceLocation("textures/item/cooked_beef.png"), new ResourceLocation("textures/items/beef_cooked.png"));
+// 构造函数中为每张贴图自动联动注册 .png.mcmeta 侧车映射
 ```
 
-在 1.13（格式 4）中，原版彻底废除了旧 `.lang` 读取器，改用标准 JSON 字典（`assets/minecraft/lang/zh_cn.json`），并全面规范化翻译键前缀：
-```json
-{
-  "item.minecraft.apple": "苹果",
-  "block.minecraft.dirt": "泥土"
+并在获取资源时调用 `toLegacyLocation(ResourceLocation)` 动态查询降级路径：
+```java
+@Override
+public InputStream getResourceStream(ResourcePackType resourcePackType, ResourceLocation resourceLocation) throws IOException {
+   return this.locationMap.getResourceStream(resourcePackType, this.toLegacyLocation(resourceLocation));
 }
 ```
 
-#### 源码破坏性后果：
-1. 原版客户端在 1.13+ 完全不再扫描 `.lang` 后缀文件；旧包若未经转换，其包含的全部自定义翻译将被**完全忽略**；
-2. 翻译键名不仅增加了 `minecraft.` 命名空间层级，而且方块前缀统一由 `tile.` 改为 `block.`，物品统一由 `item.<name>.name` 改为 `item.minecraft.<name>`。
+### 2. 原版官方适配器的致命局限
+
+尽管 `LegacyResourcePackWrapper` 包含了上千行映射代码，但它依然存在极其致命的局限性：
+1. **只管贴图，不救模型与状态**：
+   该类**仅映射了其内置字典中写死的原版纹理路径**！如果旧资源包中自定义了方块状态（`blockstates/*.json`）或自定义模型（`models/block/*.json`、`models/item/*.json`），由于旧模型内部引用的依然是 `blocks/` 或 `items/`，或者引用了旧状态属性名，原版包装器完全不做任何 AST 语法解析与改写，导致自定义模型**大面积崩溃或变成紫黑丢失纹理**！
+2. **`getAllResourceLocations` 返回空列表**：
+   在实现资源遍历方法时，该类直接写死了 `return Collections.emptyList();`！这导致依赖目录枚举的高级资源加载流程（如命名空间资源枚举、部分模组资源探测）无法在包裹的旧包中查找到任何有效资源。
+3. **完全无视语言文件**：
+   它没有对语言文件路径或语法提供任何适配器。
 
 ---
 
-## 四、 配方系统（Recipes）由资源包彻底剥离入数据包（Data Pack）
+## 三、 扁平化（The Flattening）资源体系颠覆
 
-在 1.12（格式 3）中，Mojang 曾尝试将合成配方作为 JSON 存放在资源包中（`assets/minecraft/recipes/*.json`）。但配方属于影响游戏玩法与服务端逻辑的核心数据，将其放入纯客户端的美术资源包中导致了严重的客户端与服务端状态不一致。
+1.13 的扁平化更新彻底重构了资源存储的逻辑组织形态，对磁盘资源包产生三大颠覆：
 
-在快照 `17w48a` 中，客户端配方体系进行了彻底的解耦重构，正式确立了**「配方属于数据包（Data Pack），由服务端向客户端动态下发」**的网络体系。
+### 1. 纹理顶级目录单数化强制规范
 
-### 1. `ClientRecipeBook.java` 解耦静态单例（补丁行号 `181–226`）
+| 资源类别 | 1.12.2 旧路径前缀（格式 1–3） | 1.13 新路径前缀（格式 4） | 语义动机 |
+| --- | --- | --- | --- |
+| 方块纹理 | `assets/minecraft/textures/blocks/` | `assets/minecraft/textures/block/` | 规范为单数 `block` |
+| 物品纹理 | `assets/minecraft/textures/items/` | `assets/minecraft/textures/item/` | 规范为单数 `item` |
 
-在旧版中，`ClientRecipeBook` 在类加载阶段通过静态代码块扫描全局注册表：
+### 2. 废除数值附加值（Metadata / Damage Values）与复合 ID 拆分
+
+在 1.12.2 及以前，大量的同类方块和物品共享同一个数值 ID，仅靠 0–15 的附加值区分（例如 16 种颜色的羊毛、6 种不同木板、不同种类的染料与唱片）。
+
+在 1.13 扁平化后，每个独立的变体都被赋予了唯一、明确的文本字符串 ID：
+
+| 物品/方块实体 | 1.12.2 旧表示法（数值+附加值/复合贴图名） | 1.13 扁平化后独立资产路径 |
+| --- | --- | --- |
+| 红色羊毛 | `wool:14` → `textures/blocks/wool_colored_red.png` | `textures/block/red_wool.png` |
+| 橡木木板 | `planks:0` → `textures/blocks/planks_oak.png` | `textures/block/oak_planks.png` |
+| 红色染料 | `dye:1` → `textures/items/dye_powder_red.png` | `textures/item/red_dye.png` |
+| 音乐唱片 13 | `record_13` → `textures/items/record_13.png` | `textures/item/music_disc_13.png` |
+| 草方块顶面 | `textures/blocks/grass_top.png` | `textures/block/grass_block_top.png` |
+| 损坏铁砧 | `textures/blocks/anvil_top_damaged_1.png` | `textures/block/chipped_anvil_top.png` |
+
+---
+
+## 四、 语言系统革命：`.lang` 到 `.json` 的语法突变
+
+在 1.13 之前，Minecraft 语言文件一直采用类似 Java Properties 的键值对明文文件：`assets/minecraft/lang/<locale>.lang`，其语法是以等号 `=` 分隔。
+
+而在 1.13 补丁中的 `net/minecraft/client/resources/Locale.java`（行 `86954–87069`）表明，**旧的 `.lang` 读取逻辑被整段彻底删除**：
+
 ```java
-// 17w47b 旧版：静态初始化，强行从 CraftingManager.REGISTRY 读取硬编码配方
--  public static final Map<CreativeModeTab, List<RecipeCollection>> COLLECTIONS_BY_TAB = Maps.newHashMap();
--  public static final List<RecipeCollection> COLLECTIONS = Lists.newArrayList();
--  static {
--     for (Recipe recipe : CraftingManager.REGISTRY) { ... }
--  }
-```
+// 1.12.2 旧版代码
+String string2 = String.format("lang/%s.lang", new Object[]{string});
+// 通过 Splitter.on('=').limit(2) 逐行切分
 
-在 `17w48a` 中，彻底废除了静态注册表依赖，重构为构造注入动态 `CraftingManager`：
-```java
-// 17w48a 新版：改为动态实例，由世界/网络连接持有
-+  private final CraftingManager manager;
-+  private final Map<CreativeModeTab, List<RecipeCollection>> COLLECTIONS_BY_TAB = Maps.newHashMap();
-+  private final List<RecipeCollection> COLLECTIONS = Lists.newArrayList();
-+
-+  public ClientRecipeBook(CraftingManager craftingManager) {
-+     this.manager = craftingManager;
-+  }
-+
-+  public void reload() {
-+     this.COLLECTIONS.clear();
-+     this.COLLECTIONS_BY_TAB.clear();
-+     for (Recipe recipe : this.manager.getRecipes()) { ... }
-+  }
-```
-
-### 2. `RecipeCollection.java` 容器面向对象化（补丁行号 `136–180`）
-
-由于配方不再具备固定的全局整型 ID，原本用于标记可合成状态的数字索引位图（`BitSet`）彻底失效，全量重构为基于对象引用的 `Set<Recipe>`：
-```java
--  private final BitSet craftable = new BitSet();
--  private final BitSet fitting = new BitSet();
--  private final BitSet known = new BitSet();
-+  private final Set<Recipe> craftable = new HashSet();
-+  private final Set<Recipe> fitting = new HashSet();
-+  private final Set<Recipe> known = new HashSet();
-```
-
-### 3. `ClientPlayNetworkHandler.java` 网络同步闭环（补丁行号 `627–710`）
-
-客户端不再从本地资源包加载配方，而是在加入服务器或进入世界时，监听服务端推送的同步包并触发 `ClientRecipeBook.reload()`：
-```java
-public void onSynchronizeRecipes(SynchronizeRecipesS2CPacket packet) {
-    this.craftingManager.clear();
-    for (Recipe recipe : packet.getRecipes()) {
-        this.craftingManager.addRecipe(recipe);
-    }
-    this.recipeBook.reload();
+// 1.13 新版代码
+String string2 = String.format("lang/%s.json", new Object[]{string});
+JsonElement jsonElement = (JsonElement)GSON.fromJson(new InputStreamReader(inputStream, StandardCharsets.UTF_8), JsonElement.class);
+JsonObject jsonObject = JsonUtils.getJsonObject(jsonElement, "strings");
+for (Entry<String, JsonElement> entry : jsonObject.entrySet()) {
+   String string = PATTERN.matcher(JsonUtils.getString((JsonElement)entry.getValue(), (String)entry.getKey())).replaceAll("%$1s");
+   this.properties.put(entry.getKey(), string);
 }
 ```
 
-#### 架构结论：
-- **资源包职责彻底收敛**：从格式 4 开始，`assets/` 目录下再无配方概念，配方全量移入世界数据包 `data/minecraft/recipes/`；
-- 资源包中残存的旧 `assets/minecraft/recipes/` 将被原版完全无视。
+### 严重后果：
+1. 语言文件文件名后缀从 `.lang` 改为 `.json`；
+2. 存储格式变更为标准的 JSON 键值对对象：`{ "item.minecraft.apple": "Apple", ... }`；
+3. **官方的 `LegacyResourcePackWrapper` 完全没有提供从 `.lang` 到 `.json` 的运行时转换**！这意味着任何旧格式资源包中的本地化翻译文本在 1.13 客户端中都会被无条件忽略，彻底丢失所有的汉化和自定义文本。
 
 ---
 
-## 五、 ViaResourcePack `case 4` 的工程实现方案
+## 五、 配方系统（Recipes）彻底剥离至数据包（Data Pack）
 
-面向 1.13 扁平化的颠覆性改变，ViaResourcePack 在 [ClassicFlattenUpgrade.java](../../../src/main/java/top/syshub/viarp/convert/classic/ClassicFlattenUpgrade.java) 中设计了精密的分阶段迁移流水线：
+在 1.12 引入 JSON 配方时，许多开发者曾尝试将配方打包在资源包中；但在 1.13 中，Mojang 确立了严格的职责分离：
+- **资源包（Resource Packs）**：仅且只能存放在 `assets/` 目录下，负责图形、模型、材质、声音和文本渲染；
+- **数据包（Data Packs）**：存放在存档 `datapacks/` 或服务器中，统管 `data/` 下的配方（`recipes/`）、战利品表（`loot_tables/`）、函数（`functions/`）与进度（`advancements/`）。
 
-### 1. 纹理路径单数化与 TSV 映射（`unambiguousTextureMoves`）
-- 读取自带的 [format-4-textures.tsv](../../../src/main/resources/viarp/migrations/classic/format-4-textures.tsv)（收录 508 条严格核验的一对一映射关系，如 `blocks/stone` → `block/stone`）；
-- 特殊多源别名白名单（`FLAT_TEXTURE_EXCEPTIONS`）：
-  - 针对草方块多面贴图（`grass_top → grass_block_top`、`grass_side → grass_block_side`）；
-  - 针对红色染料与玫瑰红的历史合并（`dye_powder_red → red_dye`、`rose_red → red_dye`）；
-- 未经原版依据核对的一对多模糊资产不冒充同名，严格保留原文件并打出 `warnFormat(4, ...)` 诊断。
+客户端通过 `RecipeBookClient` 与网络数据包动态接收当前服务端启用的配方集合，彻底杜绝了客户端资源包随意篡改合成表导致的服务端与客户端不同步问题。
 
-### 2. 语言文件语法解析与重写（`convertLanguages`）
-- 严密依赖 `case 3` 前置成果：校验语言文件名为规范的全小写 `locale.matches("[a-z0-9_]+")`；
-- 逐行解析旧 `.lang` 文件的 `key=value` 语法（处理 `#` 注释与行尾空格）；
-- 结合 [format-4-language.tsv](../../../src/main/resources/viarp/migrations/classic/format-4-language.tsv) 的 1,575 条键名映射表，将旧 `tile.` / `item.<name>.name` 重映射为规范命名空间键；
-- 写出为标准的 UTF-8 JSON 字典，并自动清理旧 `.lang` 文件。
+---
 
-### 3. 旧配方目录安全防御
-- 扫描到 `assets/minecraft/recipes/` 时，模组绝不违规将其私自转为世界数据包（遵循红线 3 与红线 12）；
-- 记录明确的诊断日志：`warnFormat(4, file, "配方已迁入世界数据包；保留原文件，不转换为数据包")`，安全保留原文件。
+## 六、 与 ViaResourcePack 转换规则的边界关联
 
-### 4. 方块状态与模型补全（`ClassicBlockStates` 与 `ClassicModelOverrides`）
-- 将多属性方块（木板、羊毛、床、门、高草）转换为扁平化后的独立方块模型；
-- 对复杂的 `log.json` / `log2.json` 原木状态保留原文件并报警，避免破坏用户多向材质意图；
-- 为未提供方块状态文件的旧包模型生成前置别名映射（如 `silver_wool → light_gray_wool`）。
+ViaResourcePack 在 `ClassicPackUpgrades.java` 的 `case 4` 中接入了强大的自动化迁移引擎：
+
+1. **`ClassicBlockStates.apply`**：
+   将旧版本复合布尔状态模型精准重写为 1.13 的独立方块状态 JSON；
+2. **`ClassicFlattenUpgrade` 物理重命名与异常表**：
+   依据 `format-4-textures.tsv` 与 `FLAT_TEXTURE_EXCEPTIONS`，将 `textures/blocks/` 与 `textures/items/` 物理重定位并重命名至 `block/` 与 `item/`，同时递归改写全部模型 JSON 中的纹理引用；
+3. **全自动 `.lang` → `.json` 语法与键值转译**：
+   加载 `format-4-language.tsv`，解析旧包中的等号键值对，应用 1.13 翻译键重命名表，自动转写为标准格式的 `assets/minecraft/lang/<locale>.json`，挽救了原版 `LegacyResourcePackWrapper` 无法加载旧版语言包的致命缺陷；
+4. **`ClassicSoundUpgrades.migrateEvents(workspace, 4)`**：
+   对 `sounds.json` 进行事件扁平化映射，确保音效引用完全匹配 1.13 引擎。
