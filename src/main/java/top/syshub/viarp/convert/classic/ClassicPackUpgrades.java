@@ -425,7 +425,6 @@ public final class ClassicPackUpgrades {
                 workspace.copyFile(glint + ".mcmeta", target + ".mcmeta");
             }
         }
-        workspace.warnFormat(13, glint, "保留原光效，并仅填充未提供的新光效位置；新版物品与实体混合效果可能不同");
     }
 
     private static String summarize(Set<String> ids) {
