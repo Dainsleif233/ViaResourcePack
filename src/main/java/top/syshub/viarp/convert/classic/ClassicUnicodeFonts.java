@@ -87,7 +87,7 @@ final class ClassicUnicodeFonts {
                 result = Json.write(root) + "\n";
             } catch (IOException e) {
                 // 这里只捕获预检错误；发布失败需让工作树事务失败而不是返回不完整资源包。
-                workspace.warn("格式 15 " + file + "：字体定义未迁移；" + e.getMessage());
+                workspace.warn("Format 15 [" + file + "] font definition not migrated: " + e.getMessage());
                 continue;
             }
             for (Generated font : generated) {
@@ -102,13 +102,13 @@ final class ClassicUnicodeFonts {
         try {
             if (occupied.contains(UpgradeWorkspace.fold(VANILLA + "font/default.json"))
                     || occupied.contains(UpgradeWorkspace.fold(VANILLA + "font/uniform.json"))) {
-                throw new IOException("已有 default/uniform 字体定义，未推断隐式 fallback 或覆盖其优先级");
+                throw new IOException("default/uniform font definition already exists; implicit fallback not inferred or overridden");
             }
             checkTarget(workspace, occupied, FALLBACK);
             bare = encode(workspace, names, VANILLA_SIZES, VANILLA_TEMPLATE, nextId, budget);
             checkTarget(workspace, occupied, resourcePath(bare.id, "", ".zip"));
         } catch (IOException e) {
-            workspace.warn("格式 15 旧版默认 Unicode 字体：保留原文件；" + e.getMessage());
+            workspace.warn("Format 15 legacy default Unicode font: retaining original files; " + e.getMessage());
             return;
         }
         writeZip(workspace, bare);
@@ -119,13 +119,13 @@ final class ClassicUnicodeFonts {
     private static Map<String, Object> readDocument(UpgradeWorkspace workspace, String file) throws IOException {
         Path path = workspace.path(file);
         if (Files.size(path) > MAX_FONT_JSON) {
-            throw new IOException("字体 JSON 超过读取限制");
+            throw new IOException("Font JSON exceeds read limit");
         }
         String raw = StandardCharsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(Files.readAllBytes(path))).toString();
         try {
             return Json.parseObjectRejectingDuplicateKeys(raw);
         } catch (StackOverflowError e) {
-            throw new IOException("字体 JSON 嵌套过深", e);
+            throw new IOException("Font JSON nested too deeply", e);
         }
     }
 
@@ -144,7 +144,7 @@ final class ClassicUnicodeFonts {
     private static Generated encode(UpgradeWorkspace workspace, Set<String> names, String sizes, String template,
             int ordinal, Budget budget) throws IOException {
         if (!names.contains(sizes) || Files.size(workspace.path(sizes)) != SIZE_TABLE_BYTES) {
-            throw new IOException("缺少本包 65536 字节宽度表或其长度有误：" + sizes);
+            throw new IOException("Missing or invalid length for 65536-byte glyph width table: " + sizes);
         }
         byte[] widths = Files.readAllBytes(workspace.path(sizes));
         int count = 0;
@@ -154,10 +154,10 @@ final class ClassicUnicodeFonts {
             }
         }
         if (count == 0) {
-            throw new IOException("宽度表没有可还原字形");
+            throw new IOException("Width table contains no recoverable glyphs");
         }
         if (count > budget.remainingGlyphs) {
-            throw new IOException("超过本次迁移的旧字形数量限制");
+            throw new IOException("Exceeded legacy glyph migration budget");
         }
         budget.remainingGlyphs -= count;
         StringBuilder lines = new StringBuilder(count * 70);
@@ -173,16 +173,16 @@ final class ClassicUnicodeFonts {
             String pageKey = String.format(Locale.ROOT, "%02x", page);
             String pagePath = resourcePath(template.replace("%s", pageKey), "textures/", ".png");
             if (!names.contains(pagePath)) {
-                throw new IOException("缺少本包 Unicode 字形页，不猜测其他包或原版的页内容：" + pagePath);
+                throw new IOException("Missing Unicode glyph page; will not infer page contents from other packs or vanilla: " + pagePath);
             }
             UpgradePng.Png size = UpgradePng.dimensions(workspace.path(pagePath));
             if (size.width != 256 || size.height != 256) {
-                throw new IOException("旧字体读取器只接收 256×256 页：" + pagePath);
+                throw new IOException("Legacy font reader only accepts 256x256 pages: " + pagePath);
             }
             BufferedImage image = UpgradePng.atlas(workspace.path(pagePath), 256, 256);
             for (int bits : image.getColorModel().getComponentSize()) {
                 if (bits > 8) {
-                    throw new IOException("PNG 样本超过 8 位，未推断跨解码器的量化：" + pagePath);
+                    throw new IOException("PNG sample depth exceeds 8 bits; cross-decoder quantization not inferred: " + pagePath);
                 }
             }
             for (int codepoint = start; codepoint < start + 256; codepoint++) {
@@ -193,7 +193,7 @@ final class ClassicUnicodeFonts {
                 int left = widthByte >>> 4;
                 int right = widthByte & 15;
                 if (left > right || (codepoint >= 0xd800 && codepoint <= 0xdfff)) {
-                    throw new IOException("字形裁切或 Unicode 码位无效：U+" + Integer.toHexString(codepoint));
+                    throw new IOException("Invalid glyph crop or Unicode code point: U+" + Integer.toHexString(codepoint));
                 }
                 appendHex(lines, codepoint);
                 lines.append(':');
@@ -284,12 +284,12 @@ final class ClassicUnicodeFonts {
 
     private static String requireTemplate(Object value) throws IOException {
         if (!(value instanceof String)) {
-            throw new IOException("缺少旧字体 template");
+            throw new IOException("Missing legacy font template");
         }
         String template = (String) value;
         int token = template.indexOf('%');
         if (token < 0 || !template.startsWith("%s", token) || template.indexOf('%', token + 2) >= 0) {
-            throw new IOException("仅支持一个旧字体 %s 页索引");
+            throw new IOException("Only a single %s page index is supported in legacy font template");
         }
         resourcePath(template.replace("%s", "00"), "textures/", ".png");
         return template;
@@ -297,7 +297,7 @@ final class ClassicUnicodeFonts {
 
     private static String resourcePath(Object resource, String prefix, String suffix) throws IOException {
         if (!(resource instanceof String)) {
-            throw new IOException("缺少旧字体资源位置");
+            throw new IOException("Missing legacy font resource location");
         }
         String value = (String) resource;
         int colon = value.indexOf(':');
@@ -305,11 +305,11 @@ final class ClassicUnicodeFonts {
         String path = colon < 0 ? value : value.substring(colon + 1);
         if (!namespace.matches("[a-z0-9_.-]+") || namespace.equals(".") || namespace.equals("..")
                 || !path.matches("[a-z0-9_./-]+") || !path.endsWith(suffix)) {
-            throw new IOException("不支持的旧字体资源位置：" + value);
+            throw new IOException("Unsupported legacy font resource location: " + value);
         }
         for (String part : path.split("/", -1)) {
             if (part.isEmpty() || part.equals(".") || part.equals("..")) {
-                throw new IOException("不安全的旧字体资源路径：" + value);
+                throw new IOException("Unsafe legacy font resource path: " + value);
             }
         }
         return "assets/" + namespace + "/" + prefix + path;
@@ -317,10 +317,10 @@ final class ClassicUnicodeFonts {
 
     private static void checkTarget(UpgradeWorkspace workspace, Set<String> occupied, String target) throws IOException {
         if (workspace.isPresent(occupied, target)) {
-            throw new IOException("保留已有目标：" + target);
+            throw new IOException("Existing target preserved: " + target);
         }
         if (workspace.hasBlockedParent(occupied, target)) {
-            throw new IOException("目标父路径已被资源文件占用：" + target);
+            throw new IOException("Target parent path occupied by a resource file: " + target);
         }
     }
 

@@ -102,7 +102,7 @@ final class ClassicEntityTextures {
             UpgradePng.writeNew(workspace.path(right), chest(sheet, size, RIGHT));
         }
         if (occupied.contains(UpgradeWorkspace.fold(source + ".mcmeta"))) {
-            warn(workspace, source + ".mcmeta", "旧双箱侧车按原路径保留；未推测拆图后的动画或采样元数据");
+            warn(workspace, source + ".mcmeta", "Legacy double chest sidecar retained at original path; skipped guessing animation/sampling metadata after split");
         }
     }
 
@@ -112,7 +112,7 @@ final class ClassicEntityTextures {
         }
         Path path = workspace.path(target);
         if (Files.exists(path)) {
-            warn(workspace, target, "目标路径已占用，未覆盖");
+            warn(workspace, target, "Target path is already occupied; not overwriting");
             return false;
         }
         return true;
@@ -148,12 +148,12 @@ final class ClassicEntityTextures {
         // 旧 8×8 的奇数倍不是 16×16 新布局的整数倍；偶数倍只认已知旧指纹。
         if (size % 16 == 0 && !oldHash.equals(nearestRgbaHash(image, 8))) {
             if (!hasTransparentEyePadding(image)) {
-                warn(workspace, source, "同路径的高清旧眼图与新版无法可靠区分；保留原图");
+                warn(workspace, source, "HD legacy eyes texture cannot be reliably distinguished from modern version at same path; retaining original image");
             }
             return;
         }
         if (size > 2048 || occupied.contains(UpgradeWorkspace.fold(source + ".mcmeta"))) {
-            warn(workspace, source, "扩展画布超过 PNG 边长限制或存在未核实的侧车；保留原图");
+            warn(workspace, source, "Expanded canvas exceeds PNG dimension limits or unverified sidecar exists; retaining original image");
             return;
         }
         BufferedImage result = new BufferedImage(size * 2, size * 2, BufferedImage.TYPE_INT_ARGB);
@@ -206,7 +206,7 @@ final class ClassicEntityTextures {
             }
             int size = pattern.getWidth();
             if (base == null || base.getWidth() != size || occupied.contains(UpgradeWorkspace.fold(basePath + ".mcmeta"))) {
-                warn(workspace, source, "需要同包同尺寸且不带未验证侧车的 " + family + "_base.png；保留原图");
+                warn(workspace, source, "Requires " + family + "_base.png of same size and without unverified sidecar; retaining original image");
                 continue;
             }
             BufferedImage result = new BufferedImage(size, size, BufferedImage.TYPE_INT_ARGB);
@@ -228,7 +228,7 @@ final class ClassicEntityTextures {
             return false;
         }
         if (!actual.equals(hashes[0])) {
-            warn(workspace, source, "同路径旧、新布局无法可靠区分；保留原图");
+            warn(workspace, source, "Legacy and modern layouts cannot be reliably distinguished at same path; retaining original image");
             return false;
         }
         return true;
@@ -238,7 +238,7 @@ final class ClassicEntityTextures {
         if (!occupied.contains(UpgradeWorkspace.fold(source + ".mcmeta"))) {
             return false;
         }
-        warn(workspace, source, "存在未核实的纹理侧车；保留原图和侧车");
+        warn(workspace, source, "Unverified texture sidecar exists; retaining original image and sidecar");
         return true;
     }
 
@@ -257,7 +257,7 @@ final class ClassicEntityTextures {
                 String[] row = line.split("\t", -1);
                 if (row.length != 3 || row[1].length() != 64 || row[2].length() != 64
                         || hashes.put(row[0], new String[]{row[1], row[2]}) != null) {
-                    throw new IOException("无效的经典实体像素指纹表");
+                    throw new IOException("Invalid classic entity pixel fingerprint table");
                 }
             }
         }
@@ -285,7 +285,7 @@ final class ClassicEntityTextures {
         try {
             return UpgradePng.scaledSheet(path, width, height);
         } catch (IOException e) {
-            warn(workspace, source, "未转换：" + e.getMessage());
+            warn(workspace, source, "Not converted: " + e.getMessage());
             return null;
         }
     }
@@ -354,6 +354,6 @@ final class ClassicEntityTextures {
     }
 
     private static void warn(UpgradeWorkspace workspace, String file, String reason) {
-        workspace.warn("4→5 " + file + "：" + reason);
+        workspace.warn("4->5 " + file + ": " + reason);
     }
 }

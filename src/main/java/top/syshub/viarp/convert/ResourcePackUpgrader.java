@@ -74,7 +74,7 @@ final class ResourcePackUpgrader {
             LegacyItemReferenceRepair.apply(pack);
         }
         // 对旧纹理包，格式 1 步骤负责从 pack.txt 生成原有描述。
-        String migratedText = pack.readText("pack.mcmeta", "升级结果");
+        String migratedText = pack.readText("pack.mcmeta", "Upgrade result");
         if (migratedText == null) {
             throw new IOException("Cannot verify migrated pack.mcmeta");
         }

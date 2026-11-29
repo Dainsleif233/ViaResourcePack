@@ -50,7 +50,7 @@ final class ClassicLogoUpgrade {
 
         // 旧版贴图必须为等比正方形且边长为 256 的整倍数。
         if (info.width != info.height || info.width % 256 != 0) {
-            workspace.warn("进入格式 " + edge + "：" + LOGO + "：尺寸不是 256 整倍数正方形，保留旧图");
+            workspace.warn("Format " + edge + ": " + LOGO + ": dimensions are not a square multiple of 256; retaining legacy image");
             return;
         }
 
@@ -58,7 +58,7 @@ final class ClassicLogoUpgrade {
         try {
             oldImage = UpgradePng.scaledSheet(path, 256, 256);
         } catch (IOException e) {
-            workspace.warn("进入格式 " + edge + "：" + LOGO + "：无法解析旧 PNG，保留旧图（" + e.getMessage() + "）");
+            workspace.warn("Format " + edge + ": " + LOGO + ": could not parse legacy PNG (" + e.getMessage() + "); retaining legacy image");
             return;
         }
 
@@ -177,7 +177,7 @@ final class ClassicLogoUpgrade {
 
         // 旧版与新版 edition 均为 8:1 比例（128s × 16s）
         if (info.width % 128 != 0 || info.height != info.width / 8) {
-            workspace.warn("进入格式 " + edge + "：" + EDITION + "：尺寸不符合 8:1 比例，保留旧图");
+            workspace.warn("Format " + edge + ": " + EDITION + ": dimensions do not match 8:1 ratio; retaining legacy image");
             return;
         }
 
@@ -185,7 +185,7 @@ final class ClassicLogoUpgrade {
         try {
             oldImage = UpgradePng.scaledSheet(path, 128, 16);
         } catch (IOException e) {
-            workspace.warn("进入格式 " + edge + "：" + EDITION + "：无法解析旧 PNG，保留旧图（" + e.getMessage() + "）");
+            workspace.warn("Format " + edge + ": " + EDITION + ": could not parse legacy PNG (" + e.getMessage() + "); retaining legacy image");
             return;
         }
 

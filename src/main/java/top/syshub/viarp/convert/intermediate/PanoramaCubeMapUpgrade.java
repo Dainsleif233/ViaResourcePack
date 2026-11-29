@@ -48,7 +48,7 @@ final class PanoramaCubeMapUpgrade {
             return;
         }
         if (found != FACE_COUNT) {
-            retain(workspace, "六面不完整（" + found + "/" + FACE_COUNT + "）；不推断其他包或原版提供的面");
+            retain(workspace, "incomplete panorama faces (" + found + "/" + FACE_COUNT + "); will not infer faces from other packs or vanilla");
             return;
         }
 
@@ -59,15 +59,15 @@ final class PanoramaCubeMapUpgrade {
             try {
                 image = UpgradePng.dimensions(faces[i]);
             } catch (IOException e) {
-                retain(workspace, names[i] + "：无法验证 PNG：" + e.getMessage());
+                retain(workspace, names[i] + ": failed to verify PNG: " + e.getMessage());
                 return;
             }
             if (i == 0) {
                 width = image.width;
                 height = image.height;
             } else if (image.width != width || image.height != height) {
-                retain(workspace, "六面尺寸不一致（panorama_0.png 为 " + width + "×" + height
-                        + "，panorama_" + i + ".png 为 " + image.width + "×" + image.height + "）；不推断共同边长");
+                retain(workspace, "inconsistent face dimensions (panorama_0.png is " + width + "x" + height
+                        + ", panorama_" + i + ".png is " + image.width + "x" + image.height + "); will not infer common dimension");
                 return;
             }
         }
@@ -76,7 +76,7 @@ final class PanoramaCubeMapUpgrade {
         }
         for (String name : names) {
             if (Files.exists(workspace.path(name + ".mcmeta"), LinkOption.NOFOLLOW_LINKS)) {
-                retain(workspace, name + " 有自定义旁车，未推断旧取样语义");
+                retain(workspace, name + " has custom sidecar, legacy sampling semantics not inferred");
                 return;
             }
         }
@@ -91,12 +91,12 @@ final class PanoramaCubeMapUpgrade {
                 try {
                     image = UpgradePng.atlas(faces[i], 1, 1);
                 } catch (IOException e) {
-                    retain(workspace, names[i] + "：无法读取 PNG：" + e.getMessage());
+                    retain(workspace, names[i] + ": failed to read PNG: " + e.getMessage());
                     return;
                 }
                 try {
                     if (image.getWidth() != width || image.getHeight() != height || !hasRgb8Samples(image)) {
-                        retain(workspace, names[i] + "：不是可无色深转换的 8 位 sRGB 图像");
+                        retain(workspace, names[i] + ": not an 8-bit sRGB image that can be converted losslessly");
                         return;
                     }
                     BufferedImage square = resample(image, side);
@@ -158,6 +158,6 @@ final class PanoramaCubeMapUpgrade {
     }
 
     private static void retain(UpgradeWorkspace workspace, String reason) {
-        workspace.warn("60.0：保留原版标题全景贴图未转换；" + reason + "。");
+        workspace.warn("Format 60: retaining vanilla title panorama unmodified; " + reason + ".");
     }
 }

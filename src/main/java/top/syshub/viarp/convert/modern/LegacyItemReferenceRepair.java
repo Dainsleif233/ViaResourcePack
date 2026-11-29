@@ -32,7 +32,7 @@ public final class LegacyItemReferenceRepair {
             if (!ITEM.matcher(item).matches() || !exactPaths.contains(MODELS + item + ".json")) {
                 continue;
             }
-            Map<String, Object> root = workspace.readObject(entry, "旧物品导出引用");
+            Map<String, Object> root = workspace.readObject(entry, "Legacy item export reference");
             Map<String, Object> model = JsonAccess.object(root, "model");
             Map<String, Object> fallback = JsonAccess.object(model, "fallback");
             if (!vanillaField(model, "type", "range_dispatch") || !vanillaField(model, "property", "custom_model_data")
@@ -47,7 +47,7 @@ public final class LegacyItemReferenceRepair {
             String replacement = "minecraft:item/" + item;
             fallback.put("model", replacement);
             workspace.writeText(entry, Json.write(root));
-            workspace.warn("旧物品导出引用 [" + entry + "] 已修为本包几何 " + replacement);
+            workspace.warn("Legacy item export reference [" + entry + "] repaired to pack geometry " + replacement);
         }
     }
 

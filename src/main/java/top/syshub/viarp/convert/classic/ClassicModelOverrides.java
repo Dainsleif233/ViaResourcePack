@@ -49,21 +49,21 @@ final class ClassicModelOverrides {
                 continue;
             }
             if (!source.equals(original)) {
-                workspace.warnFormat(4, source, "来源路径大小写不明确；不复制模型");
+                workspace.warnFormat(4, source, "Source path casing is ambiguous; skipped model copy");
                 continue;
             }
             String target = MODELS + rename[1] + ".json";
             Path targetPath = workspace.path(target);
             if (occupied.containsKey(target) || Files.exists(targetPath, LinkOption.NOFOLLOW_LINKS)) {
-                workspace.warnFormat(4, source, "保留已有模型目标，不覆盖 " + target);
+                workspace.warnFormat(4, source, "Existing model target preserved; not overwriting " + target);
                 continue;
             }
-            Map<String, Object> model = workspace.readObject(source, "格式 4");
+            Map<String, Object> model = workspace.readObject(source, "Format 4");
             if (model == null) {
                 continue;
             }
             if (!canCopy(workspace, occupied, model, source, target)) {
-                workspace.warnFormat(4, source, "模型本地依赖不明确或会变成自引用；保留原文件");
+                workspace.warnFormat(4, source, "Model local dependency is ambiguous or would become self-referential; retaining original file");
                 continue;
             }
             // 子模型不会继承父模型的 overrides，因此复制整份文件，而非合成 parent 别名。
@@ -89,7 +89,7 @@ final class ClassicModelOverrides {
             if (visited.size() > MAX_DEPENDENCIES || !file.equals(local)) {
                 return false;
             }
-            Map<String, Object> model = workspace.readObject(local, "格式 4");
+            Map<String, Object> model = workspace.readObject(local, "Format 4");
             if (model == null) {
                 return false;
             }

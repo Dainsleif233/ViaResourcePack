@@ -71,7 +71,7 @@ class ClassicFormat13UpgradeTest {
         BufferedImage entityResult = UpgradePng.scaledSheet(temp.resolve(GLINT_ENTITY), 32, 32);
         assertThat(entityResult.getRGB(5, 5)).isEqualTo(0xFF00FF00);
 
-        assertThat(warnings).anyMatch(w -> w.contains(GLINT_OLD) && w.contains("不覆盖"));
+        assertThat(warnings).anyMatch(w -> w.contains(GLINT_OLD) && w.contains("not overwriting"));
     }
 
     @Test

@@ -541,7 +541,7 @@ public final class ModernPackUpgrades {
     }
 
     private static Map<String, Object> readObject(UpgradeWorkspace workspace, String file) throws IOException {
-        return workspace.readObject(file, "现代格式迁移");
+        return workspace.readObject(file, "Modern format migration");
     }
 
     private static void writeObject(UpgradeWorkspace workspace, String file, Map<String, Object> root) throws IOException {

@@ -216,7 +216,7 @@ final class EntitySheetUpgrades {
                 return true;
             }
             if (path.equals(spelling.get(UpgradeWorkspace.fold(path))) && originals.contains(path)) {
-                Map<String, Object> atlas = workspace.readObject(path, "实体图集迁移");
+                Map<String, Object> atlas = workspace.readObject(path, "Entity sheet migration");
                 if (atlas != null) {
                     Object sources = atlas.get("sources");
                     if (atlas.size() == 1 && sources instanceof List && canonicalDirectories((List<?>) sources, prefix)) {

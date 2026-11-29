@@ -27,7 +27,7 @@ final class OldPostEffectUpgrades {
     private static final String OLD_INVERT = SHADER + "invert.json";
     private static final String OLD_OUTLINE = SHADER + "entity_outline.json";
     private static final String NEW_INVERT = ROOT + "post_effect/invert.json";
-    private static final String CONTEXT = "36.0 后处理";
+    private static final String CONTEXT = "Format 36 post effect";
     private static final String[] OLD_DEPENDENCIES = {"invert.json", "blit.json", "blit.vsh", "blit.fsh", "invert.fsh"};
     private static final String[] NEW_DEPENDENCIES = {"blit.json", "blit.vsh", "blit.fsh", "invert.fsh"};
 
@@ -39,7 +39,7 @@ final class OldPostEffectUpgrades {
         if (files.contains(OLD_OUTLINE)) {
             Map<String, Object> outline = workspace.readObject(OLD_OUTLINE, CONTEXT);
             if (outline != null && outline.containsKey("passes")) {
-                warn(workspace, OLD_OUTLINE, "无法保真迁移旧轮廓的混合状态；原路径也可能遮蔽 36 的同名程序");
+                warn(workspace, OLD_OUTLINE, "cannot faithfully migrate legacy outline blend states; original path may also shadow program in format 36");
             }
         }
         if (!files.contains(OLD_INVERT)) {
@@ -56,24 +56,24 @@ final class OldPostEffectUpgrades {
             String folded = file.toLowerCase(Locale.ROOT);
             packed.add(folded);
             if (!file.equals(OLD_INVERT) && folded.equals(OLD_INVERT)) {
-                warn(workspace, OLD_INVERT, "原路径存在仅大小写不同的资源");
+                warn(workspace, OLD_INVERT, "source path has case-colliding resources");
                 return;
             }
         }
         if (pathConflict(workspace, NEW_INVERT) || pathConflict(workspace, NEW_INVERT + ".mcmeta")) {
-            warn(workspace, OLD_INVERT, "目标路径或伴随元数据已占用");
+            warn(workspace, OLD_INVERT, "target path or sidecar metadata already occupied");
             return;
         }
         if (packed.contains(OLD_INVERT + ".mcmeta") || hasOverride(packed, OLD_PROGRAM, OLD_DEPENDENCIES)
                 || hasOverride(packed, SHADER, NEW_DEPENDENCIES)) {
-            warn(workspace, OLD_INVERT, "存在包内着色器程序、阶段或伴随元数据");
+            warn(workspace, OLD_INVERT, "in-pack shader program, stage, or sidecar metadata already exists");
             return;
         }
         if (packed.contains("pack.mcmeta")) {
             Map<String, Object> metadata = files.contains("pack.mcmeta")
                     ? workspace.readObject("pack.mcmeta", CONTEXT) : null;
             if (metadata == null || metadata.containsKey("filter")) {
-                warn(workspace, OLD_INVERT, "资源过滤器或不可读元数据阻止确认原版依赖");
+                warn(workspace, OLD_INVERT, "pack filter or unreadable metadata prevents verifying vanilla dependencies");
                 return;
             }
         }
@@ -86,13 +86,13 @@ final class OldPostEffectUpgrades {
         }
         if (!hasOnly(effect, "targets", "passes") || swap == null || targets.size() != 1 || !swap.isEmpty()
                 || passes == null || passes.size() != 2) {
-            warn(workspace, OLD_INVERT, "只验证了原版双 pass 与单个全屏 swap 目标");
+            warn(workspace, OLD_INVERT, "only vanilla dual-pass with single full-screen swap target is verified");
             return;
         }
         Map<String, Object> invert = asObject(passes.get(0));
         Map<String, Object> blit = asObject(passes.get(1));
         if (!matchesPass(invert, "invert", "main", "swap") || !matchesPass(blit, "blit", "swap", "main")) {
-            warn(workspace, OLD_INVERT, "只验证了原版 main→swap→main 的颜色采样链");
+            warn(workspace, OLD_INVERT, "only vanilla main->swap->main color sampling chain is verified");
             return;
         }
         List<?> amount = readUniform(invert, "InverseAmount", Collections.singletonList(0));
@@ -101,7 +101,7 @@ final class OldPostEffectUpgrades {
         double factor = amount == null ? Double.NaN : ((Number) amount.get(0)).doubleValue();
         if (!(factor >= 0 && factor <= 1) || color == null
                 || color.stream().anyMatch(value -> ((Number) value).floatValue() != 1)) {
-            warn(workspace, OLD_INVERT, "只支持 [0,1] 内的 InverseAmount 与无调色的 blit");
+            warn(workspace, OLD_INVERT, "only InverseAmount in [0,1] and unmodulated blit are supported");
             return;
         }
 
@@ -214,6 +214,6 @@ final class OldPostEffectUpgrades {
     }
 
     private static void warn(UpgradeWorkspace workspace, String path, String message) {
-        workspace.warn(CONTEXT + " [" + path + "] " + message + "；保留原文件");
+        workspace.warn(CONTEXT + " [" + path + "] " + message + "; retaining original file");
     }
 }

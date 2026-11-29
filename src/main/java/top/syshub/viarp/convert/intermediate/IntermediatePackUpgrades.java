@@ -47,7 +47,7 @@ public final class IntermediatePackUpgrades {
                 break;
             case 25:
                 // 24w04a 移除 IViewRotMat，不能按名字替代坐标空间。
-                warnAssets(workspace, 25, "原版移除了部分 shader uniform（例如 IViewRotMat），保留着色器，需人工复核",
+                warnAssets(workspace, 25, "vanilla removed certain shader uniforms (e.g. IViewRotMat); shader preserved, manual review required",
                         "/shaders/");
                 break;
             case 30:
@@ -55,7 +55,7 @@ public final class IntermediatePackUpgrades {
                 break;
             case 36:
                 OldPostEffectUpgrades.apply(workspace);
-                warnAssets(workspace, 36, "着色器程序及 include 结构变化，保留其余原件，需人工核对",
+                warnAssets(workspace, 36, "shader program and include structure changed; remaining files preserved, manual review required",
                         "/shaders/");
                 break;
             case 37:
@@ -64,7 +64,7 @@ public final class IntermediatePackUpgrades {
             case 44:
                 moveEquipmentDefinitions(workspace);
                 ItemEntrypointUpgrade.apply(workspace);
-                warnAssets(workspace, 44, "OptiFine/CIT 不是原版模型 predicate，保留自定义规则，需用目标版本的模组复核",
+                warnAssets(workspace, 44, "OptiFine/CIT is not a vanilla model predicate; custom rules preserved, verify with target version mod",
                         "/optifine/cit/", "/mcpatcher/cit/", "/citresewn/cit/");
                 break;
             case 47:
@@ -81,7 +81,7 @@ public final class IntermediatePackUpgrades {
             case 52:
                 // 25w07a (02027c155)：精确匹配的原版后处理用独立 vertex_shader/fragment_shader。
                 PostEffectUpgrades.apply(entered, workspace);
-                warnAssets(workspace, 52, "原版改用渲染管线；自定义着色器需要检查独立 shader 字段和 include",
+                warnAssets(workspace, 52, "vanilla migrated to rendering pipeline; custom shaders must check separate shader fields and includes",
                         "/shaders/core/", "/shaders/post/");
                 break;
             case 53:
@@ -187,7 +187,7 @@ public final class IntermediatePackUpgrades {
         pairs.add(new String[] { "entity/wolf/wolf_armor", "entity/equipment/wolf_body/armadillo_scute" });
         pairs.add(new String[] { "entity/wolf/wolf_armor_overlay", "entity/equipment/wolf_body/armadillo_scute_overlay" });
         moveTexturePairs(workspace, 37, pairs.toArray(new String[0][]));
-        warnAssets(workspace, 37, "未知装备贴图路径不推导层、材质或染色定义，保留原件", "/textures/models/armor/");
+        warnAssets(workspace, 37, "unknown equipment texture path does not infer layers, materials, or dye definitions; original preserved", "/textures/models/armor/");
     }
 
     private static void moveEquipmentDefinitions(UpgradeWorkspace workspace) throws IOException {
@@ -207,7 +207,7 @@ public final class IntermediatePackUpgrades {
                 continue;
             }
             if (root.size() != 1 || !compatibleEquipmentLayers(layers)) {
-                warn(workspace, 44, file, "无法确认装备 layers 与目标 codec 一致，保留在原位置");
+                warn(workspace, 44, file, "cannot confirm equipment layers match target codec; preserving at original location");
                 continue;
             }
             String assetRoot = file.substring(0, file.length() - relative.length());
@@ -288,7 +288,7 @@ public final class IntermediatePackUpgrades {
             Map<String, Object> variants = root == null ? null : JsonAccess.object(root.get("variants"));
             if (root != null && (root.containsKey("multipart") || variants == null
                     || variants.keySet().stream().anyMatch(key -> key.matches("(^|.*,)active=(true|false)(,.*|$)")))) {
-                warn(workspace, 47, state, "active 布尔状态改为 creaking_heart_state，无法推断新增 dormant 的模型，保留条件并人工迁移");
+                warn(workspace, 47, state, "boolean active state changed to creaking_heart_state; cannot infer model for new dormant state, preserving conditions for manual migration");
             }
         }
     }
@@ -300,7 +300,7 @@ public final class IntermediatePackUpgrades {
             return;
         }
         if (Files.exists(workspace.path(target), LinkOption.NOFOLLOW_LINKS)) {
-            warn(workspace, 60, old, "状态效果并入 GUI 图集；已有显式 GUI 定义，保留两份原件以供人工合并");
+            warn(workspace, 60, old, "status effects merged into GUI atlas; explicit GUI definition already exists, preserving both files for manual merging");
             return;
         }
         Map<String, Object> atlas = readObject(workspace, 60, old);
@@ -309,7 +309,7 @@ public final class IntermediatePackUpgrades {
         }
         Object sources = atlas.get("sources");
         if (atlas.size() != 1 || !(sources instanceof List)) {
-            warn(workspace, 60, old, "未知状态效果图集结构，保留原件以供人工合并");
+            warn(workspace, 60, old, "unknown status effects atlas structure; preserving original for manual merging");
             return;
         }
         List<Object> migrated = new ArrayList<Object>();
@@ -317,7 +317,7 @@ public final class IntermediatePackUpgrades {
             Map<String, Object> entry = migrateMobEffectsSource(JsonAccess.object(source));
             if (entry == null) {
                 // 过滤和未知源依赖此前的输出与顺序，不能只复制列表中的一部分。
-                warn(workspace, 60, old, "仅支持 directory 和 single 图集源；保留整个原件，不把旧过滤规则施加到 GUI");
+                warn(workspace, 60, old, "only directory and single atlas sources are supported; preserving original without applying legacy filter rules to GUI");
                 return;
             }
             migrated.add(entry);
@@ -453,7 +453,7 @@ public final class IntermediatePackUpgrades {
     }
 
     private static Map<String, Object> readObject(UpgradeWorkspace workspace, int format, String file) throws IOException {
-        return workspace.readObject(file, "格式 " + format);
+        return workspace.readObject(file, "Format " + format);
     }
 
     private static Set<String> occupiedFiles(UpgradeWorkspace workspace) throws IOException {
@@ -483,18 +483,18 @@ public final class IntermediatePackUpgrades {
                     continue;
                 }
                 Object font = provider.get("file");
-                warn(workspace, 24, file + " providers[" + i + "]", "TTF 从 STB 改用 FreeType，字宽、基线和位移可能变化；"
-                        + "保留定义，请在目标客户端复核（file="
-                        + (MigrationTables.resourceId(font) ? font : "无效资源 ID")
+                warn(workspace, 24, file + " providers[" + i + "]", "TTF engine migrated from STB to FreeType; advance widths, baselines, and shifts may differ. "
+                        + "Definition preserved, please verify in target client (file="
+                        + (MigrationTables.resourceId(font) ? font : "invalid resource ID")
                         + ", size=" + fontNumber(provider.getOrDefault("size", 11))
                         + ", oversample=" + fontNumber(provider.getOrDefault("oversample", 1))
-                        + ", shift=" + fontShift(provider.get("shift"), provider.containsKey("shift")) + "）");
+                        + ", shift=" + fontShift(provider.get("shift"), provider.containsKey("shift")) + ")");
             }
         }
     }
 
     private static String fontNumber(Object value) {
-        return value instanceof Number && Float.isFinite(((Number) value).floatValue()) ? value.toString() : "无效";
+        return value instanceof Number && Float.isFinite(((Number) value).floatValue()) ? value.toString() : "invalid";
     }
 
     private static String fontShift(Object value, boolean specified) {
@@ -507,7 +507,7 @@ public final class IntermediatePackUpgrades {
                 return "[" + fontNumber(pair.get(0)) + "," + fontNumber(pair.get(1)) + "]";
             }
         }
-        return "无效";
+        return "invalid";
     }
 
     private static void warnAssets(UpgradeWorkspace workspace, int format, String message, String... patterns)
@@ -527,6 +527,6 @@ public final class IntermediatePackUpgrades {
     }
 
     private static void warn(UpgradeWorkspace workspace, int format, String file, String message) {
-        workspace.warn("进入格式 " + format + "：" + file + "：" + message);
+        workspace.warnFormat(format, file, message);
     }
 }

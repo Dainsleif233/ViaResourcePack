@@ -33,7 +33,7 @@ final class ClassicBossBarUpgrade {
         try {
             icons = UpgradePng.scaledSheet(workspace.path(ICONS), 256, 256);
         } catch (IOException failure) {
-            workspace.warnFormat(2, ICONS, "无法按 256 栅格读取 icons.png 提取 Boss 血条：" + failure.getMessage());
+            workspace.warnFormat(2, ICONS, "Could not extract boss bar from icons.png on 256 grid: " + failure.getMessage());
             return;
         }
         int s = icons.getWidth() / 256;

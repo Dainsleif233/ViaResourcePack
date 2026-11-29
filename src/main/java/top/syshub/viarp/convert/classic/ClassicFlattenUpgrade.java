@@ -55,14 +55,14 @@ final class ClassicFlattenUpgrade {
                         changes.put(file, textureDirectory + target + file.substring(textureDirectory.length() + stem.length()));
                     } else if (stem.startsWith("blocks/") || stem.startsWith("items/")) {
                         // 未核对的 vanilla ID 不冒充新旧同名，否则可能绑定到不同对象。
-                        workspace.warnFormat(4, file, "未核对原版 flatten 一对一映射；保留文件与原引用，不猜测目标");
+                        workspace.warnFormat(4, file, "No verified 1:1 vanilla flatten mapping; retaining file and original references without guessing target");
                     }
                 }
             } else if (file.startsWith(UpgradeWorkspace.VANILLA + "recipes/")) {
-                workspace.warnFormat(4, file, "配方已迁入世界数据包；保留原文件，不转换为数据包");
+                workspace.warnFormat(4, file, "Recipes moved to world datapacks; retaining original file without converting to datapack");
             } else if (file.startsWith(UpgradeWorkspace.VANILLA + "blockstates/") && file.endsWith(".json")
                     && (file.endsWith("/log.json") || file.endsWith("/log2.json"))) {
-                workspace.warnFormat(4, file, "旧状态包含多种目标方块；保留文件名和状态条件，不拆分变种");
+                workspace.warnFormat(4, file, "Legacy state maps to multiple target blocks; retaining filename and conditions without splitting variants");
             }
         }
         workspace.moveFiles(changes);
@@ -92,7 +92,7 @@ final class ClassicFlattenUpgrade {
             String target = directory + mapped + ".png";
             if (targets.get(mapped) > 1 || workspace.isPresent(occupied, target)
                     || workspace.isPresent(occupied, target + ".mcmeta")) {
-                workspace.warnFormat(4, id, "多个旧来源或已有目标纹理/侧车；保留旧纹理和原引用，不覆盖 " + target);
+                workspace.warnFormat(4, id, "Multiple legacy sources or existing target texture/sidecar; retaining legacy texture without overwriting " + target);
                 textures.remove(id);
             }
         }
@@ -110,7 +110,7 @@ final class ClassicFlattenUpgrade {
         ResourceId parsed = ResourceId.parse(id);
         if (parsed != null && "minecraft".equals(parsed.namespace) && !textures.containsKey(parsed.path)
                 && (parsed.path.startsWith("blocks/") || parsed.path.startsWith("items/"))) {
-            workspace.warnFormat(4, id, "旧原版纹理 ID 无已证实的目标映射；保留引用");
+            workspace.warnFormat(4, id, "Legacy vanilla texture ID has no verified target mapping; retaining reference");
         }
         return ClassicAssetRewriter.replaceVanilla(id, textures);
     }
@@ -143,15 +143,15 @@ final class ClassicFlattenUpgrade {
             String locale = file.substring(file.lastIndexOf('/') + 1, file.length() - ".lang".length());
             if (!locale.matches("[a-z0-9_]+")
                     || !file.equals("assets/" + ClassicAssetRewriter.namespace(file) + "/lang/" + locale + ".lang")) {
-                workspace.warnFormat(4, file, "无法确认语言文件的 locale；保留旧 .lang");
+                workspace.warnFormat(4, file, "Could not determine language file locale; retaining legacy .lang");
                 continue;
             }
             String target = file.substring(0, file.length() - 5) + ".json";
             if (occupied.contains(UpgradeWorkspace.fold(target))) {
-                workspace.warnFormat(4, file, "目标 " + target + " 已存在；保留现有 JSON 和旧 .lang，不合并覆盖");
+                workspace.warnFormat(4, file, "Target " + target + " already exists; retaining existing JSON and legacy .lang without merging");
                 continue;
             }
-            String raw = workspace.readText(file, "格式 4");
+            String raw = workspace.readText(file, "Format 4");
             if (raw == null) {
                 continue;
             }
@@ -169,13 +169,13 @@ final class ClassicFlattenUpgrade {
                     }
                     int split = line.indexOf('=');
                     if (split <= 0) {
-                        workspace.warnFormat(4, file, "第 " + lineNumber + " 行无有效键值；旧 .lang 保留，JSON 仅含可解析行");
+                        workspace.warnFormat(4, file, "Line " + lineNumber + " has no valid key-value; retaining legacy .lang and emitting only parseable lines to JSON");
                         continue;
                     }
                     String key = line.substring(0, split);
                     String mapped = vanilla ? language.getOrDefault(key, key) : key;
                     if (vanilla && ("item.record.name".equals(key) || "tile.wood.name".equals(key))) {
-                        workspace.warnFormat(4, file, "旧键 " + key + " 对应多个目标对象；以原键保留，不复制到新键");
+                        workspace.warnFormat(4, file, "Legacy key " + key + " corresponds to multiple target objects; retaining original key without copying to new key");
                     } else if (vanilla && key.equals(mapped) && key.endsWith(".name")
                             && (key.startsWith("tile.") || key.startsWith("item."))) {
                         legacyKeys.add(key);
@@ -185,7 +185,7 @@ final class ClassicFlattenUpgrade {
                         continue;
                     }
                     if (entries.containsKey(mapped) && !value.equals(entries.get(mapped))) {
-                        workspace.warnFormat(4, file, "第 " + lineNumber + " 行翻译键碰撞 " + mapped + "；旧 .lang 保留，JSON 省略冲突项");
+                        workspace.warnFormat(4, file, "Translation key collision on line " + lineNumber + " (" + mapped + "); retaining legacy .lang and omitting conflicting entry from JSON");
                         ambiguous.add(mapped);
                         entries.remove(mapped);
                     } else {
@@ -194,7 +194,7 @@ final class ClassicFlattenUpgrade {
                 }
             }
             if (!legacyKeys.isEmpty()) {
-                workspace.warnFormat(4, file, "这些旧翻译键没有核准的新键，在 JSON 中按原键保留：" + summarize(legacyKeys));
+                workspace.warnFormat(4, file, "Legacy translation keys have no approved modern keys; retained in JSON under original keys: " + summarize(legacyKeys));
             }
             workspace.writeText(target, Json.write(entries));
             // 原始字节保留，既便于追查不能翻译的行，也不影响目标的 JSON 语言加载。
@@ -210,6 +210,6 @@ final class ClassicFlattenUpgrade {
             }
             examples.add(id);
         }
-        return String.join(", ", examples) + (ids.size() > examples.size() ? "（共 " + ids.size() + " 个）" : "");
+        return String.join(", ", examples) + (ids.size() > examples.size() ? " (" + ids.size() + " total)" : "");
     }
 }

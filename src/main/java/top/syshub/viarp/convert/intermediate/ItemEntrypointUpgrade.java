@@ -44,7 +44,7 @@ final class ItemEntrypointUpgrade {
                 // 显式新定义优先；不要解析或覆盖作者自己的入口。
                 continue;
             }
-            Map<String, Object> old = workspace.readObject(file, "格式 44");
+            Map<String, Object> old = workspace.readObject(file, "Format 44");
             if (old == null) {
                 continue;
             }
@@ -53,7 +53,7 @@ final class ItemEntrypointUpgrade {
                     && (!(legacy instanceof List) || !((List<?>) legacy).isEmpty());
             if (!UpgradeWorkspace.VANILLA.equals(assetRoot)) {
                 if (hasOverrides) {
-                    warn(workspace, file, "不能从自定义几何文件名推断真实物品入口；保留旧 predicate，需定义 items 入口");
+                    warn(workspace, file, "cannot infer actual item entrypoint from custom geometry file; legacy predicate preserved, define items entrypoint manually");
                 }
                 continue;
             }
@@ -63,7 +63,7 @@ final class ItemEntrypointUpgrade {
             String vanillaModel = vanillaEntries.get(item);
             if (vanillaModel == null) {
                 if (hasOverrides) {
-                    warn(workspace, file, "不是已证实的原版入口；可能是变体或辅助模型，不生成 items 定义");
+                    warn(workspace, file, "not a verified vanilla entrypoint; may be a variant or helper model, omitting items definition");
                 }
                 continue;
             }
@@ -72,19 +72,19 @@ final class ItemEntrypointUpgrade {
                 entry = ClassicItemPredicates.convert(item,
                         old.containsKey("overrides") ? legacy : Collections.emptyList());
                 if (entry == null) {
-                    warn(workspace, file, "只转换弓的 pulling/pull 或钓竿的 cast 阈值；检测到其他或歧义谓词，保留旧模型");
+                    warn(workspace, file, "only bow pulling/pull or fishing rod cast thresholds are converted; detected unsupported or ambiguous predicates, legacy model preserved");
                     continue;
                 }
             } else {
                 if ("-".equals(vanillaModel)) {
-                    warn(workspace, file, "该物品的原版入口有额外行为（如染色、条件或特殊渲染），保留旧模型；若显示异常需人工定义");
+                    warn(workspace, file, "vanilla entrypoint for this item requires special handling (tint, condition, or special renderer); legacy model preserved, define manually if needed");
                     continue;
                 }
                 entry = modelEntry("minecraft:item/" + item);
                 if (hasOverrides) {
                     entry = customModelDataDispatch(entry, legacy);
                     if (entry == null) {
-                        warn(workspace, file, "只转换阈值可无歧义解析为有限 float 的 CustomModelData 单谓词；保留旧模型和 predicate，需人工调整");
+                        warn(workspace, file, "only single CustomModelData predicates with finite float thresholds are converted; legacy model and predicate preserved for manual adjustment");
                         continue;
                     }
                 }
@@ -187,6 +187,6 @@ final class ItemEntrypointUpgrade {
     }
 
     private static void warn(UpgradeWorkspace workspace, String file, String message) {
-        workspace.warn("进入格式 44：" + file + "：" + message);
+        workspace.warnFormat(44, file, message);
     }
 }

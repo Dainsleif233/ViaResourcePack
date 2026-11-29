@@ -55,7 +55,7 @@ final class PostEffectUpgrades {
         if (effects.isEmpty()) {
             return;
         }
-        String context = boundary + ".0 后处理";
+        String context = "Format " + boundary + " post effect";
         boolean filtered = false;
         if (workspace.hasFile("pack.mcmeta")) {
             Map<String, Object> metadata = workspace.readObject("pack.mcmeta", context);
@@ -80,7 +80,7 @@ final class PostEffectUpgrades {
                 migrate(effect, file, passes, boundary, packed);
                 workspace.writeText(file, Json.write(effect) + "\n");
             } catch (UnsupportedEffect e) {
-                workspace.warn(context + " [" + file + "] " + e.getMessage() + "；保留原文件");
+                workspace.warn(context + " [" + file + "] " + e.getMessage() + "; retaining original file");
             }
         }
     }

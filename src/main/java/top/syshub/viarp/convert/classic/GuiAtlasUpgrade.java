@@ -101,14 +101,14 @@ public final class GuiAtlasUpgrade {
             return;
         }
         if (occupied.contains(UpgradeWorkspace.fold(source + ".mcmeta"))) {
-            workspace.warn("分图：" + source + " 有元数据，无法无损映射到单个精灵；保留旧 PNG 与侧车");
+            workspace.warn("Atlas split [" + source + "] has metadata that cannot be mapped losslessly to individual sprites; retaining legacy PNG and sidecar");
             return;
         }
         BufferedImage sheet;
         try {
             sheet = UpgradePng.scaledSheet(workspace.path(source), edge, edge);
         } catch (IOException ex) {
-            workspace.warn("分图：无法拆分旧 PNG，保留旧图：" + source + "（" + ex.getMessage() + "）");
+            workspace.warn("Atlas split: cannot split legacy PNG, retaining legacy image: " + source + " (" + ex.getMessage() + ")");
             return;
         }
         try {

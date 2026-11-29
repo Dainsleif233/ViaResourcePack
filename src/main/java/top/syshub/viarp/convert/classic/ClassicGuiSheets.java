@@ -53,7 +53,7 @@ final class ClassicGuiSheets {
                 continue;
             }
             if (workspace.hasBlockedParent(occupied, target)) {
-                workspace.warn("进入格式 16：" + source + "：目标目录被文件占用，保留旧图");
+                workspace.warn("Format 16 [" + source + "] target directory occupied by a file; retaining legacy image");
             } else {
                 missing.add(sprite);
             }
@@ -62,14 +62,14 @@ final class ClassicGuiSheets {
             return;
         }
         if (workspace.isPresent(occupied, source + ".mcmeta")) {
-            workspace.warn("进入格式 16：" + source + "：无法把旧侧车安全分配到各精灵，保留旧 PNG 和侧车");
+            workspace.warn("Format 16 [" + source + "] cannot safely allocate legacy sidecar to individual sprites; retaining legacy PNG and sidecar");
             return;
         }
         BufferedImage sheet;
         try {
             sheet = UpgradePng.scaledSheet(workspace.path(source), EDGE, EDGE);
         } catch (IOException ex) {
-            workspace.warn("进入格式 16：" + source + "：无法拆分旧 PNG，保留旧图（" + ex.getMessage() + "）");
+            workspace.warn("Format 16 [" + source + "] cannot split legacy PNG; retaining legacy image (" + ex.getMessage() + ")");
             return;
         }
         try {

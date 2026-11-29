@@ -78,7 +78,7 @@ final class ClassicBlockStates {
         }
         for (String unused : UNUSED) {
             if (files.contains(state(unused))) {
-                warn(workspace, state(unused), "1.12.2 原版不读取此聚合状态路径；不猜测扩展选择器，保留原文件");
+                warn(workspace, state(unused), "Vanilla 1.12.2 does not read this aggregated state path; retaining original file without guessing variant selectors");
             }
         }
         Map<String, Transition> candidates = new LinkedHashMap<String, Transition>();
@@ -88,7 +88,7 @@ final class ClassicBlockStates {
                 continue;
             }
             if (!source.equals(occupied.get(source))) {
-                warn(workspace, source, "状态来源路径存在大小写冲突；保留原文件");
+                warn(workspace, source, "State source path has case collision; retaining original file");
                 continue;
             }
             Map<String, Object> converted = convert(workspace, source, rule.getKey(), files);
@@ -111,7 +111,7 @@ final class ClassicBlockStates {
                 Transition leaving = candidates.get(target);
                 if ((existing != null && (!target.equals(existing) || leaving == null || target.equals(leaving.target)))
                         || (existing == null && Files.exists(workspace.path(target), LinkOption.NOFOLLOW_LINKS))) {
-                    warn(workspace, entry.getKey(), "已有目标或目标仍被占用，不覆盖 " + target);
+                    warn(workspace, entry.getKey(), "Target already exists or is blocked; not overwriting " + target);
                     iterator.remove();
                     rejected = true;
                 }
@@ -129,7 +129,7 @@ final class ClassicBlockStates {
 
     private static Map<String, Object> convert(UpgradeWorkspace workspace, String source, String name, Set<String> files)
             throws IOException {
-        String text = workspace.readText(source, "格式 4");
+        String text = workspace.readText(source, "Format 4");
         if (text == null) {
             return null;
         }
@@ -137,12 +137,12 @@ final class ClassicBlockStates {
         try {
             root = Json.parseObjectRejectingDuplicateKeys(text);
         } catch (JsonException | StackOverflowError failure) {
-            warn(workspace, source, "JSON 不安全（含重复键或语法错误）；保留原文件");
+            warn(workspace, source, "JSON is unsafe (contains duplicate keys or syntax errors); retaining original file");
             return null;
         }
         Map<String, Object> variants = JsonAccess.object(root.get("variants"));
         if (variants == null || root.size() != 1) {
-            warn(workspace, source, "非已核实的纯 variants 结构；保留原文件");
+            warn(workspace, source, "Not a verified pure variants structure; retaining original file");
             return null;
         }
         if (only(variants, "") || ("tall_grass".equals(name) && isDoublePlant(variants))) {
@@ -150,14 +150,14 @@ final class ClassicBlockStates {
         }
         boolean snowy = "grass".equals(name);
         if (snowy ? !hasSnowStates(variants) : !only(variants, "normal")) {
-            warn(workspace, source, "未找到恰好等价的旧状态选择器；保留原文件");
+            warn(workspace, source, "No exact equivalent legacy state selector found; retaining original file");
             return null;
         }
         Map<String, Object> newVariants = new LinkedHashMap<String, Object>();
         for (Map.Entry<String, Object> entry : variants.entrySet()) {
             Object payload = entry.getValue();
             if (!rewriteModels(payload, files)) {
-                warn(workspace, source, "变体模型或属性不明确；保留原文件，不生成不完整目标");
+                warn(workspace, source, "Variant model or properties are ambiguous; retaining original file without generating incomplete target");
                 return null;
             }
             newVariants.put(snowy ? entry.getKey() : "", payload);

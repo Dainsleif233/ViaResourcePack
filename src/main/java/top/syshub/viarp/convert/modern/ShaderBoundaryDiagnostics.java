@@ -30,14 +30,14 @@ final class ShaderBoundaryDiagnostics {
         if (boundary == 85 || boundary == 96) {
             String[] names = boundary == 85 ? OLD_TEXT : new String[] {"text_background"};
             String message = boundary == 85
-                    ? "原版文本变体已合并，顶点格式和绑定不同；保留旧文件，不能直接改名"
-                    : "原版背景着色器入口已移除，改由字形效果绘制；保留旧文件";
+                    ? "vanilla text shader variants consolidated; vertex format and bindings differ. Retaining legacy file; renaming is insufficient."
+                    : "vanilla background shader entrypoint removed and drawn via glyph effects; retaining legacy file";
             List<String> files = workspace.files();
             for (String name : names) {
                 for (String suffix : new String[] {".vsh", ".fsh"}) {
                     String file = CORE + name + suffix;
                     if (files.contains(file)) {
-                        workspace.warn(boundary + ".0 [" + file + "] " + message);
+                        workspace.warn("Format " + boundary + " [" + file + "] " + message);
                     }
                 }
             }
@@ -68,17 +68,17 @@ final class ShaderBoundaryDiagnostics {
                 }
             }
             if (limited) {
-                workspace.warn("93.0: 着色器导入检查超过包内扫描预算，部分未迁移文件未检查；原样保留。");
+                workspace.warn("Format 93: shader import scan budget exceeded; some unmigrated files skipped, retained unmodified.");
             }
             if (stages) {
-                workspace.warn("93.0: 保留自定义着色器。两种渲染后端都改用 ShaderC；"
-                        + "请核对顶点输入名、阶段间 location、类型、插值和管线绑定。");
+                workspace.warn("Format 93: retaining custom shaders. Both render backends now use ShaderC; "
+                        + "verify vertex input names, inter-stage locations, types, interpolation, and pipeline bindings.");
             }
         }
     }
 
     private static void inspectImports(UpgradeWorkspace workspace, String file) throws IOException {
-        String source = workspace.readText(file, "93.0 着色器导入");
+        String source = workspace.readText(file, "Format 93 shader imports");
         if (source == null || !source.contains("moj_import")) {
             return;
         }
@@ -115,11 +115,11 @@ final class ShaderBoundaryDiagnostics {
                 }
                 if (IMPORT.matcher(new String(visible)).matches()) {
                     if (found++ == IMPORT_PREVIEW) {
-                        workspace.warn("93.0 [" + file + "] 还有未列出的旧导入，保留原文件");
+                        workspace.warn("Format 93 [" + file + "] additional legacy imports omitted; retaining original file");
                         break;
                     }
-                    workspace.warn("93.0 [" + file + ":" + number + "] 保留 #moj_import；"
-                            + "新 #include 按资源 ID 从 shaders/include/ 查找，不沿用引用文件目录。");
+                    workspace.warn("Format 93 [" + file + ":" + number + "] retaining #moj_import; "
+                            + "new #include resolves by resource ID from shaders/include/, not relative to referencing file.");
                 }
             }
         }

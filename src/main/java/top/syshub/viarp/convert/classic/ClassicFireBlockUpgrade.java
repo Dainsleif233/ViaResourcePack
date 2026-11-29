@@ -29,7 +29,7 @@ final class ClassicFireBlockUpgrade {
             if (!file.endsWith("/blockstates/fire.json")) {
                 continue;
             }
-            Map<String, Object> root = workspace.readObject(file, "格式 2");
+            Map<String, Object> root = workspace.readObject(file, "Format 2");
             if (root == null) {
                 continue;
             }

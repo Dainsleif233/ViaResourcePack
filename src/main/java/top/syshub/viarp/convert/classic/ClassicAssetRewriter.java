@@ -30,7 +30,7 @@ final class ClassicAssetRewriter {
             if (!model && !state && !sound) {
                 continue;
             }
-            Map<String, Object> root = workspace.readObject(file, "格式 " + edge);
+            Map<String, Object> root = workspace.readObject(file, "Format " + edge);
             if (root == null) {
                 continue;
             }
@@ -169,7 +169,7 @@ final class ClassicAssetRewriter {
                 || files.contains("assets/" + parsed.namespace + "/" + folder + parsed.path + suffix)) {
             return lower;
         }
-        workspace.warnFormat(3, id, "该自定义资源引用没有可核对的包内路径；保留原 ID");
+        workspace.warnFormat(3, id, "Custom resource reference has no verifiable path in pack; retaining original ID");
         return id;
     }
 
@@ -193,7 +193,7 @@ final class ClassicAssetRewriter {
         for (Map.Entry<String, Object> entry : root.entrySet()) {
             String key = rewrite.apply(entry.getKey());
             if (mapped.containsKey(key)) {
-                workspace.warnFormat(edge, file, "键归并冲突 " + key + "；保留所有原始键和值");
+                workspace.warnFormat(edge, file, "Key merge collision on " + key + "; retaining all original keys and values");
                 return false;
             }
             mapped.put(key, entry.getValue());

@@ -74,7 +74,7 @@ public final class LegacyTextureUpgrade {
         try {
             image = UpgradePng.atlas(workspace.path(name), GRID, GRID);
         } catch (IOException e) {
-            workspace.warn("旧图集 " + name + " 未拆分并保留原图：" + e.getMessage());
+            workspace.warn("Legacy atlas " + name + " not split, retaining original image: " + e.getMessage());
             return;
         }
         int width = image.getWidth() / GRID;
@@ -112,19 +112,19 @@ public final class LegacyTextureUpgrade {
             image.flush();
         }
         int unverified = GRID * GRID - tiles.size();
-        workspace.warn("旧图集 " + name + "：已拆 " + written + " 格，" + protectedTiles
-                + " 格因显式散图、侧车或路径冲突未覆盖，" + unverified
-                + " 格没有可跨期验证的索引（含未分配格）；原图保留，未拆分格需以原版回退或手动迁移。"
-                + (limited == 0 ? "" : " 另有 " + limited + " 格超过输出像素预算。"));
-        workspace.warn("旧图集 " + name + " 中缺完整帧条的"
-                + (BLOCKS.equals(domain) ? "火、水、岩浆等" : "钟及指南针等")
-                + "程序化动画不从单格重建；有显式散图时仍可迁移。");
+        workspace.warn("Legacy atlas " + name + ": extracted " + written + " tiles, " + protectedTiles
+                + " tiles not overwritten due to explicit loose textures, sidecars, or path collisions, " + unverified
+                + " tiles have no verifiable mapping across versions (including unassigned slots); original image preserved, unsplit tiles fall back to vanilla or require manual migration."
+                + (limited == 0 ? "" : " An additional " + limited + " tiles exceeded output pixel budget."));
+        workspace.warn("Legacy atlas " + name + ": procedural animations lacking complete frame strips ("
+                + (BLOCKS.equals(domain) ? "fire, water, lava, etc." : "clock, compass, etc.")
+                + ") are not reconstructed from single tiles; loose textures can still be migrated if present.");
     }
 
     public static void toResourcePack(UpgradeWorkspace workspace) throws IOException {
         // 该入口只接受旧包。遇到现代元数据时不退回到旧格式或覆盖原声明。
         if (Files.exists(workspace.path("pack.mcmeta"), LinkOption.NOFOLLOW_LINKS)) {
-            throw new IOException("旧纹理迁移不改写已有的 pack.mcmeta");
+            throw new IOException("Legacy texture migration does not overwrite existing pack.mcmeta");
         }
         List<String> files = workspace.files();
         Set<String> exact = new HashSet<String>(files);
@@ -148,7 +148,7 @@ public final class LegacyTextureUpgrade {
                 continue;
             }
             if (GLYPH_WIDTHS.equals(source) && Files.size(workspace.path(source)) != GLYPH_WIDTH_BYTES) {
-                workspace.warn("旧字体宽度表 " + source + " 长度不是 65536 字节，保留原文件，不替换原版字宽。");
+                workspace.warn("Legacy glyph width table " + source + " is not 65536 bytes; retaining original file, vanilla glyph widths not replaced.");
                 continue;
             }
             boolean png = source.endsWith(".png");
@@ -158,7 +158,7 @@ public final class LegacyTextureUpgrade {
                 if (png ? canPlaceTexture(workspace, occupied, target) : !workspace.isOccupied(occupied, target)) {
                     targets.add(target);
                 } else {
-                    conflicts.add(source + " → " + target);
+                    conflicts.add(source + " -> " + target);
                 }
             }
             if (targets.isEmpty()) {
@@ -187,9 +187,9 @@ public final class LegacyTextureUpgrade {
         for (Placement placement : placements) {
             placement.write(workspace);
         }
-        warnPaths(workspace, "没有可验证的格式 1 对应项，保留旧路径（可能是模组/补丁或版本特有纹理）", unknown);
-        warnPaths(workspace, "原版迁移声明无格式 1 目标，保留旧路径供手工调整", removed);
-        warnPaths(workspace, "保留显式目标或冲突路径，不覆盖纹理/侧车", conflicts);
+        warnPaths(workspace, "No verifiable format 1 mappings, retaining legacy paths (possible mod/patch or version-specific textures)", unknown);
+        warnPaths(workspace, "Vanilla migration declaration has no format 1 target, retaining legacy paths for manual adjustment", removed);
+        warnPaths(workspace, "Preserving explicit targets or conflicting paths, not overwriting textures/sidecars", conflicts);
         workspace.writeText("pack.mcmeta", packMetadata(workspace));
     }
 
@@ -198,7 +198,7 @@ public final class LegacyTextureUpgrade {
         String textFile = replacePngExtension(source, ".txt");
         if (legacySidecar) {
             if (inLooseDomain(source) && exact.contains(textFile)) {
-                workspace.warn("旧动画 " + textFile + " 保留原文，优先保留显式侧车 " + source + ".mcmeta");
+                workspace.warn("Legacy animation " + textFile + " preserved as text; explicit sidecar " + source + ".mcmeta takes precedence");
             }
             return null;
         }
@@ -210,14 +210,14 @@ public final class LegacyTextureUpgrade {
             Png png = UpgradePng.dimensions(workspace.path(source));
             return animationMetadata(source, png, readUtf8(workspace.path(textFile)));
         } catch (IOException e) {
-            workspace.warn("旧动画 " + textFile + " 未生成侧车，保留原文：" + e.getMessage());
+            workspace.warn("Legacy animation " + textFile + " did not generate sidecar, preserving original text: " + e.getMessage());
             return null;
         }
     }
 
     private static String animationMetadata(String source, Png png, String specification) throws IOException {
         if (png.height % png.width != 0) {
-            throw new IOException("PNG 不是方形帧组成的竖条");
+            throw new IOException("PNG is not a vertical strip of square frames");
         }
         int frameCount = png.height / png.width;
         if (specification.trim().isEmpty()) {
@@ -225,7 +225,7 @@ public final class LegacyTextureUpgrade {
                     || (source.equals(ITEMS + "compass.png") && frameCount == 32)) {
                 return "{\"animation\":{}}\n";
             }
-            throw new IOException("只有原版帧数的钟和指南针可使用空定义");
+            throw new IOException("Only vanilla frame counts for clock and compass can use empty definitions");
         }
         List<Object> frames = new ArrayList<Object>();
         for (String line : specification.split("\\r\\n|\\r|\\n")) {
@@ -238,13 +238,13 @@ public final class LegacyTextureUpgrade {
                     continue;
                 }
                 if (frames.size() >= MAX_FRAMES || !FRAME.matcher(frame).matches()) {
-                    throw new IOException("帧定义无效或帧列表过长");
+                    throw new IOException("Invalid frame definition or frame list too long");
                 }
                 int star = frame.indexOf('*');
                 long index = Long.parseLong(star < 0 ? frame : frame.substring(0, star).trim());
                 long ticks = star < 0 ? 1 : Long.parseLong(frame.substring(star + 1).trim());
                 if (index >= frameCount || ticks < 1 || ticks > Integer.MAX_VALUE) {
-                    throw new IOException("帧索引或时长越界");
+                    throw new IOException("Frame index or duration out of bounds");
                 }
                 if (ticks == 1) {
                     frames.add(index);
@@ -257,7 +257,7 @@ public final class LegacyTextureUpgrade {
             }
         }
         if (frames.isEmpty()) {
-            throw new IOException("没有有效帧");
+            throw new IOException("No valid frames");
         }
         return Json.write(Collections.singletonMap("animation", Collections.singletonMap("frames", frames))) + "\n";
     }
@@ -288,20 +288,20 @@ public final class LegacyTextureUpgrade {
             if (legacySidecar) {
                 long sidecarBytes = Files.size(workspace.path(source + ".mcmeta"));
                 if (sidecarBytes > MAX_TEXT_BYTES) {
-                    throw new IOException("原侧车超过复制预算");
+                    throw new IOException("Original sidecar exceeds copy budget");
                 }
                 bytes += sidecarBytes;
             } else if (generated != null) {
                 bytes += generated.getBytes(StandardCharsets.UTF_8).length;
             }
         } catch (IOException e) {
-            workspace.warn("一对多纹理 " + source + " 只迁移到 " + targets.get(0) + "：" + e.getMessage());
+            workspace.warn("One-to-many texture " + source + " only migrated to " + targets.get(0) + ": " + e.getMessage());
             targets.subList(1, targets.size()).clear();
             return;
         }
         for (int i = 1; i < targets.size(); i++) {
             if (!budget.reserve(pixels, bytes)) {
-                workspace.warn("一对多纹理 " + source + " 的额外目标超过复制预算：" + targets.subList(i, targets.size()));
+                workspace.warn("Additional targets for one-to-many texture " + source + " exceeded copy budget: " + targets.subList(i, targets.size()));
                 targets.subList(i, targets.size()).clear();
                 break;
             }
@@ -318,7 +318,7 @@ public final class LegacyTextureUpgrade {
                     description = first;
                 }
             } catch (IOException e) {
-                workspace.warn("pack.txt 无法按限长 UTF-8 读取，保留原文并使用默认描述");
+                workspace.warn("pack.txt could not be read as limited-length UTF-8; retaining original and using default description");
             }
         }
         Map<String, Object> metadata = new LinkedHashMap<String, Object>();
@@ -329,7 +329,7 @@ public final class LegacyTextureUpgrade {
 
     private static String readUtf8(Path path) throws IOException {
         if (Files.size(path) > MAX_TEXT_BYTES) {
-            throw new IOException("文本超过大小限制");
+            throw new IOException("Text exceeds size limit");
         }
         try (BufferedReader reader = Files.newBufferedReader(path, StandardCharsets.UTF_8)) {
             StringBuilder result = new StringBuilder();
@@ -337,7 +337,7 @@ public final class LegacyTextureUpgrade {
             int count;
             while ((count = reader.read(buffer)) != -1) {
                 if (result.length() + count > MAX_TEXT_BYTES) {
-                    throw new IOException("文本超过大小限制");
+                    throw new IOException("Text exceeds size limit");
                 }
                 result.append(buffer, 0, count);
             }
@@ -373,9 +373,9 @@ public final class LegacyTextureUpgrade {
 
     private static void warnPaths(UpgradeWorkspace workspace, String message, List<String> paths) {
         if (!paths.isEmpty()) {
-            workspace.warn(message + "（" + paths.size() + " 项）："
+            workspace.warn(message + " (" + paths.size() + " items): "
                     + paths.subList(0, Math.min(paths.size(), WARNING_PREVIEW))
-                    + (paths.size() > WARNING_PREVIEW ? " 等" : ""));
+                    + (paths.size() > WARNING_PREVIEW ? "..." : ""));
         }
     }
 

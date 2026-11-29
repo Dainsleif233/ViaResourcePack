@@ -115,7 +115,7 @@ public final class ClassicWidgetDetails {
                 continue;
             }
             if (workspace.hasBlockedParent(occupied, target)) {
-                workspace.warn("GUI 小部件 " + sheet.path + "：目标目录被文件占用，保留旧图");
+                workspace.warn("GUI widget [" + sheet.path + "] target directory occupied by a file; retaining legacy image");
                 return;
             }
             missing.add(sprite);
@@ -124,14 +124,14 @@ public final class ClassicWidgetDetails {
             return;
         }
         if (workspace.isPresent(occupied, sheet.path + ".mcmeta")) {
-            workspace.warn("GUI 小部件 " + sheet.path + "：无法安全分配旧侧车，保留旧 PNG 和侧车");
+            workspace.warn("GUI widget [" + sheet.path + "] cannot safely allocate legacy sidecar; retaining legacy PNG and sidecar");
             return;
         }
         BufferedImage image;
         try {
             image = UpgradePng.scaledSheet(workspace.path(sheet.path), sheet.width, sheet.height);
         } catch (IOException e) {
-            workspace.warn("GUI 小部件 " + sheet.path + "：无法拆分旧 PNG，保留旧图（" + e.getMessage() + "）");
+            workspace.warn("GUI widget [" + sheet.path + "] cannot split legacy PNG; retaining legacy image (" + e.getMessage() + ")");
             return;
         }
         try {

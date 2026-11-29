@@ -159,7 +159,7 @@ final class MountSaddleUpgrades {
                 }
                 return image;
             } catch (IOException ex) {
-                warn("retained " + source + "; expected an integer-scaled " + size + "×" + size + " PNG: "
+                warn("retained " + source + "; expected an integer-scaled " + size + "x" + size + " PNG: "
                         + ex.getMessage());
                 return null;
             }

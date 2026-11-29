@@ -54,7 +54,7 @@ final class ClassicClockTextures {
         String metadata = source + ".mcmeta";
         if (workspace.isPresent(foldedFiles, metadata)
                 && (!files.contains(metadata) || !hasDefaultAnimation(workspace.path(metadata)))) {
-            warn(workspace, source, "侧车不符合默认动画，未拆旧帧条");
+            warn(workspace, source, "Sidecar does not match default animation; skipped frame strip extraction");
             return;
         }
         for (int frame = 0; frame < frameCount; frame++) {
@@ -63,7 +63,7 @@ final class ClassicClockTextures {
                     || workspace.isPresent(foldedFiles, TEXTURES + name + ".png.mcmeta")
                     || workspace.isPresent(foldedFiles, FLAT_TEXTURES + name + ".png")
                     || workspace.isPresent(foldedFiles, FLAT_TEXTURES + name + ".png.mcmeta")) {
-                warn(workspace, source, "编号帧或其侧车已存在，保留已有资源且不与旧帧条混用");
+                warn(workspace, source, "Numbered frames or sidecars already exist; keeping existing assets without mixing with old strip");
                 return;
             }
         }
@@ -71,7 +71,7 @@ final class ClassicClockTextures {
         try {
             strip = UpgradePng.scaledSheet(workspace.path(source), 16, 16 * frameCount);
         } catch (IOException failure) {
-            warn(workspace, source, "旧帧条不能按标准布局读取（" + failure.getMessage() + "），未拆图");
+            warn(workspace, source, "Could not read legacy frame strip with standard layout (" + failure.getMessage() + "); skipped extraction");
             return;
         }
         // 两端原版制品的 RGBA 逐帧匹配：第 i 个方帧对应编号 i，无需重排。保留旧图和侧车供其他引用使用。
@@ -88,7 +88,7 @@ final class ClassicClockTextures {
         if (!workspace.hasFile(modelFile)) {
             return;
         }
-        Map<String, Object> rootModel = workspace.readObject(modelFile, "格式 2");
+        Map<String, Object> rootModel = workspace.readObject(modelFile, "Format 2");
         if (rootModel == null) {
             return;
         }
@@ -153,6 +153,6 @@ final class ClassicClockTextures {
     }
 
     private static void warn(UpgradeWorkspace workspace, String source, String reason) {
-        workspace.warn("格式 2 [" + source + "] " + reason);
+        workspace.warn("Format 2 [" + source + "] " + reason);
     }
 }

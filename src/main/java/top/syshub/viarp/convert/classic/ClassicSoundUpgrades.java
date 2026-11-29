@@ -38,7 +38,7 @@ final class ClassicSoundUpgrades {
             }
             String target = VANILLA + mapped;
             if (workspace.isOccupied(occupied, target)) {
-                workspace.warnFormat(2, file, "与目标音频位置冲突 " + mapped + "；保留原文件");
+                workspace.warnFormat(2, file, "Target audio path collision on " + mapped + "; retaining original file");
                 continue;
             }
             workspace.copyFile(file, target);
@@ -53,7 +53,7 @@ final class ClassicSoundUpgrades {
         List<String> files = workspace.files();
         String vanillaFile = VANILLA + "sounds.json";
         Map<String, Object> vanilla = files.contains(vanillaFile)
-                ? workspace.readObject(vanillaFile, "格式 " + edge) : null;
+                ? workspace.readObject(vanillaFile, "Format " + edge) : null;
         if (vanilla != null) {
             for (Map.Entry<String, String> alias : aliases.entrySet()) {
                 if (vanilla.containsKey(alias.getKey()) && vanilla.containsKey(alias.getValue())) {
@@ -67,7 +67,7 @@ final class ClassicSoundUpgrades {
             }
             String owner = file.substring("assets/".length(), file.length() - SOUND_DEFINITION.length());
             Map<String, Object> root = file.equals(vanillaFile) ? vanilla
-                    : workspace.readObject(file, "格式 " + edge);
+                    : workspace.readObject(file, "Format " + edge);
             if (root != null && migrateFile(workspace, file, owner, edge, root, aliases, collisions)) {
                 workspace.writeText(file, Json.write(root));
             }
@@ -87,7 +87,7 @@ final class ClassicSoundUpgrades {
                 String target = aliases.get(key);
                 if (collisions.contains(key)) {
                     workspace.warnFormat(edge, file,
-                            "已有目标声音事件 " + target + "；保留两个定义，不合并");
+                            "Target sound event " + target + " already exists; keeping both definitions without merging");
                 } else {
                     // 保留旧名，避免让其他资源包仍指向旧名的自定义事件失效。
                     root.put(target, event);
@@ -141,7 +141,7 @@ final class ClassicSoundUpgrades {
         int colon = previous.indexOf(':');
         if (event && edge == 2 && colon >= 0) {
             // 格式 1 原版把显式前缀作为事件路径的一部分，并不按后来的 ResourceLocation 解析。
-            workspace.warnFormat(edge, file, "未重写格式 1 中带显式前缀的事件引用 " + previous);
+            workspace.warnFormat(edge, file, "Unrewritten event reference with explicit prefix from format 1: " + previous);
             return previous;
         }
         String namespace = colon < 0 ? (edge == 2 ? owner : MINECRAFT) : previous.substring(0, colon);

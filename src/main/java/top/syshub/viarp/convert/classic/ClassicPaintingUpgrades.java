@@ -78,14 +78,14 @@ public final class ClassicPaintingUpgrades {
             return;
         }
         if (exists(workspace, occupied, SOURCE + ".mcmeta")) {
-            workspace.warn("经典绘画：无法把旧侧车安全分配到各纹理，保留旧 PNG 和侧车：" + SOURCE);
+            workspace.warn("Classic paintings: cannot safely allocate legacy sidecar to individual textures; retaining legacy PNG and sidecar: " + SOURCE);
             return;
         }
         BufferedImage sheet;
         try {
             sheet = UpgradePng.scaledSheet(workspace.path(SOURCE), EDGE, EDGE);
         } catch (IOException ex) {
-            workspace.warn("经典绘画：无法拆分旧 PNG，保留旧图：" + SOURCE + "（" + ex.getMessage() + "）");
+            workspace.warn("Classic paintings: cannot split legacy PNG; retaining legacy image: " + SOURCE + " (" + ex.getMessage() + ")");
             return;
         }
         try {

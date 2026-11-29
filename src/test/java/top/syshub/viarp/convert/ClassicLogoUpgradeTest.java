@@ -134,7 +134,7 @@ class ClassicLogoUpgradeTest {
 
         List<String> warnings = upgrade();
 
-        assertThat(warnings).anyMatch(w -> w.contains(LOGO) && w.contains("保留旧图"));
+        assertThat(warnings).anyMatch(w -> w.contains(LOGO) && w.contains("retaining legacy image"));
     }
 
     private void writeImage(String relative, BufferedImage image) throws IOException {

@@ -153,14 +153,14 @@ public final class UpgradeWorkspace {
     public String readText(String relative, String context) throws IOException {
         Path file = path(relative);
         if (Files.size(file) > MAX_TEXT_BYTES) {
-            warn(context + " [" + relative + "] 文本超过迁移读取上限；保留原文件");
+            warn(context + " [" + relative + "] Text exceeds migration read limit; retaining original file");
             return null;
         }
         try {
             String text = StandardCharsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(Files.readAllBytes(file))).toString();
             return text.startsWith("\uFEFF") ? text.substring(1) : text;
         } catch (CharacterCodingException ex) {
-            warn(context + " [" + relative + "] 无效 UTF-8；保留原字节，不替换字符");
+            warn(context + " [" + relative + "] Invalid UTF-8; retaining raw bytes without replacement");
             return null;
         }
     }
@@ -173,7 +173,7 @@ public final class UpgradeWorkspace {
         try {
             return Json.parseObjectRejectingDuplicateKeys(text);
         } catch (JsonException ex) {
-            warn(context + " [" + relative + "] JSON 无法安全解析；保留原文，不改写字段");
+            warn(context + " [" + relative + "] JSON could not be safely parsed; retaining raw text without rewriting");
             return null;
         }
     }
@@ -248,12 +248,12 @@ public final class UpgradeWorkspace {
     }
 
     public void warnFormat(int format, String file, String message) {
-        warn("格式 " + format + " [" + file + "] " + message);
+        warn("Format " + format + " [" + file + "] " + message);
     }
 
     public void warnFormatFile(int format, String file, String message) throws IOException {
         if (hasFile(file)) {
-            warnFormat(format, file, message + "；保留原文件");
+            warnFormat(format, file, message + "; retaining original file");
         }
     }
 }

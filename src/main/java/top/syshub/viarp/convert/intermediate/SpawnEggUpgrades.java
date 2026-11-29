@@ -36,7 +36,7 @@ final class SpawnEggUpgrades {
     private static final long MAX_TEXTURE_PIXELS = 1024L * 1024;
     private static final int MAX_METADATA_BYTES = 64 * 1024;
     private static final int MAX_FRAMES = 4096;
-    private static final String CONTEXT = "53: 出生蛋双层迁移";
+    private static final String CONTEXT = "Format 53 spawn egg migration";
 
     private SpawnEggUpgrades() {
     }
@@ -48,33 +48,33 @@ final class SpawnEggUpgrades {
             return;
         }
         if (!names.exactFile(BASE) || !names.exactFile(OVERLAY)) {
-            warn(workspace, "需要两张路径大小写精确且无冲突的旧纹理");
+            warn(workspace, "requires two case-exact and non-colliding legacy textures");
             return;
         }
         if (names.occupied(VANILLA + "atlases/blocks.json") || names.occupied(VANILLA + "atlases/items.json")) {
-            warn(workspace, "包内有自定义 blocks/items 图集，不能确认两张精灵的来源");
+            warn(workspace, "pack contains custom blocks/items atlases; cannot verify sprite source");
             return;
         }
         if (names.occupied("pack.mcmeta")) {
             Map<String, Object> metadata = names.exactFile("pack.mcmeta")
                     ? workspace.readObject("pack.mcmeta", CONTEXT) : null;
             if (metadata == null || metadata.containsKey("filter")) {
-                warn(workspace, "包元数据无法核实或声明了资源过滤，不能确认模板/图集可见");
+                warn(workspace, "pack metadata unverified or contains filter; cannot verify template/atlas visibility");
                 return;
             }
         }
         if (names.occupied(MODELS + "generated.json")) {
-            warn(workspace, "包内覆盖 item/generated，不能确认旧两层几何");
+            warn(workspace, "pack overrides item/generated; cannot verify legacy dual-layer geometry");
             return;
         }
         boolean createTemplate = !names.occupied(TEMPLATE);
         if (!names.safeParents(TEMPLATE) || (!createTemplate && (!names.exactFile(TEMPLATE)
                 || !verifiedTemplate(workspace.readObject(TEMPLATE, CONTEXT))))) {
-            warn(workspace, "旧模板有冲突或不属于已验证的两层形状");
+            warn(workspace, "legacy template has conflicts or is not a verified dual-layer model");
             return;
         }
         if (!names.safeParents(ITEMS + "entry.json")) {
-            warn(workspace, "items 路径存在文件或大小写冲突");
+            warn(workspace, "items path has file or case collision");
             return;
         }
         Map<String, int[]> entries = loadTints();
@@ -92,7 +92,7 @@ final class SpawnEggUpgrades {
             return;
         }
         if (baseFrame != overlayFrame) {
-            warn(workspace, "两张旧纹理的单帧尺寸不同");
+            warn(workspace, "frame dimensions differ between the two legacy textures");
             return;
         }
         // 旧模板在 53 的原版资产中已移除。这里只能检查本包；全局引用仍按资源包优先级解析。
@@ -128,7 +128,7 @@ final class SpawnEggUpgrades {
         Map<String, Object> metadata = Collections.emptyMap();
         if (names.occupied(sidecar)) {
             if (!names.exactFile(sidecar) || Files.size(workspace.path(sidecar)) > MAX_METADATA_BYTES) {
-                warn(workspace, "旧纹理侧车有路径冲突或超过预算：" + sidecar);
+                warn(workspace, "legacy texture sidecar has path collision or exceeds size budget: " + sidecar);
                 return 0;
             }
             metadata = workspace.readObject(sidecar, CONTEXT);
@@ -139,17 +139,17 @@ final class SpawnEggUpgrades {
         try {
             UpgradePng.Png size = UpgradePng.dimensions(png);
             if ((long) size.width * size.height > MAX_TEXTURE_PIXELS) {
-                throw new IOException("像素数超过出生蛋检查预算");
+                throw new IOException("pixel count exceeds spawn egg check budget");
             }
             int frame = verifiedFrame(metadata, size.width, size.height);
             if (frame == 0) {
-                throw new IOException("帧尺寸或侧车不属于已验证的动画/纹理格式");
+                throw new IOException("frame dimensions or sidecar do not match verified animation/texture format");
             }
             // 头部检查不解压 IDAT；额外做一次有预算的解码，但不写回用户图像。
             UpgradePng.atlas(png, 1, 1).flush();
             return frame;
         } catch (IOException e) {
-            warn(workspace, relative + "：" + e.getMessage());
+            warn(workspace, relative + ": " + e.getMessage());
             return 0;
         }
     }
@@ -262,7 +262,7 @@ final class SpawnEggUpgrades {
     }
 
     private static void warn(UpgradeWorkspace workspace, String reason) {
-        workspace.warn(CONTEXT + "：" + reason + "；保留原文件");
+        workspace.warn(CONTEXT + ": " + reason + "; retaining original file");
     }
 
     /** 即便文件系统忽略大小写，也不能把近似名称当作原版文件或安全的写入目录。 */

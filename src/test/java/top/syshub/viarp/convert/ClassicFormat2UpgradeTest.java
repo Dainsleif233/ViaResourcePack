@@ -52,7 +52,7 @@ class ClassicFormat2UpgradeTest {
 
         assertThat(Files.exists(temp.resolve(ARROW_OLD))).isTrue();
         assertThat(Files.exists(temp.resolve(ARROW_NEW))).isTrue();
-        assertThat(warnings).anyMatch(w -> w.contains("已有新名箭矢纹理"));
+        assertThat(warnings).anyMatch(w -> w.contains("New arrow texture or sidecar already exists"));
     }
 
     @Test

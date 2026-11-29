@@ -48,12 +48,12 @@ public final class UpgradePng {
         }
         Iterator<ImageReader> readers = ImageIO.getImageReadersByFormatName("PNG");
         if (!readers.hasNext()) {
-            throw new IOException("JDK 未提供 PNG 读取器");
+            throw new IOException("JDK does not provide a PNG reader");
         }
         ImageReader reader = readers.next();
         try (FileImageInputStream input = new FileImageInputStream(path.toFile())) {
             if (input.readLong() != PNG_SIGNATURE) {
-                throw new IOException("不是 PNG 图像");
+                throw new IOException("Not a PNG image");
             }
             checkPngChunks(input, length);
             input.seek(0);
@@ -63,14 +63,14 @@ public final class UpgradePng {
             int height = reader.getHeight(0);
             if (width < 1 || height < 1 || width > MAX_SIDE || height > MAX_SIDE
                     || (long) width * height > MAX_PIXELS) {
-                throw new IOException("PNG 的尺寸超过限制：" + width + "×" + height);
+                throw new IOException("PNG dimensions exceed limit: " + width + "x" + height);
             }
             if (layout != null && !layout.accepts(width, height)) {
-                throw new IOException("PNG 尺寸不符合图集布局：" + width + "×" + height);
+                throw new IOException("PNG dimensions do not match atlas layout: " + width + "x" + height);
             }
             return new Png(width, height, layout == null ? null : reader.read(0));
         } catch (RuntimeException e) {
-            throw new IOException("PNG 结构无效", e);
+            throw new IOException("Invalid PNG structure", e);
         } finally {
             reader.dispose();
         }
@@ -86,14 +86,14 @@ public final class UpgradePng {
             long size = input.readUnsignedInt();
             int type = input.readInt();
             if (size > length - offset - 12 || (chunks == 0 && (type != PNG_IHDR || size != 13))) {
-                throw new IOException("PNG 块长度不正确");
+                throw new IOException("Incorrect PNG chunk length");
             }
             if (type == PNG_IDAT) {
                 imageData = true;
             } else {
                 auxiliaryBytes += size;
                 if (auxiliaryBytes > MAX_PNG_AUX_BYTES) {
-                    throw new IOException("PNG 辅助块超过大小限制");
+                    throw new IOException("PNG auxiliary chunks exceed size limit");
                 }
             }
             offset += size + 12;
@@ -101,7 +101,7 @@ public final class UpgradePng {
                 return;
             }
         }
-        throw new IOException("PNG 缺少完整结束块或块过多");
+        throw new IOException("PNG missing complete IEND chunk or has too many chunks");
     }
 
     public static void writeNew(Path path, BufferedImage image) throws IOException {
@@ -109,7 +109,7 @@ public final class UpgradePng {
         try (OutputStream bytes = Files.newOutputStream(path, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE);
                 MemoryCacheImageOutputStream stream = new MemoryCacheImageOutputStream(bytes)) {
             if (!ImageIO.write(image, "PNG", stream)) {
-                throw new IOException("JDK 未提供 PNG 写入器");
+                throw new IOException("JDK does not provide a PNG writer");
             }
         }
     }

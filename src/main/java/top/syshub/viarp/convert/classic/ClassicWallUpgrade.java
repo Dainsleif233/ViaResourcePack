@@ -44,7 +44,7 @@ final class ClassicWallUpgrade {
             if (!handles(file)) {
                 continue;
             }
-            Map<String, Object> state = workspace.readObject(file, "格式 " + edge);
+            Map<String, Object> state = workspace.readObject(file, "Format " + edge);
             if (state == null) {
                 continue;
             }
@@ -54,7 +54,7 @@ final class ClassicWallUpgrade {
                 problem = migrateVariants(state.get("variants"), result);
             }
             if (problem != null) {
-                workspace.warnFormat(edge, file, problem + "；保留原状态和图型");
+                workspace.warnFormat(edge, file, problem + "; retaining original state and models");
                 continue;
             }
             if (result.changed) {
@@ -73,12 +73,12 @@ final class ClassicWallUpgrade {
             return null;
         }
         if (!(multipart instanceof List)) {
-            return "multipart 不是数组";
+            return "multipart is not an array";
         }
         for (Object element : (List<?>) multipart) {
             Map<String, Object> part = JsonAccess.object(element);
             if (part == null) {
-                return "multipart 元素不是对象";
+                return "multipart element is not an object";
             }
             Map<String, Object> when = JsonAccess.object(part.get("when"));
             if (when == null) {
@@ -103,14 +103,14 @@ final class ClassicWallUpgrade {
                 }
                 List<String> values = convert(raw);
                 if (values == null) {
-                    return "方向 " + side + " 出现无法识别的取值 '" + raw + "'";
+                    return "unrecognized value '" + raw + "' for side " + side;
                 }
                 String joined = joined(values, "|");
                 if (!joined.equals(raw)) {
                     rewrote = true;
                 }
                 if (migrated.put(side, joined) != null) {
-                    return "方向 " + side + " 同时出现两种写法";
+                    return "multiple representations for side " + side;
                 }
             }
             if (rewrote) {
@@ -129,14 +129,14 @@ final class ClassicWallUpgrade {
         }
         Map<String, Object> source = JsonAccess.object(variants);
         if (source == null) {
-            return "variants 不是对象";
+            return "variants is not an object";
         }
         Map<String, Object> migrated = new LinkedHashMap<String, Object>();
         boolean rewrote = false;
         for (Map.Entry<String, Object> entry : source.entrySet()) {
             List<String> parts = split(entry.getKey());
             if (parts == null) {
-                return "variants 键 '" + entry.getKey() + "' 无法解析";
+                return "cannot parse variants key '" + entry.getKey() + "'";
             }
             boolean legacy = false;
             for (String part : parts) {
@@ -161,7 +161,7 @@ final class ClassicWallUpgrade {
                 }
                 List<String> values = convert(inlineValue(part));
                 if (values == null) {
-                    return "方向 " + side + " 出现无法识别的取值 '" + inlineValue(part) + "'";
+                    return "unrecognized value '" + inlineValue(part) + "' for side " + side;
                 }
                 if (!hasBooleanTerm(inlineValue(part)) && values.size() == 1) {
                     // 已是枚举的取值不在 variants 里展开，只保留原键。
@@ -171,7 +171,7 @@ final class ClassicWallUpgrade {
                     continue;
                 }
                 if (expanded.size() * values.size() > MAX_VARIANTS) {
-                    return "组合超过 " + MAX_VARIANTS + " 条变体";
+                    return "expanded variants exceed maximum limit of " + MAX_VARIANTS;
                 }
                 List<List<String>> next = new ArrayList<List<String>>();
                 for (List<String> variant : expanded) {
@@ -191,7 +191,7 @@ final class ClassicWallUpgrade {
             for (List<String> variant : expanded) {
                 String key = joined(variant, ",");
                 if (migrated.put(key, entry.getValue()) != null) {
-                    return "变体 '" + key + "' 由多个旧条件生成";
+                    return "variant '" + key + "' generated from multiple legacy conditions";
                 }
             }
         }

@@ -84,12 +84,12 @@ public final class ClassicPackUpgrades {
             case 14:
                 ClassicLogoUpgrade.apply(workspace, 14);
                 workspace.warnFormatFile(14, "assets/realms/textures/gui/realms/invite_icon.png",
-                        "Realms 邀请图块布局已变化，需人工调整坐标");
+                        "Realms invite icon sprite layout has changed; requires manual coordinate adjustment");
                 break;
             case 15:
                 ClassicUnicodeFonts.apply(workspace);
                 workspace.warnFormatFile(15, VANILLA + "texts/credits.json",
-                        "旧版 credits 的 titles 层级及页面呈现需核对 disciplines");
+                        "Legacy credits titles hierarchy and layout require review against disciplines");
                 break;
             case 16:
                 copyTexture(workspace, 16, GUI_CHECKMARK, GUI_CHECKMARK_SPRITE);
@@ -113,7 +113,7 @@ public final class ClassicPackUpgrades {
             if (!ClassicAssetRewriter.isAsset(file, "/models/", ".json")) {
                 continue;
             }
-            Map<String, Object> model = workspace.readObject(file, "格式 2");
+            Map<String, Object> model = workspace.readObject(file, "Format 2");
             if (model == null) {
                 continue;
             }
@@ -145,7 +145,7 @@ public final class ClassicPackUpgrades {
                 }
             } else if ("builtin/clock".equals(parent) || "builtin/compass".equals(parent)
                     || "minecraft:builtin/clock".equals(parent) || "minecraft:builtin/compass".equals(parent)) {
-                workspace.warnFormat(2, file, "旧版钟表/指南针依赖动态帧；保留旧 parent 和贴图，不生成帧模型");
+                workspace.warnFormat(2, file, "Legacy clock/compass relies on dynamic frames; retaining legacy parent and texture without generating frame models");
             }
             Map<String, Object> display = JsonAccess.object(model.get("display"));
             if (display != null) {
@@ -157,10 +157,10 @@ public final class ClassicPackUpgrades {
                     if (!display.containsKey(view + "_righthand")) {
                         display.put(view + "_righthand", old);
                     } else if (!old.equals(display.get(view + "_righthand"))) {
-                        workspace.warnFormat(2, file, "旧 " + view + " 与显式右手变换不同；采用显式右手变换");
+                        workspace.warnFormat(2, file, "Legacy " + view + " differs from explicit right-hand transform; using explicit right-hand transform");
                     }
                     if (!display.containsKey(view + "_lefthand")) {
-                        workspace.warnFormat(2, file, view + " 无独立左手变换；使用客户端右手回退，未推测镜像参数");
+                        workspace.warnFormat(2, file, view + " has no independent left-hand transform; using client right-hand fallback without guessing mirror parameters");
                     }
                     changed = true;
                 }
@@ -191,7 +191,7 @@ public final class ClassicPackUpgrades {
             if (file.endsWith("/textures/entity/arrow.png") || file.endsWith("/textures/entity/arrow.png.mcmeta")) {
                 String target = file.replace("/textures/entity/arrow.", "/textures/entity/projectiles/arrow.");
                 if (workspace.isPresent(occupied, target)) {
-                    workspace.warnFormat(2, file, "已有新名箭矢纹理或侧车，保留两套文件");
+                    workspace.warnFormat(2, file, "New arrow texture or sidecar already exists; keeping both sets of files");
                 } else {
                     moves.put(file, target);
                 }
@@ -216,7 +216,7 @@ public final class ClassicPackUpgrades {
             boolean hasOld = exact.contains(source) || exact.contains(source + ".mcmeta");
             if (hasOld && (workspace.isPresent(occupied, target)
                     || workspace.isPresent(occupied, target + ".mcmeta"))) {
-                workspace.warnFormat(2, source, "已有新名纹理或侧车，保留两套文件与原引用");
+                workspace.warnFormat(2, source, "Modern texture or sidecar already exists; keeping both sets of files and original references");
             } else if (hasOld) {
                 applied.put(entry.getKey(), entry.getValue());
             }
@@ -236,7 +236,7 @@ public final class ClassicPackUpgrades {
                 continue;
             }
             if (!file.matches("assets/[A-Za-z0-9_.-]+/[A-Za-z0-9/_.-]+")) {
-                workspace.warnFormat(3, file, "目标资源 ID 不支持原路径中的字符；保留原文件");
+                workspace.warnFormat(3, file, "Target resource ID does not support characters from source path; retaining original file");
                 continue;
             }
             String target = UpgradeWorkspace.fold(file);
@@ -266,7 +266,7 @@ public final class ClassicPackUpgrades {
         if (!workspace.hasFile("pack.mcmeta")) {
             return;
         }
-        Map<String, Object> root = workspace.readObject("pack.mcmeta", "格式 3");
+        Map<String, Object> root = workspace.readObject("pack.mcmeta", "Format 3");
         Map<String, Object> language = root == null ? null : JsonAccess.object(root.get("language"));
         if (language == null) {
             return;
@@ -310,7 +310,7 @@ public final class ClassicPackUpgrades {
                 id -> PATH_LANG.getOrDefault(id, id), false);
         for (String file : workspace.files()) {
             if (file.startsWith(VANILLA + "lang/") && file.endsWith(".json")) {
-                Map<String, Object> language = workspace.readObject(file, "格式 7");
+                Map<String, Object> language = workspace.readObject(file, "Format 7");
                 if (language != null && ClassicAssetRewriter.renameKeys(workspace, 7, file, language,
                         id -> PATH_LANG.getOrDefault(id, id))) {
                     workspace.writeText(file, Json.write(language));
@@ -331,7 +331,7 @@ public final class ClassicPackUpgrades {
         }
         Set<String> existing = workspace.foldedFiles();
         if (workspace.isPresent(existing, target) || workspace.isPresent(existing, target + ".mcmeta")) {
-            workspace.warnFormat(format, source, "新纹理或侧车已存在，不覆盖 " + target);
+            workspace.warnFormat(format, source, "Modern texture or sidecar already exists; not overwriting " + target);
             return;
         }
         workspace.copyFile(source, target);
@@ -348,7 +348,7 @@ public final class ClassicPackUpgrades {
             if (!ClassicAssetRewriter.isAsset(file, "/models/", ".json")) {
                 continue;
             }
-            Map<String, Object> model = workspace.readObject(file, "格式 12");
+            Map<String, Object> model = workspace.readObject(file, "Format 12");
             if (model == null) {
                 continue;
             }
@@ -368,7 +368,7 @@ public final class ClassicPackUpgrades {
         if (!candidates.isEmpty()) {
             if (workspace.hasFile(BLOCK_ATLAS) || hasPackFilter(workspace, 12)) {
                 workspace.warnFormat(12, BLOCK_ATLAS,
-                        "保留现有图集或过滤器；请检查这些包内模型纹理是否已纳入方块图集：" + summarize(candidates));
+                        "Pack provides custom " + BLOCK_ATLAS + " or filter; review if model textures are included in block atlas: " + summarize(candidates));
             } else {
                 List<Object> sources = new ArrayList<Object>();
                 for (String id : candidates) {
@@ -393,7 +393,7 @@ public final class ClassicPackUpgrades {
         if (!workspace.hasFile("pack.mcmeta")) {
             return false;
         }
-        Map<String, Object> metadata = workspace.readObject("pack.mcmeta", "格式 " + edge);
+        Map<String, Object> metadata = workspace.readObject("pack.mcmeta", "Format " + edge);
         return metadata == null || metadata.containsKey("filter");
     }
 
@@ -404,7 +404,7 @@ public final class ClassicPackUpgrades {
         if (workspace.hasFile(smithing)) {
             if (existing.contains(UpgradeWorkspace.fold(legacy))
                     || existing.contains(UpgradeWorkspace.fold(legacy + ".mcmeta"))) {
-                workspace.warnFormat(13, smithing, "目标旧式锻造 GUI 或侧车已存在；保留两套资产，不覆盖");
+                workspace.warnFormat(13, smithing, "Target legacy smithing GUI or sidecar already exists; keeping both sets of assets without overwriting");
             } else {
                 workspace.moveFiles(MigrationTables.pairs(smithing, legacy, smithing + ".mcmeta", legacy + ".mcmeta"));
             }
@@ -417,7 +417,7 @@ public final class ClassicPackUpgrades {
             String target = VANILLA + "textures/misc/enchanted_glint_" + suffix + ".png";
             if (existing.contains(UpgradeWorkspace.fold(target))
                     || existing.contains(UpgradeWorkspace.fold(target + ".mcmeta"))) {
-                workspace.warnFormat(13, glint, "保留显式光效目标或侧车，不覆盖 " + target);
+                workspace.warnFormat(13, glint, "Explicit glint target or sidecar preserved; not overwriting " + target);
                 continue;
             }
             workspace.copyFile(glint, target);
@@ -435,6 +435,6 @@ public final class ClassicPackUpgrades {
             }
             examples.add(id);
         }
-        return String.join(", ", examples) + (ids.size() > examples.size() ? "（共 " + ids.size() + " 个）" : "");
+        return String.join(", ", examples) + (ids.size() > examples.size() ? " (" + ids.size() + " total)" : "");
     }
 }

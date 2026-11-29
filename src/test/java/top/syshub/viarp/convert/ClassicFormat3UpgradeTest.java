@@ -59,7 +59,7 @@ class ClassicFormat3UpgradeTest {
         // 验证不会覆盖已经存在的 shulker_purple.png（依然是蓝色）
         BufferedImage result = UpgradePng.scaledSheet(temp.resolve(SHULKER_NEW), 64, 64);
         assertThat(result.getRGB(10, 10)).isEqualTo(0xFF0000FF);
-        assertThat(warnings).anyMatch(w -> w.contains(SHULKER_NEW) && w.contains("不覆盖"));
+        assertThat(warnings).anyMatch(w -> w.contains(SHULKER_NEW) && w.contains("not overwriting"));
     }
 
     @Test
