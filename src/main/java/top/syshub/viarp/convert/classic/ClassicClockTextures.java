@@ -52,20 +52,29 @@ final class ClassicClockTextures {
             return;
         }
         String metadata = source + ".mcmeta";
+        boolean hasMeta = files.contains(metadata);
         if (workspace.isPresent(foldedFiles, metadata)
-                && (!files.contains(metadata) || !hasDefaultAnimation(workspace.path(metadata)))) {
+                && (!hasMeta || !hasDefaultAnimation(workspace.path(metadata)))) {
             warn(workspace, source, "Sidecar does not match default animation; skipped frame strip extraction");
             return;
         }
+        boolean anyFramesExist = false;
         for (int frame = 0; frame < frameCount; frame++) {
             String name = frameName(item, frame);
             if (workspace.isPresent(foldedFiles, TEXTURES + name + ".png")
                     || workspace.isPresent(foldedFiles, TEXTURES + name + ".png.mcmeta")
                     || workspace.isPresent(foldedFiles, FLAT_TEXTURES + name + ".png")
                     || workspace.isPresent(foldedFiles, FLAT_TEXTURES + name + ".png.mcmeta")) {
-                warn(workspace, source, "Numbered frames or sidecars already exist; keeping existing assets without mixing with old strip");
-                return;
+                anyFramesExist = true;
+                break;
             }
+        }
+        if (anyFramesExist) {
+            workspace.deleteFile(source);
+            if (hasMeta) {
+                workspace.deleteFile(metadata);
+            }
+            return;
         }
         BufferedImage strip;
         try {
@@ -74,11 +83,14 @@ final class ClassicClockTextures {
             warn(workspace, source, "Could not read legacy frame strip with standard layout (" + failure.getMessage() + "); skipped extraction");
             return;
         }
-        // 两端原版制品的 RGBA 逐帧匹配：第 i 个方帧对应编号 i，无需重排。保留旧图和侧车供其他引用使用。
         int size = strip.getWidth();
         for (int frame = 0; frame < frameCount; frame++) {
             Path target = workspace.path(TEXTURES + frameName(item, frame) + ".png");
             UpgradePng.writeNew(target, strip.getSubimage(0, frame * size, size, size));
+        }
+        workspace.deleteFile(source);
+        if (hasMeta) {
+            workspace.deleteFile(metadata);
         }
     }
 
@@ -98,6 +110,15 @@ final class ClassicClockTextures {
                 || "builtin/generated".equals(parent) || "minecraft:builtin/generated".equals(parent)) {
             rootModel.put("parent", "item/generated");
             changed = true;
+        }
+        Map<String, Object> rootTextures = top.syshub.viarp.json.JsonAccess.object(rootModel.get("textures"));
+        if (rootTextures != null) {
+            Object layer0 = rootTextures.get("layer0");
+            if (("items/" + item).equals(layer0) || ("minecraft:items/" + item).equals(layer0)) {
+                String prefix = layer0.toString().startsWith("minecraft:") ? "minecraft:items/" : "items/";
+                rootTextures.put("layer0", prefix + frameName(item, 0));
+                changed = true;
+            }
         }
         if (!rootModel.containsKey("overrides")) {
             List<Object> overrides = new ArrayList<Object>();

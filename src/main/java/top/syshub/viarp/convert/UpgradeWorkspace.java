@@ -240,6 +240,23 @@ public final class UpgradeWorkspace {
         Files.copy(path(from), destination);
     }
 
+    public void deleteFile(String relative) throws IOException {
+        Path file = path(relative);
+        if (!Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)) {
+            return;
+        }
+        Files.deleteIfExists(file);
+        Path parent = file.getParent();
+        while (parent != null && !parent.equals(root)) {
+            try {
+                Files.deleteIfExists(parent);
+            } catch (DirectoryNotEmptyException e) {
+                break;
+            }
+            parent = parent.getParent();
+        }
+    }
+
     public void writeNewText(String relative, String text) throws IOException {
         Path file = path(relative);
         Files.createDirectories(file.getParent());

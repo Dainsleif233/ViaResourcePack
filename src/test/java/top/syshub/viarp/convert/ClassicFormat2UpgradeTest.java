@@ -42,17 +42,16 @@ class ClassicFormat2UpgradeTest {
     }
 
     @Test
-    void retainsArrowIfTargetAlreadyExists() throws IOException {
+    void deletesArrowIfTargetAlreadyExists() throws IOException {
         BufferedImage img1 = new BufferedImage(32, 32, BufferedImage.TYPE_INT_ARGB);
         BufferedImage img2 = new BufferedImage(32, 32, BufferedImage.TYPE_INT_ARGB);
         writeImage(ARROW_OLD, img1);
         writeImage(ARROW_NEW, img2);
 
-        List<String> warnings = upgrade();
+        upgrade();
 
-        assertThat(Files.exists(temp.resolve(ARROW_OLD))).isTrue();
+        assertThat(Files.exists(temp.resolve(ARROW_OLD))).isFalse();
         assertThat(Files.exists(temp.resolve(ARROW_NEW))).isTrue();
-        assertThat(warnings).anyMatch(w -> w.contains("New arrow texture or sidecar already exists"));
     }
 
     @Test
@@ -125,20 +124,40 @@ class ClassicFormat2UpgradeTest {
 
         upgrade();
 
+        // 验证旧的长条图已删除
+        assertThat(Files.exists(temp.resolve(CLOCK_TEXTURE))).isFalse();
+
         // 验证纹理拆分成功
         assertThat(Files.exists(temp.resolve("assets/minecraft/textures/items/clock_00.png"))).isTrue();
         assertThat(Files.exists(temp.resolve("assets/minecraft/textures/items/clock_63.png"))).isTrue();
 
-        // 验证根模型 parent 被改写为 item/generated 并注入 65 个 overrides
+        // 验证根模型 parent 被改写为 item/generated 并注入 65 个 overrides，layer0 指向 items/clock_00
         String upgradedJson = new String(Files.readAllBytes(temp.resolve(CLOCK_MODEL)), StandardCharsets.UTF_8);
         Map<String, Object> root = Json.parseObject(upgradedJson);
         assertThat(root.get("parent")).isEqualTo("item/generated");
+        Map<String, Object> textures = JsonAccess.object(root.get("textures"));
+        assertThat(textures.get("layer0")).isEqualTo("items/clock_00");
         List<?> overrides = JsonAccess.array(root, "overrides");
         assertThat(overrides).hasSize(65);
 
         // 验证子帧模型生成成功
         assertThat(Files.exists(temp.resolve("assets/minecraft/models/item/clock_00.json"))).isTrue();
         assertThat(Files.exists(temp.resolve("assets/minecraft/models/item/clock_63.json"))).isTrue();
+    }
+
+    @Test
+    void deletesClockStripIfFramesAlreadyExist() throws IOException {
+        BufferedImage strip = new BufferedImage(16, 16 * 64, BufferedImage.TYPE_INT_ARGB);
+        writeImage(CLOCK_TEXTURE, strip);
+        writeText(CLOCK_TEXTURE + ".mcmeta", "{\"animation\":{}}");
+        BufferedImage frame0 = new BufferedImage(16, 16, BufferedImage.TYPE_INT_ARGB);
+        writeImage("assets/minecraft/textures/items/clock_00.png", frame0);
+
+        upgrade();
+
+        assertThat(Files.exists(temp.resolve(CLOCK_TEXTURE))).isFalse();
+        assertThat(Files.exists(temp.resolve(CLOCK_TEXTURE + ".mcmeta"))).isFalse();
+        assertThat(Files.exists(temp.resolve("assets/minecraft/textures/items/clock_00.png"))).isTrue();
     }
 
     @Test
@@ -164,6 +183,74 @@ class ClassicFormat2UpgradeTest {
         // upper=1 应映射为 up=true，upper=0 应映射为 up=false
         assertThat(variants.keySet()).anyMatch(k -> k.contains("up=true"));
         assertThat(variants.keySet()).anyMatch(k -> k.contains("up=false"));
+    }
+
+    @Test
+    void migratesLegacySoundFilesAndDeletesOld() throws IOException {
+        writeText("assets/minecraft/music/calm1.ogg", "dummy audio");
+
+        upgrade();
+
+        assertThat(Files.exists(temp.resolve("assets/minecraft/music/calm1.ogg"))).isFalse();
+        assertThat(Files.exists(temp.resolve("assets/minecraft/sounds/music/game/calm1.ogg"))).isTrue();
+    }
+
+    @Test
+    void deletesLegacySoundFilesIfTargetAlreadyExists() throws IOException {
+        writeText("assets/minecraft/music/calm1.ogg", "dummy old");
+        writeText("assets/minecraft/sounds/music/game/calm1.ogg", "dummy modern");
+
+        upgrade();
+
+        assertThat(Files.exists(temp.resolve("assets/minecraft/music/calm1.ogg"))).isFalse();
+        assertThat(Files.exists(temp.resolve("assets/minecraft/sounds/music/game/calm1.ogg"))).isTrue();
+    }
+
+    @Test
+    void migratesSoundEventsAndDeletesOldEventKeys() throws IOException {
+        String soundsJson = "{\"ambient.weather.thunder\":{\"sounds\":[\"weather/thunder1\"]}}";
+        writeText("assets/minecraft/sounds.json", soundsJson);
+
+        upgrade();
+
+        String upgraded = new String(Files.readAllBytes(temp.resolve("assets/minecraft/sounds.json")), StandardCharsets.UTF_8);
+        Map<String, Object> root = Json.parseObject(upgraded);
+        assertThat(root.containsKey("ambient.weather.thunder")).isFalse();
+        assertThat(root.containsKey("entity.lightning.thunder")).isTrue();
+    }
+
+    @Test
+    void deletesOldSoundEventIfTargetAlreadyExists() throws IOException {
+        String soundsJson = "{\"ambient.weather.thunder\":{\"sounds\":[\"weather/thunder1\"]},"
+                + "\"entity.lightning.thunder\":{\"sounds\":[\"weather/thunder2\"]}}";
+        writeText("assets/minecraft/sounds.json", soundsJson);
+
+        upgrade();
+
+        String upgraded = new String(Files.readAllBytes(temp.resolve("assets/minecraft/sounds.json")), StandardCharsets.UTF_8);
+        Map<String, Object> root = Json.parseObject(upgraded);
+        assertThat(root.containsKey("ambient.weather.thunder")).isFalse();
+        assertThat(root.containsKey("entity.lightning.thunder")).isTrue();
+    }
+
+    @Test
+    void deletesEarlyTextureIfTargetAlreadyExistsAndRewritesModel() throws IOException {
+        BufferedImage oldImg = new BufferedImage(16, 16, BufferedImage.TYPE_INT_ARGB);
+        BufferedImage newImg = new BufferedImage(16, 16, BufferedImage.TYPE_INT_ARGB);
+        writeImage("assets/minecraft/textures/items/fish_cooked.png", oldImg);
+        writeImage("assets/minecraft/textures/items/fish_cod_cooked.png", newImg);
+        writeText("assets/minecraft/models/item/cooked_fish.json",
+                "{\"parent\":\"item/generated\",\"textures\":{\"layer0\":\"items/fish_cooked\"}}");
+
+        upgrade();
+
+        assertThat(Files.exists(temp.resolve("assets/minecraft/textures/items/fish_cooked.png"))).isFalse();
+        assertThat(Files.exists(temp.resolve("assets/minecraft/textures/items/fish_cod_cooked.png"))).isTrue();
+
+        String modelJson = new String(Files.readAllBytes(temp.resolve("assets/minecraft/models/item/cooked_fish.json")), StandardCharsets.UTF_8);
+        Map<String, Object> root = Json.parseObject(modelJson);
+        Map<String, Object> textures = JsonAccess.object(root.get("textures"));
+        assertThat(textures.get("layer0")).isEqualTo("items/fish_cod_cooked");
     }
 
     private void writeImage(String relative, BufferedImage image) throws IOException {

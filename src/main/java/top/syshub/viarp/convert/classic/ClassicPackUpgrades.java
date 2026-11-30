@@ -196,9 +196,10 @@ public final class ClassicPackUpgrades {
             if (file.endsWith("/textures/entity/arrow.png") || file.endsWith("/textures/entity/arrow.png.mcmeta")) {
                 String target = file.replace("/textures/entity/arrow.", "/textures/entity/projectiles/arrow.");
                 if (workspace.isPresent(occupied, target)) {
-                    workspace.warnFormat(2, file, "New arrow texture or sidecar already exists; keeping both sets of files");
+                    workspace.deleteFile(file);
                 } else {
                     moves.put(file, target);
+                    occupied.add(UpgradeWorkspace.fold(target));
                 }
             }
         }
@@ -219,9 +220,12 @@ public final class ClassicPackUpgrades {
             String source = root + entry.getKey() + ".png";
             String target = root + entry.getValue() + ".png";
             boolean hasOld = exact.contains(source) || exact.contains(source + ".mcmeta");
-            if (hasOld && (workspace.isPresent(occupied, target)
-                    || workspace.isPresent(occupied, target + ".mcmeta"))) {
-                workspace.warnFormat(2, source, "Modern texture or sidecar already exists; keeping both sets of files and original references");
+            boolean targetExists = workspace.isPresent(occupied, target)
+                    || workspace.isPresent(occupied, target + ".mcmeta");
+            if (hasOld && targetExists) {
+                workspace.deleteFile(source);
+                workspace.deleteFile(source + ".mcmeta");
+                applied.put(entry.getKey(), entry.getValue());
             } else if (hasOld) {
                 applied.put(entry.getKey(), entry.getValue());
             }
