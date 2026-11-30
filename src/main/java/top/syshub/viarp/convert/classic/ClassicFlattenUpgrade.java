@@ -50,6 +50,9 @@ final class ClassicFlattenUpgrade {
             if (file.startsWith(textureDirectory)) {
                 String stem = ClassicAssetRewriter.textureStem(file, textureDirectory);
                 if (stem != null) {
+                    if (!workspace.hasFile(file)) {
+                        continue;
+                    }
                     String target = textures.get(stem);
                     if (target != null) {
                         changes.put(file, textureDirectory + target + file.substring(textureDirectory.length() + stem.length()));
@@ -90,10 +93,14 @@ final class ClassicFlattenUpgrade {
         for (String id : present) {
             String mapped = textures.get(id);
             String target = directory + mapped + ".png";
-            if (targets.get(mapped) > 1 || workspace.isPresent(occupied, target)
-                    || workspace.isPresent(occupied, target + ".mcmeta")) {
-                workspace.warnFormat(4, id, "Multiple legacy sources or existing target texture/sidecar; retaining legacy texture without overwriting " + target);
+            boolean targetExists = workspace.isPresent(occupied, target)
+                    || workspace.isPresent(occupied, target + ".mcmeta");
+            if (targets.get(mapped) > 1) {
+                workspace.warnFormat(4, id, "Multiple legacy sources mapping to " + target + "; retaining legacy texture without overwriting");
                 textures.remove(id);
+            } else if (targetExists) {
+                workspace.deleteFile(directory + id + ".png");
+                workspace.deleteFile(directory + id + ".png.mcmeta");
             }
         }
         return textures;
@@ -148,7 +155,7 @@ final class ClassicFlattenUpgrade {
             }
             String target = file.substring(0, file.length() - 5) + ".json";
             if (occupied.contains(UpgradeWorkspace.fold(target))) {
-                workspace.warnFormat(4, file, "Target " + target + " already exists; retaining existing JSON and legacy .lang without merging");
+                workspace.deleteFile(file);
                 continue;
             }
             String raw = workspace.readText(file, "Format 4");
@@ -197,7 +204,7 @@ final class ClassicFlattenUpgrade {
                 workspace.warnFormat(4, file, "Legacy translation keys have no approved modern keys; retained in JSON under original keys: " + summarize(legacyKeys));
             }
             workspace.writeText(target, Json.write(entries));
-            // 原始字节保留，既便于追查不能翻译的行，也不影响目标的 JSON 语言加载。
+            workspace.deleteFile(file);
             occupied.add(UpgradeWorkspace.fold(target));
         }
     }

@@ -129,6 +129,41 @@ class ClassicFormat5UpgradeTest {
         assertThat(img.getRGB(14, 19)).isEqualTo(Color.RED.getRGB());
     }
 
+    @Test
+    void splitsDoubleChestAndDeletesOldDoubleTexture() throws IOException {
+        writeMcmeta(4);
+        BufferedImage dbl = new BufferedImage(128, 64, BufferedImage.TYPE_INT_ARGB);
+        fill(dbl, 0, 0, 128, 64, Color.YELLOW.getRGB());
+        writeImage(ENTITY + "chest/normal_double.png", dbl);
+
+        List<String> warnings = upgrade(5);
+
+        assertThat(warnings).noneMatch(w -> w.contains("normal_double.png"));
+        assertThat(temp.resolve(ENTITY + "chest/normal_left.png")).exists();
+        assertThat(temp.resolve(ENTITY + "chest/normal_right.png")).exists();
+        assertThat(temp.resolve(ENTITY + "chest/normal_double.png")).doesNotExist();
+    }
+
+    @Test
+    void deletesDoubleChestWhenLeftAndRightAlreadyExist() throws IOException {
+        writeMcmeta(4);
+        BufferedImage dbl = new BufferedImage(128, 64, BufferedImage.TYPE_INT_ARGB);
+        fill(dbl, 0, 0, 128, 64, Color.YELLOW.getRGB());
+        writeImage(ENTITY + "chest/normal_double.png", dbl);
+        BufferedImage left = new BufferedImage(64, 64, BufferedImage.TYPE_INT_ARGB);
+        fill(left, 0, 0, 64, 64, Color.RED.getRGB());
+        writeImage(ENTITY + "chest/normal_left.png", left);
+        BufferedImage right = new BufferedImage(64, 64, BufferedImage.TYPE_INT_ARGB);
+        fill(right, 0, 0, 64, 64, Color.BLUE.getRGB());
+        writeImage(ENTITY + "chest/normal_right.png", right);
+
+        List<String> warnings = upgrade(5);
+
+        assertThat(temp.resolve(ENTITY + "chest/normal_double.png")).doesNotExist();
+        assertThat(temp.resolve(ENTITY + "chest/normal_left.png")).exists();
+        assertThat(temp.resolve(ENTITY + "chest/normal_right.png")).exists();
+    }
+
     private void fill(BufferedImage image, int startX, int startY, int w, int h, int rgb) {
         for (int y = startY; y < startY + h; y++) {
             for (int x = startX; x < startX + w; x++) {

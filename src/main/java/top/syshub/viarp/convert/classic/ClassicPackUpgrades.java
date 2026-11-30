@@ -71,12 +71,11 @@ public final class ClassicPackUpgrades {
                 break;
             case 7:
                 renameDirtPath(workspace);
-                // 早期格式 7 仍读取旧路径；正式 1.17 只换了路径，保留两端的读取位置。
-                copyTexture(workspace, 7, VANILLA + "textures/entity/squid.png",
+                moveTexture(workspace, 7, VANILLA + "textures/entity/squid.png",
                         VANILLA + "textures/entity/squid/squid.png");
                 break;
             case 11:
-                copyTexture(workspace, 11, REALMS_CHECKMARK, GUI_CHECKMARK);
+                moveTexture(workspace, 11, REALMS_CHECKMARK, GUI_CHECKMARK);
                 break;
             case 12:
                 ClassicCreativeTabsUpgrade.apply(workspace);
@@ -301,9 +300,8 @@ public final class ClassicPackUpgrades {
 
     private static void upgradeEntityTextures(UpgradeWorkspace workspace) throws IOException {
         Map<String, String> textures = MigrationTables.pairs("entity/iron_golem", "entity/iron_golem/iron_golem");
-        Map<String, String> changes = new LinkedHashMap<String, String>();
-        ClassicAssetRewriter.scheduleTextures(changes, textures);
-        workspace.moveFiles(changes);
+        moveTexture(workspace, 5, VANILLA + "textures/entity/iron_golem.png",
+                VANILLA + "textures/entity/iron_golem/iron_golem.png");
         ClassicAssetRewriter.rewriteAssets(workspace, 5, id -> id,
                 id -> ClassicAssetRewriter.replaceVanilla(id, textures), id -> id, id -> id, false);
         ClassicEntityTextures.apply(workspace);
@@ -315,7 +313,7 @@ public final class ClassicPackUpgrades {
         ClassicAssetRewriter.schedule(changes, VANILLA + "models/", ".json", PATH_MODELS);
         ClassicAssetRewriter.schedule(changes, VANILLA + "blockstates/", ".json",
                 MigrationTables.pairs("grass_path", "dirt_path"));
-        workspace.moveFiles(changes);
+        safeMoveFiles(workspace, changes);
         ClassicAssetRewriter.rewriteAssets(workspace, 7,
                 id -> ClassicAssetRewriter.replaceVanilla(id, PATH_MODELS),
                 id -> ClassicAssetRewriter.replaceVanilla(id, PATH_TEXTURES),
@@ -332,8 +330,27 @@ public final class ClassicPackUpgrades {
         }
     }
 
+    private static void safeMoveFiles(UpgradeWorkspace workspace, Map<String, String> changes) throws IOException {
+        Set<String> existing = workspace.foldedFiles();
+        Map<String, String> actualMoves = new LinkedHashMap<String, String>();
+        for (Map.Entry<String, String> entry : changes.entrySet()) {
+            String source = entry.getKey();
+            String target = entry.getValue();
+            if (!workspace.hasFile(source)) {
+                continue;
+            }
+            if (workspace.isPresent(existing, target)) {
+                workspace.deleteFile(source);
+            } else {
+                actualMoves.put(source, target);
+                existing.add(UpgradeWorkspace.fold(target));
+            }
+        }
+        workspace.moveFiles(actualMoves);
+    }
+
     /** 原版消费者换址；保留旧路径及其扩展引用，不覆盖显式目标。 */
-        private static void moveTexture(UpgradeWorkspace workspace, int format, String source, String target)
+    private static void moveTexture(UpgradeWorkspace workspace, int format, String source, String target)
             throws IOException {
         if (!workspace.hasFile(source)) {
             return;
@@ -351,26 +368,6 @@ public final class ClassicPackUpgrades {
             moves.put(source + ".mcmeta", target + ".mcmeta");
         }
         workspace.moveFiles(moves);
-    }
-
-    private static void copyTexture(UpgradeWorkspace workspace, int format, String source, String target)
-            throws IOException {
-        if (!workspace.hasFile(source)) {
-            return;
-        }
-        List<String> files = workspace.files();
-        if (!files.contains(source)) {
-            return;
-        }
-        Set<String> existing = workspace.foldedFiles();
-        if (workspace.isPresent(existing, target) || workspace.isPresent(existing, target + ".mcmeta")) {
-            workspace.warnFormat(format, source, "Modern texture or sidecar already exists; not overwriting " + target);
-            return;
-        }
-        workspace.copyFile(source, target);
-        if (files.contains(source + ".mcmeta")) {
-            workspace.copyFile(source + ".mcmeta", target + ".mcmeta");
-        }
     }
 
     private static void upgradeAtlas(UpgradeWorkspace workspace) throws IOException {
@@ -450,7 +447,6 @@ public final class ClassicPackUpgrades {
             String target = VANILLA + "textures/misc/enchanted_glint_" + suffix + ".png";
             if (existing.contains(UpgradeWorkspace.fold(target))
                     || existing.contains(UpgradeWorkspace.fold(target + ".mcmeta"))) {
-                workspace.warnFormat(13, glint, "Explicit glint target or sidecar preserved; not overwriting " + target);
                 continue;
             }
             workspace.copyFile(glint, target);
@@ -458,11 +454,13 @@ public final class ClassicPackUpgrades {
                 workspace.copyFile(glint + ".mcmeta", target + ".mcmeta");
             }
         }
+        workspace.deleteFile(glint);
+        workspace.deleteFile(glint + ".mcmeta");
     }
 
     /** 提取 1.20.2（格式 16）的独立 GUI 精灵与村民界面；格式 18 对 16/17 起点遗留拼图也会回补调用。 */
     public static void backfillGuiFrom16(UpgradeWorkspace workspace) throws IOException {
-        copyTexture(workspace, 16, GUI_CHECKMARK, GUI_CHECKMARK_SPRITE);
+        moveTexture(workspace, 16, GUI_CHECKMARK, GUI_CHECKMARK_SPRITE);
         upgradeVillagerGui(workspace);
         GuiAtlasUpgrade.apply(workspace);
     }
@@ -472,7 +470,7 @@ public final class ClassicPackUpgrades {
         for (String file : files) {
             if (file.startsWith("assets/") && file.endsWith("/textures/gui/container/villager2.png")) {
                 String target = file.substring(0, file.length() - "villager2.png".length()) + "villager.png";
-                copyTexture(workspace, 16, file, target);
+                moveTexture(workspace, 16, file, target);
             }
         }
     }

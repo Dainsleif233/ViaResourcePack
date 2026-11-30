@@ -88,6 +88,8 @@ final class ClassicEntityTextures {
         boolean addLeft = canAdd(workspace, occupied, left);
         boolean addRight = canAdd(workspace, occupied, right);
         if (!addLeft && !addRight) {
+            workspace.deleteFile(source);
+            workspace.deleteFile(source + ".mcmeta");
             return;
         }
         BufferedImage sheet = readSheet(workspace, source, 128, 64);
@@ -101,8 +103,11 @@ final class ClassicEntityTextures {
         if (addRight) {
             UpgradePng.writeNew(workspace.path(right), chest(sheet, size, RIGHT));
         }
+        workspace.deleteFile(source);
         if (occupied.contains(UpgradeWorkspace.fold(source + ".mcmeta"))) {
             warn(workspace, source + ".mcmeta", "Legacy double chest sidecar retained at original path; skipped guessing animation/sampling metadata after split");
+        } else {
+            workspace.deleteFile(source + ".mcmeta");
         }
     }
 

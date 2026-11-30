@@ -35,9 +35,8 @@ class ClassicFormat16UpgradeTest {
 
         assertThat(warnings).noneMatch(w -> w.contains(VILLAGER2));
         assertThat(temp.resolve(VILLAGER)).exists();
-        // 保留原旧路径
-        assertThat(temp.resolve(VILLAGER2)).exists();
-        assertThat(Files.readAllBytes(temp.resolve(VILLAGER))).isEqualTo(Files.readAllBytes(temp.resolve(VILLAGER2)));
+        // 旧路径清理
+        assertThat(temp.resolve(VILLAGER2)).doesNotExist();
     }
 
     @Test
@@ -50,10 +49,11 @@ class ClassicFormat16UpgradeTest {
 
         List<String> warnings = upgrade();
 
-        assertThat(warnings).anyMatch(w -> w.contains(VILLAGER2) && w.contains("cannot safely allocate legacy sidecar"));
-        assertThat(warnings).noneMatch(w -> w.contains("cannot split legacy PNG"));
+        assertThat(warnings).noneMatch(w -> w.contains(VILLAGER2));
         assertThat(temp.resolve(VILLAGER)).exists();
         assertThat(temp.resolve(VILLAGER + ".mcmeta")).exists();
+        assertThat(temp.resolve(VILLAGER2)).doesNotExist();
+        assertThat(temp.resolve(VILLAGER2 + ".mcmeta")).doesNotExist();
         assertThat(Files.readString(temp.resolve(VILLAGER + ".mcmeta"), StandardCharsets.UTF_8)).isEqualTo(mcmetaContent);
     }
 
@@ -70,8 +70,8 @@ class ClassicFormat16UpgradeTest {
 
         List<String> warnings = upgrade();
 
-        assertThat(warnings).anyMatch(w -> w.contains(VILLAGER2) && w.contains("already exists; not overwriting"));
-        assertThat(warnings).noneMatch(w -> w.contains("cannot split legacy PNG"));
+        assertThat(warnings).noneMatch(w -> w.contains(VILLAGER2));
+        assertThat(temp.resolve(VILLAGER2)).doesNotExist();
         assertThat(Files.readAllBytes(temp.resolve(VILLAGER))).isEqualTo(Files.readAllBytes(existingTarget));
     }
 
@@ -86,6 +86,7 @@ class ClassicFormat16UpgradeTest {
 
         assertThat(warnings).noneMatch(w -> w.contains(customSource));
         assertThat(temp.resolve(customTarget)).exists();
+        assertThat(temp.resolve(customSource)).doesNotExist();
         assertThat(Files.readAllBytes(temp.resolve(customTarget))).isEqualTo(dummyBytes);
     }
 

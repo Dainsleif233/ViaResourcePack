@@ -34,8 +34,9 @@ class ClassicFormat13UpgradeTest {
 
         List<String> warnings = upgrade();
 
-        // 原光效文件保留以确保跨版本向后兼容
-        assertThat(Files.exists(temp.resolve(GLINT_OLD))).isTrue();
+        // 原光效旧路径在 1.19.4+ 已无用，转换后删除
+        assertThat(Files.exists(temp.resolve(GLINT_OLD))).isFalse();
+        assertThat(Files.exists(temp.resolve(GLINT_OLD + ".mcmeta"))).isFalse();
         // 衍生生成物品与实体双端独立光效
         assertThat(Files.exists(temp.resolve(GLINT_ITEM))).isTrue();
         assertThat(Files.exists(temp.resolve(GLINT_ENTITY))).isTrue();
@@ -63,6 +64,8 @@ class ClassicFormat13UpgradeTest {
 
         assertThat(Files.exists(temp.resolve(GLINT_ITEM))).isTrue();
         assertThat(Files.exists(temp.resolve(GLINT_ENTITY))).isTrue();
+        // 旧光效在目标已存在或生成后清理
+        assertThat(Files.exists(temp.resolve(GLINT_OLD))).isFalse();
 
         // 显式存在的 item 目标不被覆盖（依然是红色）
         BufferedImage itemResult = UpgradePng.scaledSheet(temp.resolve(GLINT_ITEM), 32, 32);
@@ -71,7 +74,7 @@ class ClassicFormat13UpgradeTest {
         BufferedImage entityResult = UpgradePng.scaledSheet(temp.resolve(GLINT_ENTITY), 32, 32);
         assertThat(entityResult.getRGB(5, 5)).isEqualTo(0xFF00FF00);
 
-        assertThat(warnings).anyMatch(w -> w.contains(GLINT_OLD) && w.contains("not overwriting"));
+        assertThat(warnings).noneMatch(w -> w.contains(GLINT_OLD));
     }
 
     @Test

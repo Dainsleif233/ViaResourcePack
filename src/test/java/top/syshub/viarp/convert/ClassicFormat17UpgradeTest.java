@@ -218,10 +218,10 @@ class ClassicFormat17UpgradeTest {
         Path villager = temp.resolve("assets/minecraft/textures/gui/container/villager.png");
         assertThat(spriteCheckmark).exists();
         assertThat(villager).exists();
-        assertThat(Files.readAllBytes(spriteCheckmark))
-                .isEqualTo(Files.readAllBytes(temp.resolve("assets/minecraft/textures/gui/checkmark.png")));
-        assertThat(Files.readAllBytes(villager))
-                .isEqualTo(Files.readAllBytes(temp.resolve("assets/minecraft/textures/gui/container/villager2.png")));
+        assertThat(temp.resolve("assets/minecraft/textures/gui/checkmark.png")).doesNotExist();
+        assertThat(temp.resolve("assets/minecraft/textures/gui/container/villager2.png")).doesNotExist();
+        BufferedImage markImg = ImageIO.read(spriteCheckmark.toFile());
+        assertThat(markImg.getRGB(0, 0)).isEqualTo(Color.GREEN.getRGB());
     }
 
     @Test

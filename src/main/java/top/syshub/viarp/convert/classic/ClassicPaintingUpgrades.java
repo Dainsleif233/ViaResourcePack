@@ -75,6 +75,8 @@ public final class ClassicPaintingUpgrades {
             }
         }
         if (missing.isEmpty()) {
+            workspace.deleteFile(SOURCE);
+            workspace.deleteFile(SOURCE + ".mcmeta");
             return;
         }
         if (exists(workspace, occupied, SOURCE + ".mcmeta")) {
@@ -95,6 +97,8 @@ public final class ClassicPaintingUpgrades {
                         crop.width * scale, crop.height * scale);
                 UpgradePng.writeNew(workspace.path(crop.target()), image);
             }
+            workspace.deleteFile(SOURCE);
+            workspace.deleteFile(SOURCE + ".mcmeta");
         } finally {
             sheet.flush();
         }

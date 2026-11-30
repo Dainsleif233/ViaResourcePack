@@ -55,7 +55,7 @@ final class ClassicModelOverrides {
             String target = MODELS + rename[1] + ".json";
             Path targetPath = workspace.path(target);
             if (occupied.containsKey(target) || Files.exists(targetPath, LinkOption.NOFOLLOW_LINKS)) {
-                workspace.warnFormat(4, source, "Existing model target preserved; not overwriting " + target);
+                workspace.deleteFile(source);
                 continue;
             }
             Map<String, Object> model = workspace.readObject(source, "Format 4");
@@ -68,6 +68,7 @@ final class ClassicModelOverrides {
             }
             // 子模型不会继承父模型的 overrides，因此复制整份文件，而非合成 parent 别名。
             workspace.copyFile(source, target);
+            workspace.deleteFile(source);
             occupied.put(target, target);
         }
     }
