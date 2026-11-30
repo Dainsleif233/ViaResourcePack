@@ -62,6 +62,7 @@ public final class ClassicPackUpgrades {
             case 4:
                 ClassicFlattenUpgrade.apply(workspace);
                 ClassicSoundUpgrades.migrateEvents(workspace, 4);
+                ClassicPaintingUpgrades.apply(workspace);
                 break;
             case 5:
                 upgradeEntityTextures(workspace);
@@ -94,7 +95,10 @@ public final class ClassicPackUpgrades {
                 upgradeCredits(workspace);
                 break;
             case 16:
-                backfillGuiFrom16(workspace);
+                ClassicWidgetDetails.apply(workspace);
+                moveTexture(workspace, 16, GUI_CHECKMARK, GUI_CHECKMARK_SPRITE);
+                upgradeVillagerGui(workspace);
+                GuiAtlasUpgrade.apply(workspace);
                 break;
             case 17:
                 ClassicWidgetDetails.compactSliderHandles(workspace);
@@ -456,13 +460,6 @@ public final class ClassicPackUpgrades {
         }
         workspace.deleteFile(glint);
         workspace.deleteFile(glint + ".mcmeta");
-    }
-
-    /** 提取 1.20.2（格式 16）的独立 GUI 精灵与村民界面；格式 18 对 16/17 起点遗留拼图也会回补调用。 */
-    public static void backfillGuiFrom16(UpgradeWorkspace workspace) throws IOException {
-        moveTexture(workspace, 16, GUI_CHECKMARK, GUI_CHECKMARK_SPRITE);
-        upgradeVillagerGui(workspace);
-        GuiAtlasUpgrade.apply(workspace);
     }
 
     private static void upgradeVillagerGui(UpgradeWorkspace workspace) throws IOException {

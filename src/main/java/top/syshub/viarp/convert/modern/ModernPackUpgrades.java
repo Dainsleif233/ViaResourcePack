@@ -42,7 +42,7 @@ public final class ModernPackUpgrades {
     private ModernPackUpgrades() {
     }
 
-    public static void apply(PackFormat entered, PackFormat from, PackFormat target, UpgradeWorkspace workspace)
+    public static void apply(PackFormat entered, UpgradeWorkspace workspace)
             throws IOException {
         int major = entered.major();
         int minor = entered.minor();

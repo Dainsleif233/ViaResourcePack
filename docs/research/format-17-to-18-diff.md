@@ -84,14 +84,14 @@
 ```mermaid
 graph TD
     A["17 → 18 差异事实"] --> B["格式号与版本路由"]
-    A --> C["历史遗留切片与手柄回补"]
+    A --> C["历史切片职责隔离 (16/17 vs 18)"]
     A --> D["语言键重构 (options.*)"]
     A --> E["探险家地图大图 (map_icons)"]
     A --> F["非资源包逻辑 (代码/网络协议)"]
 
     B --> B1["已完整实现 (PackFormatHistory & Route)"]
-    C --> C1["已完整实现 (backfillGuiFrom16 & compactSliderHandles)"]
-    D --> D1["待补全 (C 类静默失效缺口)"]
+    C --> C1["严格逐级分工 (16 切图 / 17 紧凑手柄 / 18 只管语言键)"]
+    D --> D1["已实现 (migrateOptionLanguageKeys)"]
     E --> E1["符合红线 12 (A 类新增，不伪造像素)"]
     F --> F1["无需迁移 (属于游戏引擎与协议变更)"]
 ```
@@ -99,10 +99,8 @@ graph TD
 ### 1. 已完整实现的项
 1. **格式生命周期与路由（`PackFormatHistory`）**：
    - 项目正确将 18 登记为已发行节点，正确支持从旧格式向 18 及更高现代目标演进的单向拓扑路径。
-2. **多版本遗留切图防御性回补（`IntermediatePackUpgrades.case 18`）**：
-   - 官方在 16 拆图、在 17 压缩滑杆。但大量以 16/17 为试水起点的历史包仍包含整张 `widgets.png` 或格式 16 宽版滑杆手柄。
-   - 项目在 `case 18` 专门针对 `from.major() >= 16` 执行了 `ClassicPackUpgrades.backfillGuiFrom16(workspace)` 与 `ClassicWidgetDetails.compactSliderHandles(workspace)`。
-   - **评估**：这是非常关键且完备的工程设计，确保了不论源包是在 15、16 还是 17 声明，跨入 18 时都能拿到等价切好的九宫格 Sprite 和紧凑手柄。
+2. **格式 16 / 17 / 18 严格逐级分工**：
+   - 经由格式 15 升至 18 时，流水线严格按节点推进：16 完成经典 GUI 图集、`checkmark`、`villager2` 与 200×20 宽手柄切分，17 完成 8×20 紧凑手柄降维，18 仅执行本版本的选项语言键重构，不跨节点回补前代规则。
 
 ---
 
@@ -132,7 +130,7 @@ graph TD
 ## 四、 结论与落地成果
 
 * **完整性判定**：
-  - **GUI 纹理与精灵切片**：**完备**（已具备完善的回补与手柄降维）。
+  - **GUI 纹理与精灵切片**：**由 16 / 17 逐级节点完整承接**（18 节点保持职责纯粹）。
   - **语言本地化键**：**已落地实现**（已支持 `options.accessibility`、`options.chat`、`options.language.title` 的平滑迁移与旧无用键清理）。
 * **实现方案**：
   在 `IntermediatePackUpgrades.case 18` 中调用 `migrateOptionLanguageKeys(workspace)`，对全包 `assets/*/lang/*.json` 执行键名迁移；目标现代键已存在时保留目标键并清理旧键，目标键不存在时迁移原值并清理旧键，彻底消除旧版自定义语言包进入 1.20.2 后的静默回退。

@@ -130,8 +130,8 @@ guiGraphics.blitSprite(this.getHandleSprite(), this.getX() + (int)(this.value * 
 
 ### 3.2 资源包切片适配与 ViaResourcePack 实现
 
-- 当目标格式为 **Format 16** 时，手柄保留 200×20 像素的宽手柄切片；
-- 当目标格式为 **Format 17+** 时，手柄需切为 8×20 像素的紧凑手柄（`COMPACT_HANDLES`），并附带九宫格元数据：
+- 经过 **Format 16** 节点时，`ClassicWidgetDetails.apply` 从 `slider.png` 提取 200×20 像素的宽手柄切片（`border: 3`）；
+- 随后进入 **Format 17** 节点时，`ClassicWidgetDetails.compactSliderHandles` 将 200×20 宽手柄（及等比高清变体）裁切拼接为 8×20 像素的紧凑手柄，并附带九宫格元数据：
   ```json
   {
     "gui": {
@@ -144,14 +144,16 @@ guiGraphics.blitSprite(this.getHandleSprite(), this.getX() + (int)(this.value * 
     }
   }
   ```
-- **ViaResourcePack 实现代码对照**（`ClassicWidgetDetails.java`）：
+- **ViaResourcePack 实现代码对照**（`ClassicPackUpgrades.java` & `ClassicWidgetDetails.java`）：
   ```java
-  public static void apply(UpgradeWorkspace workspace, boolean compactSliderHandles) throws IOException {
-      Sprite[] sliders = compactSliderHandles ? COMPACT_HANDLES : WIDE_HANDLES;
-      apply(workspace, new Sheet(SLIDER, 256, 256, TRACKS[0], TRACKS[1], sliders[0], sliders[1]));
-  }
+  case 16:
+      ClassicWidgetDetails.apply(workspace);
+      ...
+  case 17:
+      ClassicWidgetDetails.compactSliderHandles(workspace);
+      break;
   ```
-  `ResourcePackUpgrader.java` 中通过 `target.major() >= 17` 判定传入 `compactSliderHandles`，完美实现了跨越 16 与 17 分界的精确适配！
+  完全遵循逐级节点迁移：16 节点产出 16 规范，17 节点完成 16→17 降维，不超前读取目标格式！
 
 ---
 

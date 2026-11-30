@@ -31,9 +31,9 @@
 1. **滑杆手柄（`slider_handle`）尺寸与九宫格自适应**：
    - **历史定义（Format 16）**：23w31a 初版切片中 `slider_handle` 为 200×20 像素的大图（带固定 3px 边框的拉伸精灵）。
    - **新版定义（Format 17+）**：`AbstractSliderButton` 改为通过 `guiGraphics.blitSprite(this.getHandleSprite(), ..., 8, this.getHeight())` 渲染，要求手柄精灵裁剪为 8×20 像素的紧凑 Sprite，并通过九宫格元数据（`border: {"left":2,"top":2,"right":2,"bottom":3}`）自适应各种高度。
-   - **ViaResourcePack 应对**：由 `ClassicWidgetDetails.java` 与 `ResourcePackUpgrader.java` 联动实现：
-     - 在 `ResourcePackUpgrader` 中检测 `target.major() >= 17`，按目标格式决定生成策略；
-     - 最终格式为 16 时使用宽手柄；最终格式 >= 17 时使用紧凑手柄（`COMPACT_HANDLES`），自动生成正确的九宫格元数据。
+   - **ViaResourcePack 应对**：严格按逐级节点执行，由 `ClassicPackUpgrades` 与 `ClassicWidgetDetails` 联动实现：
+     - 进入格式 16 时，由 `ClassicWidgetDetails.apply` 按 16 规范提取 200×20 宽手柄（`border: 3`）；
+     - 随后进入格式 17 时，由 `ClassicWidgetDetails.compactSliderHandles` 将 200×20 宽手柄裁切拼接为 8×20 紧凑手柄，并更新为 17 的九宫格元数据。
 2. **九宫格元数据兼容性保证**：
    - **格式演进**：17 允许 0 边框并增加物理交叉约束。
    - **ViaResourcePack 应对**：模组在格式 16 与 17+ 下生成的所有九宫格元数据（按钮、滑杆、页签、收纳袋等）均严格满足 `left + right < width` 与 `top + bottom < height`，在 Format 16 与 17 下天然双向兼容。
@@ -63,7 +63,7 @@
 
 | 特性 / 差异项 | 23w31a (格式 16) | 23w32a (格式 17) | ViaResourcePack 当前实现 | 状态与评估 |
 | :--- | :--- | :--- | :--- | :---: |
-| **滑杆手柄尺寸与九宫格** | 200×20 宽手柄，固定高度绘制 | 8×20 紧凑手柄，动态 `getHeight()` 九宫格自适应 | `ClassicWidgetDetails` 支持 `compactSliderHandles`，目标 >= 17 时按 8×20 + border 2,2,2,3 生成 | **完整实现** |
+| **滑杆手柄尺寸与九宫格** | 200×20 宽手柄，固定高度绘制 | 8×20 紧凑手柄，动态 `getHeight()` 九宫格自适应 | 格式 16 切 200×20 宽手柄，格式 17 由 `compactSliderHandles` 逐级转为 8×20 + border 2,2,2,3 | **完整实现** |
 | **九宫格元数据校验** | 边框必须为正整数（> 0） | 边框允许为非负整数（>= 0），严格校验中间拉伸区存在 | 模组生成的九宫格元数据严格满足物理拉伸区约束，完全符合新旧两端规范 | **完整实现** |
 | **输入框底图与滚动条** | 代码硬编码 `fill(...)` 矩形填充 | 引入 `widget/text_field` 与 `widget/scroller` 精灵 | 旧包无此素材，Slicer 无对应切片，严格依据红线 12 默认回退原版资源 | **完整实现 (遵从红线 12)** |
 | **格式路由识别** | 路由支持跃迁到 16 | 路由支持跃迁到 17 | `PackFormatHistory.FORMATS` 包含 16 与 17，支持平滑跃迁 | **完整实现** |

@@ -28,7 +28,7 @@ class ClassicFormat17UpgradeTest {
     Path temp;
 
     @Test
-    void migrates15SliderSheetDirectlyToCompactHandleForFormat17() throws IOException {
+    void migrates15SliderSheetThrough16ToCompactHandleForFormat17() throws IOException {
         writeMcmeta(15);
         BufferedImage sliderSheet = new BufferedImage(256, 256, BufferedImage.TYPE_INT_ARGB);
         // left 4 columns [0, 4) in Blue
@@ -154,8 +154,8 @@ class ClassicFormat17UpgradeTest {
     }
 
     @Test
-    void splits17SliderDirectlyToCompactHandleWhenUpgradingTo18() throws IOException {
-        writeMcmeta(17);
+    void migrates15SliderThrough16And17ToFormat18() throws IOException {
+        writeMcmeta(15);
         BufferedImage sliderSheet = new BufferedImage(256, 256, BufferedImage.TYPE_INT_ARGB);
         fill(sliderSheet, 0, 40, 4, 20, Color.BLUE.getRGB());
         fill(sliderSheet, 4, 40, 192, 20, Color.RED.getRGB());
@@ -176,9 +176,8 @@ class ClassicFormat17UpgradeTest {
     }
 
     @Test
-    void compactsWideHandleAndPreservesBlurForSupportedFormats16To17WhenUpgradingTo18() throws IOException {
-        writeText("pack.mcmeta",
-                "{\"pack\":{\"pack_format\":16,\"supported_formats\":[16,17],\"description\":\"test\"}}");
+    void compactsWideHandleAndPreservesBlurWhenUpgrading16To18() throws IOException {
+        writeMcmeta(16);
         BufferedImage wideHandle = new BufferedImage(200, 20, BufferedImage.TYPE_INT_ARGB);
         fill(wideHandle, 0, 0, 4, 20, Color.MAGENTA.getRGB());
         fill(wideHandle, 4, 0, 192, 20, Color.GRAY.getRGB());
@@ -202,26 +201,31 @@ class ClassicFormat17UpgradeTest {
     }
 
     @Test
-    void backfillsLegacyVillagerAndCheckmarkForFormat17UpgradingTo18() throws IOException {
+    void doesNotBackfillFormat16Or17AssetsWhenUpgrading17To18() throws IOException {
         writeMcmeta(17);
+        BufferedImage sliderSheet = new BufferedImage(256, 256, BufferedImage.TYPE_INT_ARGB);
+        fill(sliderSheet, 0, 40, 200, 20, Color.BLUE.getRGB());
+        writeImage("assets/minecraft/textures/gui/slider.png", sliderSheet);
         BufferedImage checkmark = new BufferedImage(16, 16, BufferedImage.TYPE_INT_ARGB);
         fill(checkmark, 0, 0, 16, 16, Color.GREEN.getRGB());
         writeImage("assets/minecraft/textures/gui/checkmark.png", checkmark);
         BufferedImage villager2 = new BufferedImage(512, 256, BufferedImage.TYPE_INT_ARGB);
         fill(villager2, 311, 0, 28, 21, Color.YELLOW.getRGB());
         writeImage("assets/minecraft/textures/gui/container/villager2.png", villager2);
+        BufferedImage wideHandle = new BufferedImage(200, 20, BufferedImage.TYPE_INT_ARGB);
+        fill(wideHandle, 0, 0, 200, 20, Color.RED.getRGB());
+        writeImage(HANDLE_HIGHLIGHTED, wideHandle);
 
-        List<String> warnings = upgrade(18);
+        upgrade(18);
 
-        assertThat(warnings).noneMatch(w -> w.contains("checkmark") || w.contains("villager2"));
-        Path spriteCheckmark = temp.resolve("assets/minecraft/textures/gui/sprites/icon/checkmark.png");
-        Path villager = temp.resolve("assets/minecraft/textures/gui/container/villager.png");
-        assertThat(spriteCheckmark).exists();
-        assertThat(villager).exists();
-        assertThat(temp.resolve("assets/minecraft/textures/gui/checkmark.png")).doesNotExist();
-        assertThat(temp.resolve("assets/minecraft/textures/gui/container/villager2.png")).doesNotExist();
-        BufferedImage markImg = ImageIO.read(spriteCheckmark.toFile());
-        assertThat(markImg.getRGB(0, 0)).isEqualTo(Color.GREEN.getRGB());
+        assertThat(temp.resolve(HANDLE)).doesNotExist();
+        assertThat(temp.resolve("assets/minecraft/textures/gui/sprites/icon/checkmark.png")).doesNotExist();
+        assertThat(temp.resolve("assets/minecraft/textures/gui/container/villager.png")).doesNotExist();
+        assertThat(temp.resolve("assets/minecraft/textures/gui/checkmark.png")).exists();
+        assertThat(temp.resolve("assets/minecraft/textures/gui/container/villager2.png")).exists();
+        BufferedImage retainedHandle = ImageIO.read(temp.resolve(HANDLE_HIGHLIGHTED).toFile());
+        assertThat(retainedHandle.getWidth()).isEqualTo(200);
+        assertThat(retainedHandle.getHeight()).isEqualTo(20);
     }
 
     @Test

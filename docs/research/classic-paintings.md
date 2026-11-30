@@ -63,6 +63,6 @@
 
 ## 规则边界和验证
 
-[绘画子规则](<../../src/main/java/top/syshub/viarp/convert/classic/ClassicPaintingUpgrades.java>)只接收工作副本中的确切原版图集路径；更早的 `art/kz.png` 仍由已有命名迁移负责。使用 `UpgradePng.scaledSheet` 验证图集尺寸为 256 × 256 的等比整数倍并应用其读图上限，按同倍率直接裁切。只补缺失目标：显式 PNG、目标侧车及其大小写别名优先，写入使用 `CREATE_NEW`。源图集从不删除；遇到旧图集侧车（无法安全推断如何拆分）、无效 PNG 或不合布局时，保留输入并告警。无确切来源则不猜测其他路径或项目自定变体。[调度](../../src/main/java/top/syshub/viarp/convert/ResourcePackUpgrader.java)在穿过格式 4 时调用；如果格式 4 为起点，则在下一个升级节点 5 补做。不会为 4→4 启动转换，所以 1.13 图集包在同为格式 4 的 1.14.4 上仍需手工拆分；这是严格按格式单向升版的边界。
+[绘画子规则](<../../src/main/java/top/syshub/viarp/convert/classic/ClassicPaintingUpgrades.java>)只接收工作副本中的确切原版图集路径；更早的 `art/kz.png` 仍由已有命名迁移负责。使用 `UpgradePng.scaledSheet` 验证图集尺寸为 256 × 256 的等比整数倍并应用其读图上限，按同倍率直接裁切。只补缺失目标：显式 PNG、目标侧车及其大小写别名优先，写入使用 `CREATE_NEW`；全部目标就绪或切出后删除旧图集 `paintings_kristoffer_zetterstrand.png`；遇到旧图集侧车（无法安全推断如何拆分）、无效 PNG 或不合布局时，保留输入并告警。无确切来源则不猜测其他路径或项目自定变体。[调度](../../src/main/java/top/syshub/viarp/convert/classic/ClassicPackUpgrades.java)严格在穿过格式 4（`case 4`）时调用；不将该格式 4 规则跨节点浮动到格式 5 执行。不会为 4→4 启动转换，所以 1.13 图集包在同为格式 4 的 1.14.4 上仍需手工拆分；这是严格按格式单向升版的边界。
 
 独立 Java 探针用 JDK 25 以 `-source 8 -target 8` 编译，不使用 Gradle。对两份旧原版输入分别生成 27 个 PNG，并用 ImageIO 与 1.14.4 逐像素复核 32,256 个位置；源 PNG 字节不变，重跑生成字节不变。512 × 512 自定义图集的 RGB 和 alpha 随坐标变化；保留 5 处显式目标后，其余 22 张、123,904 个像素按 2× 坐标核对相等（包括全透明像素的 RGB）。另检查缺来源、来源大小写不符、源侧车、矩形布局和无效 PNG。

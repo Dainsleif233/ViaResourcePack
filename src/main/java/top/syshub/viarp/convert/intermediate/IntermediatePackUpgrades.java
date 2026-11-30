@@ -15,8 +15,6 @@ import java.util.Set;
 
 import top.syshub.viarp.convert.MigrationTables;
 import top.syshub.viarp.convert.UpgradeWorkspace;
-import top.syshub.viarp.convert.classic.ClassicPackUpgrades;
-import top.syshub.viarp.convert.classic.ClassicWidgetDetails;
 import top.syshub.viarp.convert.classic.GuiAtlasUpgrade;
 import top.syshub.viarp.json.Json;
 import top.syshub.viarp.json.JsonAccess;
@@ -35,17 +33,12 @@ public final class IntermediatePackUpgrades {
     private IntermediatePackUpgrades() {
     }
 
-    public static void apply(PackFormat entered, PackFormat from, UpgradeWorkspace workspace) throws IOException {
+    public static void apply(PackFormat entered, UpgradeWorkspace workspace) throws IOException {
         if (entered.minor() != 0) {
             return;
         }
         switch (entered.major()) {
             case 18:
-                // 原版在 16 引入独立 UI 精灵、在 17 压缩滑杆手柄；以 16/17 为起点仍携带旧拼图或宽手柄的包在 18 回补。
-                if (from.major() >= 16) {
-                    ClassicPackUpgrades.backfillGuiFrom16(workspace);
-                }
-                ClassicWidgetDetails.compactSliderHandles(workspace);
                 migrateOptionLanguageKeys(workspace);
                 break;
             case 22:

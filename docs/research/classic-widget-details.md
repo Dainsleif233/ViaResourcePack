@@ -50,7 +50,7 @@
 
 ## 独立入口与验证
 
-- [ClassicWidgetDetails](../../src/main/java/top/syshub/viarp/convert/classic/ClassicWidgetDetails.java) 的 `apply(UpgradeWorkspace)` 只写上述 23 个格式 16–18 稳定 sprite。可在 16 的 GUI 拆分边界调用，在 18 对名义格式 16/17 但仍使用旧图的输入回补。
-- 若调用方知道**最终格式**，可选 `apply(UpgradeWorkspace, boolean compactSliderHandles)`，一次完成稳定图块和两个缺失手柄（目标 16 传 false，目标 ≥17 传 true）。[ResourcePackUpgrader](../../src/main/java/top/syshub/viarp/convert/ResourcePackUpgrader.java) 在 overlay 投影后、跨入 16/17/18 的第一个节点执行一次；不会在同一条通往 17+ 的路径先写宽版再尝试覆盖。同 ID 的任何现有 PNG 或侧车都不重写。
+- [ClassicWidgetDetails](../../src/main/java/top/syshub/viarp/convert/classic/ClassicWidgetDetails.java) 的 `apply(UpgradeWorkspace)` 只写上述 23 个格式 16–18 稳定 sprite 及格式 16 宽版滑杆手柄（200×20、`border: 3`），在 `ClassicPackUpgrades` 的 `case 16` 节点执行。
+- 随后进入格式 17 时，`ClassicPackUpgrades` 的 `case 17` 调用 `ClassicWidgetDetails.compactSliderHandles(UpgradeWorkspace)`，将格式 16 宽版滑杆手柄（200×20 及其等比缩放）逐级裁切拼接为 8×20 紧凑九宫格手柄并更新侧车，不超前跳过 16 阶段，也不在 18 回补 16/17 逻辑。同 ID 的任何现有 PNG 或侧车都不重写。
 - 只读精确旧路径，拒绝无法安全拆分的旧侧车、大小写歧义输入、阻塞目录的文件、尺寸或结构不合要求的 PNG。已有目标 PNG 或侧车（含大小写别名）优先。通过 [UpgradePng](../../src/main/java/top/syshub/viarp/convert/UpgradePng.java) 限制 PNG 为最大 4096 像素边长、4096² 面积、32 MiB 文件并预检块结构，只接受各张图的等比整数倍，不重采样，新文件使用 `CREATE_NEW`。侧车用逻辑单位，不乘像素比例。原图一律保留；不保证 PNG 压缩字节或内嵌元数据复刻。
 - 在 Zulu 8u504 用 `javac -source 8 -target 8 -Xlint:all` 编译类及所需工具，在同版本 Java 上用隔离的 `UpgradeWorkspace` 跑三种调用。临时 Pillow 探针对 23×7（稳定）、25×1（目标 16）、25×6（目标 17/18），共 **336** 次 RGBA 比较，并核对每张 PNG 的侧车存在性与 JSON。另检查原图字节、重复运行、PNG/仅侧车/目录/大小写及旧独立手柄保护、旧侧车、畸形 PNG、错误比例、4097² PNG、占用父路径，以及 2× RGBA 和带 alpha 的索引 PNG（包括隐藏 RGB 和非连续列拼接）。均通过。未运行 Gradle 或游戏客户端，未复制官方素材到仓库。

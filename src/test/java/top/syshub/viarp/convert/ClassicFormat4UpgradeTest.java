@@ -139,6 +139,32 @@ class ClassicFormat4UpgradeTest {
         assertThat(temp.resolve(TEXTURE_STONE_NEW)).exists();
     }
 
+    @Test
+    void splitsPaintingsDuringStep4WhenUpgrading3To5() throws IOException {
+        writeMcmeta(3);
+        BufferedImage sheet = new BufferedImage(256, 256, BufferedImage.TYPE_INT_ARGB);
+        fill(sheet, 0, 0, 16, 16, Color.GREEN.getRGB());
+        writeImage(PAINTING_SHEET, sheet);
+
+        upgrade(5);
+
+        assertThat(temp.resolve(PAINTING_KEBAB)).exists();
+        assertThat(temp.resolve(PAINTING_SHEET)).doesNotExist();
+    }
+
+    @Test
+    void doesNotRunFormat4PaintingSplitInStep5WhenStartingAtFormat4() throws IOException {
+        writeMcmeta(4);
+        BufferedImage sheet = new BufferedImage(256, 256, BufferedImage.TYPE_INT_ARGB);
+        fill(sheet, 0, 0, 16, 16, Color.GREEN.getRGB());
+        writeImage(PAINTING_SHEET, sheet);
+
+        upgrade(5);
+
+        assertThat(temp.resolve(PAINTING_KEBAB)).doesNotExist();
+        assertThat(temp.resolve(PAINTING_SHEET)).exists();
+    }
+
     private void fill(BufferedImage image, int startX, int startY, int w, int h, int rgb) {
         for (int y = startY; y < startY + h; y++) {
             for (int x = startX; x < startX + w; x++) {

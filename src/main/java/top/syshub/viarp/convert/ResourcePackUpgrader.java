@@ -11,11 +11,8 @@ import java.util.Locale;
 import java.util.Map;
 
 import top.syshub.viarp.convert.classic.ClassicPackUpgrades;
-import top.syshub.viarp.convert.classic.ClassicPaintingUpgrades;
-import top.syshub.viarp.convert.classic.ClassicWidgetDetails;
 import top.syshub.viarp.convert.intermediate.IntermediatePackUpgrades;
 import top.syshub.viarp.convert.legacy.LegacyTextureUpgrade;
-import top.syshub.viarp.convert.modern.LegacyItemReferenceRepair;
 import top.syshub.viarp.convert.modern.ModernPackUpgrades;
 import top.syshub.viarp.ViaRpLog;
 import top.syshub.viarp.pack.PackFormat;
@@ -47,14 +44,7 @@ final class ResourcePackUpgrader {
             // config 已主动开启详细日志，不要求另外开启 Minecraft 的 DEBUG 级别。
             ViaRpLog.info("Resource pack migration route: {} -> {}", from, route);
         }
-        // 旧小部件（按钮/复选框/页签/滑杆等）在格式 16 引入；滑杆手柄在 16 为宽版，跨入 17 时升级为紧凑版。
-        int widgetBoundary = Math.max(16, from.major() + 1);
-        // 独立绘画纹理在格式 4 内引入。首次到 4 时拆分；以旧格式 4 为源时在 5 补做。
-        int paintingBoundary = Math.max(4, from.major() + 1);
         for (PackFormat entered : route) {
-            if (widgetBoundary <= 18 && entered.major() == widgetBoundary) {
-                ClassicWidgetDetails.apply(pack, target.major() >= 17);
-            }
             if (entered.equals(PackFormatHistory.LOOSE_TEXTURES)) {
                 LegacyTextureUpgrade.unstitch(pack);
             } else if (entered.major() == 1) {
@@ -62,16 +52,10 @@ final class ResourcePackUpgrader {
             } else if (entered.major() < 18) {
                 ClassicPackUpgrades.apply(entered, pack);
             } else if (entered.major() < 65) {
-                IntermediatePackUpgrades.apply(entered, from, pack);
+                IntermediatePackUpgrades.apply(entered, pack);
             } else {
-                ModernPackUpgrades.apply(entered, from, target, pack);
+                ModernPackUpgrades.apply(entered, pack);
             }
-            if (paintingBoundary <= 5 && entered.major() == paintingBoundary) {
-                ClassicPaintingUpgrades.apply(pack);
-            }
-        }
-        if (from.major() >= 44) {
-            LegacyItemReferenceRepair.apply(pack);
         }
         // 对旧纹理包，格式 1 步骤负责从 pack.txt 生成原有描述。
         String migratedText = pack.readText("pack.mcmeta", "Upgrade result");
