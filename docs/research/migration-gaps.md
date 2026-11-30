@@ -60,7 +60,7 @@
 
 | 格式号 | 首发版本 | 缺口 | 现状 | 说明 |
 | --- | --- | --- | --- | --- |
-| 18.0 | 1.20.2-pre2 | 选项界面语言键重构 `options.accessibility.title`、`options.chat.title`、`options.language` | **可做** | 源码对比 17→18 发现，选项主屏/欢迎界面的无障碍与聊天改用基础名，语言选择屏幕规范为 `.title`。旧包自定义文案会静默失效；详见 [format-17-to-18-diff.md](format-17-to-18-diff.md) |
+| 18.0 | 1.20.2-pre2 | 选项界面语言键重构 `options.accessibility.title`、`options.chat.title`、`options.language` | **已实现** | 源码对比 17→18 发现，选项主屏/欢迎界面的无障碍与聊天改用基础名，语言选择屏幕规范为 `.title`。已在 `IntermediatePackUpgrades.case 18` 实现无用旧键清理与新键重构；详见 [format-17-to-18-diff.md](format-17-to-18-diff.md) |
 | 20.0 | 23w43a | 通用音乐文件名 `calm1..3`、`hal1..3`、`nuance1..2` 等改为曲名 | 缺 | 26.3 的 `sounds.json`（asset 对象 `e045ac22…`）`music.game` 只列曲名；旧包覆盖 `sounds.json` 后仍指向已不存在的 `music/game/calm1.ogg`，结果是无声 |
 | 33 | 24w18a | 不祥试炼刷怪笼的激活/环境音效事件改名 | 缺 | 26.3 现存名为 `block.trial_spawner.ambient_ominous`、`block.trial_spawner.ominous_activate`；旧名未从现有索引复原，需查 24w18a 前后的 `sounds.json` 才能补表 |
 | 50 | 25w05a | 温带猪/牛 `pig`→`pig_temperate`、`cow`→`cow_temperate`，尺寸 64×32→64×64 | 缺 | 实测 1.20.1 的 `pig.png` 与 26.3 的 `pig_temperate.png`：重叠区 1274 个不透明像素中 241 个颜色不同；牛 1637 中 604 不同。**只改名会错位**，需要 UV 适配，不宜自动处理 |

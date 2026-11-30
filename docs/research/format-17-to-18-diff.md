@@ -129,10 +129,10 @@ graph TD
 
 ---
 
-## 四、 结论与建议改进
+## 四、 结论与落地成果
 
 * **完整性判定**：
   - **GUI 纹理与精灵切片**：**完备**（已具备完善的回补与手柄降维）。
-  - **语言本地化键**：**存在 3 处确定性缺口**（`options.accessibility`、`options.chat`、`options.language.title`）。
-* **改进建议**：
-  在 `IntermediatePackUpgrades.case 18` 中，对全包 `assets/minecraft/lang/*.json` 添加对上述 3 个选项键的迁移重写，彻底消除旧版自定义语言包进入 1.20.2 后的静默回退。
+  - **语言本地化键**：**已落地实现**（已支持 `options.accessibility`、`options.chat`、`options.language.title` 的平滑迁移与旧无用键清理）。
+* **实现方案**：
+  在 `IntermediatePackUpgrades.case 18` 中调用 `migrateOptionLanguageKeys(workspace)`，对全包 `assets/*/lang/*.json` 执行键名迁移；目标现代键已存在时保留目标键并清理旧键，目标键不存在时迁移原值并清理旧键，彻底消除旧版自定义语言包进入 1.20.2 后的静默回退。

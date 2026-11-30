@@ -27,6 +27,10 @@ public final class IntermediatePackUpgrades {
 
     private static final String VANILLA = UpgradeWorkspace.VANILLA;
     private static final String GUI = VANILLA + "textures/gui/";
+    private static final Map<String, String> OPTION_LANG_KEYS_18 = MigrationTables.pairs(
+            "options.accessibility.title", "options.accessibility",
+            "options.chat.title", "options.chat",
+            "options.language", "options.language.title");
 
     private IntermediatePackUpgrades() {
     }
@@ -42,6 +46,7 @@ public final class IntermediatePackUpgrades {
                     ClassicPackUpgrades.backfillGuiFrom16(workspace);
                 }
                 ClassicWidgetDetails.compactSliderHandles(workspace);
+                migrateOptionLanguageKeys(workspace);
                 break;
             case 22:
                 // 1.20.3-pre1 (683e0e30f)：旧 grass 对应 short_grass，不是 grass_block。
@@ -581,6 +586,33 @@ public final class IntermediatePackUpgrades {
                     warn(workspace, format, file, message);
                     return;
                 }
+            }
+        }
+    }
+
+    private static void migrateOptionLanguageKeys(UpgradeWorkspace workspace) throws IOException {
+        for (String file : workspace.files()) {
+            if (!file.startsWith("assets/") || !file.contains("/lang/") || !file.endsWith(".json")) {
+                continue;
+            }
+            Map<String, Object> root = workspace.readObject(file, "Format 18");
+            if (root == null) {
+                continue;
+            }
+            boolean changed = false;
+            for (Map.Entry<String, String> entry : OPTION_LANG_KEYS_18.entrySet()) {
+                String oldKey = entry.getKey();
+                String newKey = entry.getValue();
+                if (root.containsKey(oldKey)) {
+                    Object value = root.remove(oldKey);
+                    if (!root.containsKey(newKey)) {
+                        root.put(newKey, value);
+                    }
+                    changed = true;
+                }
+            }
+            if (changed) {
+                workspace.writeText(file, Json.write(root));
             }
         }
     }
