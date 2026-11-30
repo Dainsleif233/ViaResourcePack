@@ -31,11 +31,11 @@ class ClassicFormat3UpgradeTest {
         image.setRGB(10, 10, 0xFF800080);
         writeImage(SHULKER_OLD, image);
 
-        List<String> warnings = upgrade();
+        upgrade();
 
-        // 验证旧文件仍然保留（保证跨版本向后兼容）
-        assertThat(Files.exists(temp.resolve(SHULKER_OLD))).isTrue();
-        // 验证复制生成了紫色潜影贝新路径
+        // 验证旧文件已被删除（1.11+ 已彻底弃用 endergolem.png）
+        assertThat(Files.exists(temp.resolve(SHULKER_OLD))).isFalse();
+        // 验证移动生成了紫色潜影贝新路径
         assertThat(Files.exists(temp.resolve(SHULKER_NEW))).isTrue();
 
         BufferedImage result = UpgradePng.scaledSheet(temp.resolve(SHULKER_NEW), 64, 64);
@@ -43,7 +43,7 @@ class ClassicFormat3UpgradeTest {
     }
 
     @Test
-    void retainsShulkerPurpleIfAlreadyProvided() throws IOException {
+    void deletesEndergolemIfShulkerPurpleAlreadyProvided() throws IOException {
         BufferedImage oldImg = new BufferedImage(64, 64, BufferedImage.TYPE_INT_ARGB);
         oldImg.setRGB(10, 10, 0xFFFF0000); // 红色
         BufferedImage newImg = new BufferedImage(64, 64, BufferedImage.TYPE_INT_ARGB);
@@ -51,15 +51,15 @@ class ClassicFormat3UpgradeTest {
         writeImage(SHULKER_OLD, oldImg);
         writeImage(SHULKER_NEW, newImg);
 
-        List<String> warnings = upgrade();
+        upgrade();
 
-        assertThat(Files.exists(temp.resolve(SHULKER_OLD))).isTrue();
+        // 验证新资源已存在时直接删除旧的 endergolem.png
+        assertThat(Files.exists(temp.resolve(SHULKER_OLD))).isFalse();
         assertThat(Files.exists(temp.resolve(SHULKER_NEW))).isTrue();
 
         // 验证不会覆盖已经存在的 shulker_purple.png（依然是蓝色）
         BufferedImage result = UpgradePng.scaledSheet(temp.resolve(SHULKER_NEW), 64, 64);
         assertThat(result.getRGB(10, 10)).isEqualTo(0xFF0000FF);
-        assertThat(warnings).anyMatch(w -> w.contains(SHULKER_NEW) && w.contains("not overwriting"));
     }
 
     @Test
@@ -80,6 +80,20 @@ class ClassicFormat3UpgradeTest {
         Map<String, Object> root = Json.parseObject(modelJson);
         Map<String, Object> textures = JsonAccess.object(root.get("textures"));
         assertThat(textures.get("all")).isEqualTo("blocks/stone");
+    }
+
+    @Test
+    void toleratesDuplicateCaseLocalesInPackMcmeta() throws IOException {
+        writeText("pack.mcmeta", "{\"pack\":{\"pack_format\":2,\"description\":\"test\"},\"language\":{\"en_US\":{\"name\":\"English\"},\"en_us\":{\"name\":\"English\"}}}");
+
+        upgrade();
+
+        String mcmeta = new String(Files.readAllBytes(temp.resolve("pack.mcmeta")), StandardCharsets.UTF_8);
+        Map<String, Object> root = Json.parseObject(mcmeta);
+        Map<String, Object> lang = JsonAccess.object(root.get("language"));
+        assertThat(lang).isNotNull();
+        assertThat(lang.containsKey("en_us")).isTrue();
+        assertThat(lang.containsKey("en_US")).isFalse();
     }
 
     private void writeImage(String relative, BufferedImage image) throws IOException {

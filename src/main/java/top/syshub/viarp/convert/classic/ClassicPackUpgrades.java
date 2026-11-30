@@ -56,7 +56,7 @@ public final class ClassicPackUpgrades {
                 break;
             case 3:
                 lowercaseAssets(workspace);
-                copyTexture(workspace, 3, VANILLA + "textures/entity/shulker/endergolem.png",
+                moveTexture(workspace, 3, VANILLA + "textures/entity/shulker/endergolem.png",
                         VANILLA + "textures/entity/shulker/shulker_purple.png");
                 break;
             case 4:
@@ -250,7 +250,11 @@ public final class ClassicPackUpgrades {
             }
             String target = UpgradeWorkspace.fold(file);
             if (!file.equals(target)) {
-                changes.put(file, target);
+                if (original.contains(target)) {
+                    workspace.deleteFile(file);
+                } else {
+                    changes.put(file, target);
+                }
             }
         }
         workspace.moveFiles(changes);
@@ -285,7 +289,7 @@ public final class ClassicPackUpgrades {
             String key = entry.getKey();
             String folded = key.matches("[A-Za-z0-9_]+") ? UpgradeWorkspace.fold(key) : key;
             if (normalized.containsKey(folded)) {
-                throw new IOException("Pack migration locale collision in pack.mcmeta: " + key + " -> " + folded);
+                continue;
             }
             normalized.put(folded, entry.getValue());
         }
@@ -329,6 +333,26 @@ public final class ClassicPackUpgrades {
     }
 
     /** 原版消费者换址；保留旧路径及其扩展引用，不覆盖显式目标。 */
+        private static void moveTexture(UpgradeWorkspace workspace, int format, String source, String target)
+            throws IOException {
+        if (!workspace.hasFile(source)) {
+            return;
+        }
+        Set<String> existing = workspace.foldedFiles();
+        boolean targetExists = workspace.isPresent(existing, target) || workspace.isPresent(existing, target + ".mcmeta");
+        if (targetExists) {
+            workspace.deleteFile(source);
+            workspace.deleteFile(source + ".mcmeta");
+            return;
+        }
+        Map<String, String> moves = new LinkedHashMap<String, String>();
+        moves.put(source, target);
+        if (workspace.hasFile(source + ".mcmeta")) {
+            moves.put(source + ".mcmeta", target + ".mcmeta");
+        }
+        workspace.moveFiles(moves);
+    }
+
     private static void copyTexture(UpgradeWorkspace workspace, int format, String source, String target)
             throws IOException {
         if (!workspace.hasFile(source)) {
