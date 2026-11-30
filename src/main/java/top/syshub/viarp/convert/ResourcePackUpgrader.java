@@ -53,7 +53,7 @@ final class ResourcePackUpgrader {
         int paintingBoundary = Math.max(4, from.major() + 1);
         for (PackFormat entered : route) {
             if (widgetBoundary <= 18 && entered.major() == widgetBoundary) {
-                ClassicWidgetDetails.apply(pack);
+                ClassicWidgetDetails.apply(pack, target.major() >= 17);
             }
             if (entered.equals(PackFormatHistory.LOOSE_TEXTURES)) {
                 LegacyTextureUpgrade.unstitch(pack);
@@ -62,7 +62,7 @@ final class ResourcePackUpgrader {
             } else if (entered.major() < 18) {
                 ClassicPackUpgrades.apply(entered, pack);
             } else if (entered.major() < 65) {
-                IntermediatePackUpgrades.apply(entered, pack);
+                IntermediatePackUpgrades.apply(entered, from, pack);
             } else {
                 ModernPackUpgrades.apply(entered, from, target, pack);
             }

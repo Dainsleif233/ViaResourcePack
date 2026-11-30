@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.regex.Pattern;
 
+import top.syshub.viarp.convert.MigrationTables;
 import top.syshub.viarp.convert.UpgradeWorkspace;
 import top.syshub.viarp.json.Json;
 import top.syshub.viarp.json.JsonAccess;
@@ -90,11 +91,11 @@ final class SpecialItemTransforms {
                     // 不能判断是目标姿态还是其他用途；绝不叠加或替换作者提供的字段。
                     return false;
                 }
-                if (node.size() == 3 && renderer.size() == 1 && knownBase(type, vanillaPath(node, "base"))) {
+                if (node.size() == 3 && renderer.size() == 1 && MigrationTables.resourceId(node.get("base"))) {
                     node.put(TRANSFORMATION, transformation("conduit".equals(type)));
                     return true;
                 }
-                warn(workspace, file, type, "leaf does not match a verified legacy schema/base");
+                warn(workspace, file, type, "leaf does not match a verified legacy schema");
                 break;
             case "shulker_box":
                 if (renderer.containsKey("orientation")) {
@@ -123,19 +124,6 @@ final class SpecialItemTransforms {
                 break;
         }
         return false;
-    }
-
-    private static boolean knownBase(String renderer, String base) {
-        switch (renderer) {
-            case "shield":
-                return "item/shield".equals(base) || "item/shield_blocking".equals(base);
-            case "trident":
-                return "item/trident_in_hand".equals(base) || "item/trident_throwing".equals(base);
-            case "conduit":
-                return "item/conduit".equals(base);
-            default:
-                return false;
-        }
     }
 
     private static Map<String, Object> transformation(boolean conduit) {

@@ -6,13 +6,17 @@ import java.nio.file.LinkOption;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
 import top.syshub.viarp.convert.MigrationTables;
 import top.syshub.viarp.convert.UpgradeWorkspace;
+import top.syshub.viarp.convert.classic.ClassicPackUpgrades;
+import top.syshub.viarp.convert.classic.ClassicWidgetDetails;
 import top.syshub.viarp.convert.classic.GuiAtlasUpgrade;
 import top.syshub.viarp.json.Json;
 import top.syshub.viarp.json.JsonAccess;
@@ -27,14 +31,17 @@ public final class IntermediatePackUpgrades {
     private IntermediatePackUpgrades() {
     }
 
-    public static void apply(PackFormat entered, UpgradeWorkspace workspace) throws IOException {
+    public static void apply(PackFormat entered, PackFormat from, UpgradeWorkspace workspace) throws IOException {
         if (entered.minor() != 0) {
             return;
         }
         switch (entered.major()) {
             case 18:
-                // 原版首界是 16；这里回补以 16/17 为起点、仍携带旧拼图的包。
-                GuiAtlasUpgrade.apply(workspace);
+                // 原版在 16 引入独立 UI 精灵、在 17 压缩滑杆手柄；以 16/17 为起点仍携带旧拼图或宽手柄的包在 18 回补。
+                if (from.major() >= 16) {
+                    ClassicPackUpgrades.backfillGuiFrom16(workspace);
+                }
+                ClassicWidgetDetails.compactSliderHandles(workspace);
                 break;
             case 22:
                 // 1.20.3-pre1 (683e0e30f)：旧 grass 对应 short_grass，不是 grass_block。
@@ -187,7 +194,59 @@ public final class IntermediatePackUpgrades {
         pairs.add(new String[] { "entity/wolf/wolf_armor", "entity/equipment/wolf_body/armadillo_scute" });
         pairs.add(new String[] { "entity/wolf/wolf_armor_overlay", "entity/equipment/wolf_body/armadillo_scute_overlay" });
         moveTexturePairs(workspace, 37, pairs.toArray(new String[0][]));
+        moveTrimTextures(workspace);
         warnAssets(workspace, 37, "unknown equipment texture path does not infer layers, materials, or dye definitions; original preserved", "/textures/models/armor/");
+    }
+
+    private static void moveTrimTextures(UpgradeWorkspace workspace) throws IOException {
+        String oldPrefix = "textures/trims/models/armor/";
+        Set<String> trimStems = new LinkedHashSet<String>();
+        for (String file : workspace.files()) {
+            String relative = MigrationTables.assetPath(file);
+            if (relative == null || !relative.startsWith(oldPrefix)) {
+                continue;
+            }
+            if (file.endsWith(".png.mcmeta")) {
+                trimStems.add(file.substring(0, file.length() - ".mcmeta".length()));
+            } else if (file.endsWith(".png")) {
+                trimStems.add(file);
+            }
+        }
+        if (trimStems.isEmpty()) {
+            return;
+        }
+        Set<String> occupied = occupiedFiles(workspace);
+        Set<String> plannedTargets = new HashSet<String>();
+        Map<String, String> moves = new LinkedHashMap<String, String>();
+        for (String oldPng : trimStems) {
+            String relative = MigrationTables.assetPath(oldPng);
+            String nsPrefix = oldPng.substring(0, oldPng.length() - relative.length());
+            String name = relative.substring(oldPrefix.length());
+            String newRel;
+            if (name.endsWith("_leggings.png")) {
+                newRel = "textures/trims/entity/humanoid_leggings/"
+                        + name.substring(0, name.length() - "_leggings.png".length()) + ".png";
+            } else {
+                newRel = "textures/trims/entity/humanoid/" + name;
+            }
+            String newPng = nsPrefix + newRel;
+            boolean hasPng = workspace.hasFile(oldPng);
+            boolean hasMeta = workspace.hasFile(oldPng + ".mcmeta");
+            String foldedPng = UpgradeWorkspace.fold(newPng);
+            String foldedMeta = UpgradeWorkspace.fold(newPng + ".mcmeta");
+            if (occupied.contains(foldedPng) || occupied.contains(foldedMeta) || !plannedTargets.add(foldedPng)) {
+                warn(workspace, 37, hasPng ? oldPng : oldPng + ".mcmeta",
+                        "target trim texture or sidecar already exists; preserving original");
+                continue;
+            }
+            if (hasPng) {
+                moves.put(oldPng, newPng);
+            }
+            if (hasMeta) {
+                moves.put(oldPng + ".mcmeta", newPng + ".mcmeta");
+            }
+        }
+        workspace.moveFiles(moves);
     }
 
     private static void moveEquipmentDefinitions(UpgradeWorkspace workspace) throws IOException {

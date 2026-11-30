@@ -15,6 +15,8 @@ import javax.imageio.ImageIO;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import top.syshub.viarp.json.Json;
+import top.syshub.viarp.json.JsonAccess;
 import top.syshub.viarp.pack.PackFormat;
 
 class ClassicFormat17UpgradeTest {
@@ -149,6 +151,109 @@ class ClassicFormat17UpgradeTest {
         BufferedImage handleImg = ImageIO.read(handlePath.toFile());
         assertThat(handleImg.getWidth()).isEqualTo(8);
         assertThat(handleImg.getHeight()).isEqualTo(20);
+    }
+
+    @Test
+    void splits17SliderDirectlyToCompactHandleWhenUpgradingTo18() throws IOException {
+        writeMcmeta(17);
+        BufferedImage sliderSheet = new BufferedImage(256, 256, BufferedImage.TYPE_INT_ARGB);
+        fill(sliderSheet, 0, 40, 4, 20, Color.BLUE.getRGB());
+        fill(sliderSheet, 4, 40, 192, 20, Color.RED.getRGB());
+        fill(sliderSheet, 196, 40, 4, 20, Color.YELLOW.getRGB());
+        writeImage("assets/minecraft/textures/gui/slider.png", sliderSheet);
+
+        List<String> warnings = upgrade(18);
+
+        assertThat(warnings).noneMatch(w -> w.contains("slider"));
+        BufferedImage handleImg = ImageIO.read(temp.resolve(HANDLE).toFile());
+        assertThat(handleImg.getWidth()).isEqualTo(8);
+        assertThat(handleImg.getHeight()).isEqualTo(20);
+        assertThat(handleImg.getRGB(0, 0)).isEqualTo(Color.BLUE.getRGB());
+        assertThat(handleImg.getRGB(4, 0)).isEqualTo(Color.YELLOW.getRGB());
+        String metaContent = Files.readString(temp.resolve(HANDLE + ".mcmeta"), StandardCharsets.UTF_8);
+        assertThat(metaContent).contains("\"width\":8");
+        assertThat(metaContent).contains("\"height\":20");
+    }
+
+    @Test
+    void compactsWideHandleAndPreservesBlurForSupportedFormats16To17WhenUpgradingTo18() throws IOException {
+        writeText("pack.mcmeta",
+                "{\"pack\":{\"pack_format\":16,\"supported_formats\":[16,17],\"description\":\"test\"}}");
+        BufferedImage wideHandle = new BufferedImage(200, 20, BufferedImage.TYPE_INT_ARGB);
+        fill(wideHandle, 0, 0, 4, 20, Color.MAGENTA.getRGB());
+        fill(wideHandle, 4, 0, 192, 20, Color.GRAY.getRGB());
+        fill(wideHandle, 196, 0, 4, 20, Color.CYAN.getRGB());
+        writeImage(HANDLE, wideHandle);
+        writeText(HANDLE + ".mcmeta",
+                "{\"texture\":{\"blur\":true},\"gui\":{\"scaling\":{\"type\":\"nine_slice\",\"width\":200,\"height\":20,\"border\":3}}}");
+
+        upgrade(18);
+
+        BufferedImage handleImg = ImageIO.read(temp.resolve(HANDLE).toFile());
+        assertThat(handleImg.getWidth()).isEqualTo(8);
+        assertThat(handleImg.getHeight()).isEqualTo(20);
+        assertThat(handleImg.getRGB(0, 0)).isEqualTo(Color.MAGENTA.getRGB());
+        assertThat(handleImg.getRGB(4, 0)).isEqualTo(Color.CYAN.getRGB());
+        java.util.Map<String, Object> metaRoot = Json.parseObject(
+                Files.readString(temp.resolve(HANDLE + ".mcmeta"), StandardCharsets.UTF_8));
+        assertThat(JsonAccess.object(metaRoot, "texture")).containsEntry("blur", Boolean.TRUE);
+        java.util.Map<String, Object> scaling = JsonAccess.object(JsonAccess.object(metaRoot, "gui"), "scaling");
+        assertThat(scaling).containsEntry("width", 8L).containsEntry("height", 20L);
+    }
+
+    @Test
+    void backfillsLegacyVillagerAndCheckmarkForFormat17UpgradingTo18() throws IOException {
+        writeMcmeta(17);
+        BufferedImage checkmark = new BufferedImage(16, 16, BufferedImage.TYPE_INT_ARGB);
+        fill(checkmark, 0, 0, 16, 16, Color.GREEN.getRGB());
+        writeImage("assets/minecraft/textures/gui/checkmark.png", checkmark);
+        BufferedImage villager2 = new BufferedImage(512, 256, BufferedImage.TYPE_INT_ARGB);
+        fill(villager2, 311, 0, 28, 21, Color.YELLOW.getRGB());
+        writeImage("assets/minecraft/textures/gui/container/villager2.png", villager2);
+
+        List<String> warnings = upgrade(18);
+
+        assertThat(warnings).noneMatch(w -> w.contains("checkmark") || w.contains("villager2"));
+        Path spriteCheckmark = temp.resolve("assets/minecraft/textures/gui/sprites/icon/checkmark.png");
+        Path villager = temp.resolve("assets/minecraft/textures/gui/container/villager.png");
+        assertThat(spriteCheckmark).exists();
+        assertThat(villager).exists();
+        assertThat(Files.readAllBytes(spriteCheckmark))
+                .isEqualTo(Files.readAllBytes(temp.resolve("assets/minecraft/textures/gui/checkmark.png")));
+        assertThat(Files.readAllBytes(villager))
+                .isEqualTo(Files.readAllBytes(temp.resolve("assets/minecraft/textures/gui/container/villager2.png")));
+    }
+
+    @Test
+    void doesNotEmitDuplicateCopyWarningsWhenUpgrading15To18() throws IOException {
+        writeMcmeta(15);
+        BufferedImage checkmark = new BufferedImage(16, 16, BufferedImage.TYPE_INT_ARGB);
+        fill(checkmark, 0, 0, 16, 16, Color.RED.getRGB());
+        writeImage("assets/minecraft/textures/gui/checkmark.png", checkmark);
+        BufferedImage villager2 = new BufferedImage(512, 256, BufferedImage.TYPE_INT_ARGB);
+        fill(villager2, 0, 0, 16, 16, Color.BLUE.getRGB());
+        writeImage("assets/minecraft/textures/gui/container/villager2.png", villager2);
+
+        List<String> warnings = upgrade(18);
+
+        assertThat(warnings).noneMatch(w -> w.contains("already exists; not overwriting"));
+        assertThat(temp.resolve("assets/minecraft/textures/gui/sprites/icon/checkmark.png")).exists();
+        assertThat(temp.resolve("assets/minecraft/textures/gui/container/villager.png")).exists();
+    }
+
+    @Test
+    void ignoresNonAssetSliderHandlePathOutsideAssetsNamespace() throws IOException {
+        writeMcmeta(16);
+        String nonAsset = "other/dir/textures/gui/sprites/widget/slider_handle.png";
+        BufferedImage wide = new BufferedImage(200, 20, BufferedImage.TYPE_INT_ARGB);
+        fill(wide, 0, 0, 200, 20, Color.PINK.getRGB());
+        writeImage(nonAsset, wide);
+
+        upgrade(17);
+
+        BufferedImage img = ImageIO.read(temp.resolve(nonAsset).toFile());
+        assertThat(img.getWidth()).isEqualTo(200);
+        assertThat(img.getHeight()).isEqualTo(20);
     }
 
     private void fill(BufferedImage image, int startX, int startY, int w, int h, int rgb) {

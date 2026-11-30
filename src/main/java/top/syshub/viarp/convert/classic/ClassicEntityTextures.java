@@ -67,7 +67,7 @@ final class ClassicEntityTextures {
         }
         Map<String, String[]> hashes = readHashes();
         for (String eye : new String[]{"conduit/open_eye.png", "conduit/closed_eye.png"}) {
-            upgradeEye(workspace, files, occupied, ENTITY + eye, hashes.get(eye)[0]);
+            upgradeEye(workspace, files, occupied, ENTITY + eye, hashes.get(eye)[1]);
         }
         for (String variant : new String[]{"normal", "trapped", "christmas", "ender"}) {
             String name = "chest/" + variant + ".png";
@@ -136,7 +136,7 @@ final class ClassicEntityTextures {
     }
 
     private static void upgradeEye(UpgradeWorkspace workspace, Set<String> files, Set<String> occupied,
-                                   String source, String oldHash) throws IOException {
+                                   String source, String modernHash) throws IOException {
         if (!files.contains(source)) {
             return;
         }
@@ -145,11 +145,8 @@ final class ClassicEntityTextures {
             return;
         }
         int size = image.getWidth();
-        // 旧 8×8 的奇数倍不是 16×16 新布局的整数倍；偶数倍只认已知旧指纹。
-        if (size % 16 == 0 && !oldHash.equals(nearestRgbaHash(image, 8))) {
-            if (!hasTransparentEyePadding(image)) {
-                warn(workspace, source, "HD legacy eyes texture cannot be reliably distinguished from modern version at same path; retaining original image");
-            }
+        // 偶数倍若已符合格式 5 原版指纹或带有格式 5 右/下半透明留白，说明已是新版 16×16 布局，保留原图。
+        if (size % 16 == 0 && (modernHash.equals(nearestRgbaHash(image, 16)) || hasTransparentEyePadding(image))) {
             return;
         }
         if (size > 2048 || occupied.contains(UpgradeWorkspace.fold(source + ".mcmeta"))) {
@@ -172,7 +169,7 @@ final class ClassicEntityTextures {
             return;
         }
         BufferedImage image = readSheet(workspace, source, 64, 64);
-        if (image == null || !hasOldLayout(workspace, source, image, hashes)) {
+        if (image == null || !shouldUpgradeLayout(image, hashes)) {
             return;
         }
         if (hasSidecar(workspace, occupied, source)) {
@@ -194,7 +191,7 @@ final class ClassicEntityTextures {
                 continue;
             }
             BufferedImage pattern = readSheet(workspace, source, 64, 64);
-            if (pattern == null || !hasOldLayout(workspace, source, pattern, entry.getValue())
+            if (pattern == null || !shouldUpgradeLayout(pattern, entry.getValue())
                     || hasSidecar(workspace, occupied, source)) {
                 continue;
             }
@@ -221,17 +218,9 @@ final class ClassicEntityTextures {
         }
     }
 
-    private static boolean hasOldLayout(UpgradeWorkspace workspace, String source, BufferedImage image,
-                                        String[] hashes) {
-        String actual = nearestRgbaHash(image, 64);
-        if (actual.equals(hashes[1])) {
-            return false;
-        }
-        if (!actual.equals(hashes[0])) {
-            warn(workspace, source, "Legacy and modern layouts cannot be reliably distinguished at same path; retaining original image");
-            return false;
-        }
-        return true;
+    private static boolean shouldUpgradeLayout(BufferedImage image, String[] hashes) {
+        // 已是格式 5 原版像素时跳过；自定义旧纹理（源包声明 from <= 4）按旧布局转换。
+        return !hashes[1].equals(nearestRgbaHash(image, 64));
     }
 
     private static boolean hasSidecar(UpgradeWorkspace workspace, Set<String> occupied, String source) {

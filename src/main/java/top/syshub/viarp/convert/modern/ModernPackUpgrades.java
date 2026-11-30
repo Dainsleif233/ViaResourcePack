@@ -25,8 +25,6 @@ public final class ModernPackUpgrades {
             "gold", "iron", "lapis", "netherite", "quartz", "redstone", "resin");
     private static final List<String> DARK_PALETTES = Arrays.asList("copper_darker", "diamond_darker",
             "gold_darker", "iron_darker", "netherite_darker");
-    private static final List<String> TRIM_PATTERNS = Arrays.asList("bolt", "coast", "dune", "eye", "flow", "host",
-            "raiser", "rib", "sentry", "shaper", "silence", "snout", "spire", "tide", "vex", "ward", "wayfinder", "wild");
     // 注册入口、贴图源、新注册 ID；格式 97 并非所有旧贴图都与旧入口同名。
     private static final String[][] MAP_RENAMES_96 = {
             {"ancient_city_map", "ancient_city_map", "buried_ancient_city_map"},
@@ -152,7 +150,7 @@ public final class ModernPackUpgrades {
             if (relative.startsWith("atlases/") && relative.endsWith(".json") && !file.equals(removedAtlas)) {
                 rewritePaletteSources(workspace, file, palettes);
             } else if (relative.startsWith("textures/trims/entity/") && relative.endsWith(".png")) {
-                if (!customArmorAtlas && isVanillaTrimTexture(file)) {
+                if (!customArmorAtlas && isTrimEntityLayer(relative)) {
                     ensureBasePalette(workspace, file);
                 } else {
                     workspace.warn("89.0: retained entity trim texture; verify palette.base_palette and custom "
@@ -162,14 +160,9 @@ public final class ModernPackUpgrades {
         }
     }
 
-    private static boolean isVanillaTrimTexture(String file) {
-        for (String layer : Arrays.asList("humanoid", "humanoid_leggings")) {
-            String start = VANILLA + "textures/trims/entity/" + layer + "/";
-            if (file.startsWith(start)) {
-                return TRIM_PATTERNS.contains(file.substring(start.length(), file.length() - 4));
-            }
-        }
-        return false;
+    private static boolean isTrimEntityLayer(String relative) {
+        return relative.startsWith("textures/trims/entity/humanoid/")
+                || relative.startsWith("textures/trims/entity/humanoid_leggings/");
     }
 
     private static void ensureBasePalette(UpgradeWorkspace workspace, String texture) throws IOException {

@@ -1,15 +1,19 @@
 package top.syshub.viarp.convert.classic;
 
+import top.syshub.viarp.convert.MigrationTables;
 import top.syshub.viarp.convert.UpgradePng;
 import top.syshub.viarp.convert.UpgradeWorkspace;
+import top.syshub.viarp.json.Json;
 
-import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
 import java.awt.image.ColorModel;
 import java.awt.image.WritableRaster;
 import java.io.IOException;
+import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.HashSet;
 import java.util.Set;
 
@@ -94,43 +98,75 @@ public final class ClassicWidgetDetails {
     }
 
     private static boolean isSliderHandle(String file) {
-        return file.endsWith("/textures/gui/sprites/widget/slider_handle.png")
-                || file.endsWith("/textures/gui/sprites/widget/slider_handle_highlighted.png");
+        String relative = MigrationTables.assetPath(file);
+        return "textures/gui/sprites/widget/slider_handle.png".equals(relative)
+                || "textures/gui/sprites/widget/slider_handle_highlighted.png".equals(relative);
     }
 
     private static void compactHandle(UpgradeWorkspace workspace, String file) throws IOException {
-        BufferedImage image;
+        Path path = workspace.path(file);
+        UpgradePng.Png info;
         try {
-            image = ImageIO.read(workspace.path(file).toFile());
+            info = UpgradePng.dimensions(path);
         } catch (IOException ex) {
             workspace.warnFormatFile(17, file, "Cannot read slider handle image (" + ex.getMessage() + "); retaining image");
             return;
         }
-        if (image == null) {
+        int width = info.width;
+        int height = info.height;
+        if (width % 200 != 0 || height != width / 200 * 20) {
             return;
         }
-        int width = image.getWidth();
-        int height = image.getHeight();
-        if (width % 200 == 0 && height % 20 == 0 && width / 200 == height / 20) {
-            int scale = width / 200;
-            int half = 4 * scale;
-            int newWidth = 8 * scale;
-            int newHeight = 20 * scale;
-            ColorModel color = image.getColorModel();
-            WritableRaster compact = color.createCompatibleWritableRaster(newWidth, newHeight);
-            compact.setRect(image.getSubimage(0, 0, half, newHeight).getRaster());
-            compact.setRect(half, 0, image.getSubimage(width - half, 0, half, newHeight).getRaster());
-            BufferedImage result = new BufferedImage(color, compact, color.isAlphaPremultiplied(), null);
-            try {
-                UpgradePng.write(workspace.path(file), result);
-                String metadata = "{\"gui\":{\"scaling\":{\"type\":\"nine_slice\",\"width\":8,\"height\":20,\"border\":"
-                        + COMPACT_HANDLE_BORDER + "}}}\n";
-                workspace.writeText(file + ".mcmeta", metadata);
-            } finally {
-                result.flush();
-                image.flush();
+        BufferedImage image;
+        try {
+            image = UpgradePng.scaledSheet(path, 200, 20);
+        } catch (IOException ex) {
+            workspace.warnFormatFile(17, file, "Cannot read slider handle image (" + ex.getMessage() + "); retaining image");
+            return;
+        }
+        int scale = width / 200;
+        int half = 4 * scale;
+        int newWidth = 8 * scale;
+        int newHeight = 20 * scale;
+        ColorModel color = image.getColorModel();
+        WritableRaster compact = color.createCompatibleWritableRaster(newWidth, newHeight);
+        compact.setRect(image.getSubimage(0, 0, half, newHeight).getRaster());
+        compact.setRect(half, 0, image.getSubimage(width - half, 0, half, newHeight).getRaster());
+        BufferedImage result = new BufferedImage(color, compact, color.isAlphaPremultiplied(), null);
+        try {
+            UpgradePng.write(path, result);
+            writeCompactHandleMcmeta(workspace, file);
+        } finally {
+            result.flush();
+            image.flush();
+        }
+    }
+
+    private static void writeCompactHandleMcmeta(UpgradeWorkspace workspace, String file) throws IOException {
+        String mcmetaPath = file + ".mcmeta";
+        if (workspace.hasFile(mcmetaPath)) {
+            Map<String, Object> existing = workspace.readObject(mcmetaPath, "Format 17 slider handle");
+            if (existing != null && !(existing.size() == 1 && existing.containsKey("gui"))) {
+                Map<String, Object> border = new LinkedHashMap<String, Object>();
+                border.put("left", 2);
+                border.put("top", 2);
+                border.put("right", 2);
+                border.put("bottom", 3);
+                Map<String, Object> scaling = new LinkedHashMap<String, Object>();
+                scaling.put("type", "nine_slice");
+                scaling.put("width", 8);
+                scaling.put("height", 20);
+                scaling.put("border", border);
+                Map<String, Object> gui = new LinkedHashMap<String, Object>();
+                gui.put("scaling", scaling);
+                existing.put("gui", gui);
+                workspace.writeText(mcmetaPath, Json.write(existing) + "\n");
+                return;
             }
         }
+        String metadata = "{\"gui\":{\"scaling\":{\"type\":\"nine_slice\",\"width\":8,\"height\":20,\"border\":"
+                + COMPACT_HANDLE_BORDER + "}}}\n";
+        workspace.writeText(mcmetaPath, metadata);
     }
 
     private static void apply(UpgradeWorkspace workspace, Sheet slider) throws IOException {
