@@ -46,11 +46,17 @@ final class ClassicUnicodeFonts {
         Set<String> occupied = workspace.foldedFiles();
         Budget budget = new Budget();
         int nextId = 0;
+        // 23w17a 起 legacy_unicode 解析器被移除：成功转换后，宽度表与字形页在新版已无消费者。
+        // consumed 记录被成功迁移吃掉的输入（fold 后），retained 记录仍被存活 provider 引用的输入；删除时取差集。
+        Set<String> consumed = new HashSet<String>();
+        Set<String> retained = new HashSet<String>();
         for (String file : files) {
             if (!file.matches("assets/[a-z0-9_.-]+/font/[a-z0-9_./-]+\\.json")) {
                 continue;
             }
             List<Generated> generated = new ArrayList<Generated>();
+            List<String> pendingSizes = new ArrayList<String>();
+            List<String> pendingPages = new ArrayList<String>();
             String result;
             try {
                 Map<String, Object> root = readDocument(workspace, file);
@@ -65,12 +71,15 @@ final class ClassicUnicodeFonts {
                         continue;
                     }
                     Object type = provider.get("type");
+                    recordBitmapReference(provider, type, retained);
                     if (!"legacy_unicode".equals(type) && !"minecraft:legacy_unicode".equals(type)) {
                         continue;
                     }
                     // 目标按整个 providers 列表解码；任一旧 provider 不能转换，就完整保留该定义。
                     String sizes = resourcePath(provider.get("sizes"), "", "");
                     String template = requireTemplate(provider.get("template"));
+                    pendingSizes.add(UpgradeWorkspace.fold(sizes));
+                    pendingPages.addAll(templatePages(occupied, template));
                     Generated converted = encode(workspace, names, sizes, template, nextId++, budget);
                     checkTarget(workspace, occupied, resourcePath(converted.id, "", ".zip"));
                     generated.add(converted);
@@ -81,12 +90,19 @@ final class ClassicUnicodeFonts {
                     replacements.set(i, updated);
                 }
                 if (generated.isEmpty()) {
+                    // 定义未重写：旧输入仍被这个文件引用，不能删除。
+                    retained.addAll(pendingSizes);
+                    retained.addAll(pendingPages);
                     continue;
                 }
+                consumed.addAll(pendingSizes);
+                consumed.addAll(pendingPages);
                 root.put("providers", replacements);
                 result = Json.write(root) + "\n";
             } catch (IOException e) {
                 // 这里只捕获预检错误；发布失败需让工作树事务失败而不是返回不完整资源包。
+                retained.addAll(pendingSizes);
+                retained.addAll(pendingPages);
                 workspace.warn("Format 15 [" + file + "] font definition not migrated: " + e.getMessage());
                 continue;
             }
@@ -95,25 +111,75 @@ final class ClassicUnicodeFonts {
             }
             workspace.writeText(file, result);
         }
-        if (!hasBareInputs(names)) {
-            return;
-        }
-        Generated bare;
-        try {
-            if (occupied.contains(UpgradeWorkspace.fold(VANILLA + "font/default.json"))
-                    || occupied.contains(UpgradeWorkspace.fold(VANILLA + "font/uniform.json"))) {
-                throw new IOException("default/uniform font definition already exists; implicit fallback not inferred or overridden");
+        if (hasBareInputs(names)) {
+            Generated bare;
+            try {
+                if (occupied.contains(UpgradeWorkspace.fold(VANILLA + "font/default.json"))
+                        || occupied.contains(UpgradeWorkspace.fold(VANILLA + "font/uniform.json"))) {
+                    throw new IOException("default/uniform font definition already exists; implicit fallback not inferred or overridden");
+                }
+                checkTarget(workspace, occupied, FALLBACK);
+                bare = encode(workspace, names, VANILLA_SIZES, VANILLA_TEMPLATE, nextId, budget);
+                checkTarget(workspace, occupied, resourcePath(bare.id, "", ".zip"));
+            } catch (IOException e) {
+                workspace.warn("Format 15 legacy default Unicode font: retaining original files; " + e.getMessage());
+                deleteConsumedInputs(workspace, files, consumed, retained);
+                return;
             }
-            checkTarget(workspace, occupied, FALLBACK);
-            bare = encode(workspace, names, VANILLA_SIZES, VANILLA_TEMPLATE, nextId, budget);
-            checkTarget(workspace, occupied, resourcePath(bare.id, "", ".zip"));
-        } catch (IOException e) {
-            workspace.warn("Format 15 legacy default Unicode font: retaining original files; " + e.getMessage());
+            consumed.add(UpgradeWorkspace.fold(VANILLA_SIZES));
+            consumed.addAll(templatePages(occupied, VANILLA_TEMPLATE));
+            writeZip(workspace, bare);
+            String result = Json.write(Collections.singletonMap("providers", Collections.singletonList(bare.provider()))) + "\n";
+            workspace.writeNewText(FALLBACK, result);
+        }
+        deleteConsumedInputs(workspace, files, consumed, retained);
+    }
+
+    /** 列出包内实际存在的模板字形页（fold 后路径），只有这些是 legacy_unicode 真正读取过的输入。 */
+    private static List<String> templatePages(Set<String> occupied, String template) throws IOException {
+        List<String> result = new ArrayList<String>();
+        for (int page = 0; page < 256; page++) {
+            String pagePath = resourcePath(template.replace("%s", String.format(Locale.ROOT, "%02x", page)), "textures/", ".png");
+            String folded = UpgradeWorkspace.fold(pagePath);
+            if (occupied.contains(folded)) {
+                result.add(folded);
+            }
+        }
+        return result;
+    }
+
+    /** bitmap provider 的 file 字段在重写后仍然存活，它引用的贴图必须保留。 */
+    private static void recordBitmapReference(Map<String, Object> provider, Object type, Set<String> retained) {
+        if (!"bitmap".equals(type) && !"minecraft:bitmap".equals(type)) {
             return;
         }
-        writeZip(workspace, bare);
-        String result = Json.write(Collections.singletonMap("providers", Collections.singletonList(bare.provider()))) + "\n";
-        workspace.writeNewText(FALLBACK, result);
+        Object value = provider.get("file");
+        if (!(value instanceof String)) {
+            return;
+        }
+        String raw = (String) value;
+        if (!raw.endsWith(".png")) {
+            raw = raw + ".png";
+        }
+        try {
+            retained.add(UpgradeWorkspace.fold(resourcePath(raw, "textures/", ".png")));
+        } catch (IOException ignored) {
+            // 无法解析的引用不构成有效消费者。
+        }
+    }
+
+    /** 删除已被成功转换消费、且无任何存活引用的旧输入；保留仍在使用的文件与孤立 sidecar 一并清理。 */
+    private static void deleteConsumedInputs(UpgradeWorkspace workspace, List<String> files, Set<String> consumed, Set<String> retained) throws IOException {
+        for (String file : files) {
+            String folded = UpgradeWorkspace.fold(file);
+            if (!consumed.contains(folded) || retained.contains(folded)) {
+                continue;
+            }
+            workspace.deleteFile(file);
+            if (workspace.hasFile(folded + ".mcmeta")) {
+                workspace.deleteFile(folded + ".mcmeta");
+            }
+        }
     }
 
     private static Map<String, Object> readDocument(UpgradeWorkspace workspace, String file) throws IOException {
