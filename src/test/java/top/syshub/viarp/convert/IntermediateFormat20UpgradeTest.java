@@ -47,16 +47,41 @@ class IntermediateFormat20UpgradeTest {
     }
 
     @Test
-    void preservesCustomNamespaceBatTextureWithWarning() throws IOException {
+    void keepsCustomNamespaceBatTextureWithoutWarning() throws IOException {
         writeMcmeta(19);
         byte[] legacy = writeBat(BAT_CUSTOM);
 
         List<String> warnings = upgrade(20);
 
-        assertThat(warnings).hasSize(1);
-        assertThat(warnings.get(0)).contains(BAT_CUSTOM).contains("preserved");
-        // 读取方可能是未跟进重排的模组模型：自定义命名空间无法确认无用，保留并警告。
+        // 原版蝙蝠重排只定义在 minecraft 命名空间：自定义贴图不属于本次定义变更，保留且不越界警告。
+        assertThat(warnings).isEmpty();
         assertThat(readBat(BAT_CUSTOM)).isEqualTo(legacy);
+    }
+
+    @Test
+    void deletesOrphanBatSidecarWithWarning() throws IOException {
+        writeMcmeta(19);
+        writeText(BAT_META, "{}");
+
+        List<String> warnings = upgrade(20);
+
+        // 孤儿 sidecar（PNG 已缺失的残留）同样失去挂载点：删除并记录，不得静默。
+        assertThat(warnings).hasSize(1);
+        assertThat(warnings.get(0)).contains(BAT_META).contains("removed");
+        assertThat(temp.resolve(BAT_META)).doesNotExist();
+    }
+
+    @Test
+    void deletesCaseVariantVanillaBatPathAsVanilla() throws IOException {
+        writeMcmeta(19);
+        writeBat("assets/minecraft/textures/entity/Bat.png");
+
+        List<String> warnings = upgrade(20);
+
+        // 大小写变体在大小写不敏感文件系统上挡住原版读取：按原版路径删除，不发自定义保留警告。
+        assertThat(warnings).hasSize(1);
+        assertThat(warnings.get(0)).contains("removed").doesNotContain("preserved");
+        assertThat(temp.resolve("assets/minecraft/textures/entity/Bat.png")).doesNotExist();
     }
 
     private byte[] writeBat(String relative) throws IOException {

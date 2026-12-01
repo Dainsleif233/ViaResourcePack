@@ -614,29 +614,36 @@ public final class IntermediatePackUpgrades {
         }
     }
 
-    /** 旧 64×64 布局贴图在新版已无用：原版命名空间删除兜底，自定义命名空间保留并警告。 */
+    /** 1.20.3(23w43a) 重排蝙蝠模型贴图布局（64×64 → 32×32 新 UV）：仅定义在原版 minecraft 命名空间，
+     *  旧贴图在新版必然取样错位，删除并由原版默认资源兜底；自定义命名空间不属于本次定义变更，保持原样。 */
     private static void deleteBatTextures(UpgradeWorkspace workspace) throws IOException {
         String vanillaPng = VANILLA + "textures/entity/bat.png";
         String vanillaMeta = vanillaPng + ".mcmeta";
-        List<String> hits = new ArrayList<String>();
+        String pngFold = UpgradeWorkspace.fold(vanillaPng);
+        String metaFold = UpgradeWorkspace.fold(vanillaMeta);
+        String pngHit = null;
+        String metaHit = null;
         for (String file : workspace.files()) {
-            String relative = MigrationTables.assetPath(file);
-            if (relative != null && (relative.endsWith("textures/entity/bat.png")
-                    || relative.endsWith("textures/entity/bat.png.mcmeta"))) {
-                hits.add(file);
+            // 折叠后与原版完整路径精确比对（含 assets/minecraft/ 前缀）：不扫自定义命名空间，
+            // 也不误命中子目录同名文件；大小写变体在大小写不敏感文件系统上同样挡住原版读取，按原版路径一并处理。
+            String folded = UpgradeWorkspace.fold(file);
+            if (folded.equals(pngFold)) {
+                pngHit = file;
+            } else if (folded.equals(metaFold)) {
+                metaHit = file;
             }
         }
-        for (String file : hits) {
-            if (file.equals(vanillaPng) || file.equals(vanillaMeta)) {
-                workspace.deleteFile(file);
-                if (file.equals(vanillaPng)) {
-                    warn(workspace, 20, file, "vanilla re-laid the bat model texture to 32x32 with new UVs; "
-                            + "removed the incompatible old texture, vanilla default applies until it is repainted");
-                }
-            } else {
-                warn(workspace, 20, file, "vanilla re-laid the bat model texture to 32x32 with new UVs; "
-                        + "custom texture preserved, manual repaint required");
-            }
+        if (pngHit == null && metaHit == null) {
+            return;
+        }
+        // PNG 与 sidecar 成对清理：孤儿 mcmeta（PNG 已缺失的残留）同样失去挂载点，一并删除并记录。
+        warn(workspace, 20, pngHit != null ? pngHit : metaHit, "vanilla re-laid the bat model texture to 32x32 with new UVs; "
+                + "removed the incompatible old texture, vanilla default applies until it is repainted");
+        if (pngHit != null) {
+            workspace.deleteFile(pngHit);
+        }
+        if (metaHit != null) {
+            workspace.deleteFile(metaHit);
         }
     }
 
