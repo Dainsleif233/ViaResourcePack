@@ -176,7 +176,7 @@ final class ClassicFlattenUpgrade {
                     }
                     int split = line.indexOf('=');
                     if (split <= 0) {
-                        workspace.warnFormat(4, file, "Line " + lineNumber + " has no valid key-value; retaining legacy .lang and emitting only parseable lines to JSON");
+                        workspace.warnFormat(4, file, "Line " + lineNumber + " has no valid key-value; emitting only parseable lines to JSON");
                         continue;
                     }
                     String key = line.substring(0, split);
@@ -192,7 +192,7 @@ final class ClassicFlattenUpgrade {
                         continue;
                     }
                     if (entries.containsKey(mapped) && !value.equals(entries.get(mapped))) {
-                        workspace.warnFormat(4, file, "Translation key collision on line " + lineNumber + " (" + mapped + "); retaining legacy .lang and omitting conflicting entry from JSON");
+                        workspace.warnFormat(4, file, "Translation key collision on line " + lineNumber + " (" + mapped + "); omitting the conflicting entry from JSON");
                         ambiguous.add(mapped);
                         entries.remove(mapped);
                     } else {

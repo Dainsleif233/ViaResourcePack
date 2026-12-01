@@ -186,6 +186,47 @@ class ClassicFormat2UpgradeTest {
     }
 
     @Test
+    void movesArrowSidecarPairedWithTexture() throws IOException {
+        BufferedImage image = new BufferedImage(32, 32, BufferedImage.TYPE_INT_ARGB);
+        writeImage(ARROW_OLD, image);
+        writeText(ARROW_OLD + ".mcmeta", "{\"animation\":{}}");
+
+        upgrade();
+
+        assertThat(Files.exists(temp.resolve(ARROW_OLD))).isFalse();
+        assertThat(Files.exists(temp.resolve(ARROW_OLD + ".mcmeta"))).isFalse();
+        assertThat(Files.exists(temp.resolve(ARROW_NEW))).isTrue();
+        assertThat(Files.exists(temp.resolve(ARROW_NEW + ".mcmeta"))).isTrue();
+    }
+
+    @Test
+    void deletesPairedArrowSidecarWhenTargetExists() throws IOException {
+        BufferedImage img1 = new BufferedImage(32, 32, BufferedImage.TYPE_INT_ARGB);
+        BufferedImage img2 = new BufferedImage(32, 32, BufferedImage.TYPE_INT_ARGB);
+        writeImage(ARROW_OLD, img1);
+        writeText(ARROW_OLD + ".mcmeta", "{\"animation\":{}}");
+        writeImage(ARROW_NEW, img2);
+
+        upgrade();
+
+        assertThat(Files.exists(temp.resolve(ARROW_OLD))).isFalse();
+        assertThat(Files.exists(temp.resolve(ARROW_OLD + ".mcmeta"))).isFalse();
+        assertThat(Files.exists(temp.resolve(ARROW_NEW))).isTrue();
+        // 原版新路径贴图没有 sidecar，旧 sidecar 不得迁移到新路径上造成错配
+        assertThat(Files.exists(temp.resolve(ARROW_NEW + ".mcmeta"))).isFalse();
+    }
+
+    @Test
+    void warnsUnmappedLegacySoundFilesInsteadOfSilentKeep() throws IOException {
+        writeText("assets/minecraft/records/fake_disc.ogg", "dummy audio");
+
+        List<String> warnings = upgrade();
+
+        assertThat(Files.exists(temp.resolve("assets/minecraft/records/fake_disc.ogg"))).isTrue();
+        assertThat(warnings).anyMatch(w -> w.contains("records/fake_disc.ogg") && w.contains("no verified format 2 mapping"));
+    }
+
+    @Test
     void migratesLegacySoundFilesAndDeletesOld() throws IOException {
         writeText("assets/minecraft/music/calm1.ogg", "dummy audio");
 

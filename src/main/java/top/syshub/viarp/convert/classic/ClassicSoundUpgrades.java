@@ -33,8 +33,13 @@ final class ClassicSoundUpgrades {
             if (!file.startsWith(VANILLA)) {
                 continue;
             }
-            String mapped = paths.get(file.substring(VANILLA.length()));
+            String relative = file.substring(VANILLA.length());
+            String mapped = paths.get(relative);
             if (mapped == null) {
+                // 表外旧声音目录文件无法核实新版路径：保留原样并记录，避免静默滞留。
+                if (relative.startsWith("sound/") || relative.startsWith("records/") || relative.startsWith("music/")) {
+                    workspace.warnFormat(2, file, "Legacy sound path has no verified format 2 mapping; retaining original file");
+                }
                 continue;
             }
             String target = VANILLA + mapped;

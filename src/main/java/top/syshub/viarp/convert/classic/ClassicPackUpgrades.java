@@ -110,6 +110,7 @@ public final class ClassicPackUpgrades {
             case 15:
                 ClassicUnicodeFonts.apply(workspace);
                 upgradeCredits(workspace);
+                deleteLegacySmithingGui(workspace);
                 break;
             case 16:
                 Set<String> ensuredSheets = new HashSet<String>(ClassicWidgetDetails.apply(workspace));
@@ -211,25 +212,30 @@ public final class ClassicPackUpgrades {
 
     private static void upgradeArrowTextures(UpgradeWorkspace workspace) throws IOException {
         // 1.9 只换址原版 minecraft: 的箭矢贴图路径；自定义命名空间的 arrow.png 隶属其自定义实体的固定路径。
-        Set<String> files = new HashSet<String>(workspace.files());
+        // PNG 与 sidecar mcmeta 按同一单元判定，避免贴图换址后 sidecar 与新路径贴图错配。
+        String source = VANILLA + "textures/entity/arrow.png";
+        String sidecar = source + ".mcmeta";
+        String target = VANILLA + "textures/entity/projectiles/arrow.png";
+        boolean hasPng = workspace.hasFile(source);
+        boolean hasMcmeta = workspace.hasFile(sidecar);
+        if (!hasPng && !hasMcmeta) {
+            return;
+        }
         Set<String> occupied = workspace.foldedFiles();
+        if (workspace.isPresent(occupied, target) || workspace.isPresent(occupied, target + ".mcmeta")) {
+            // 新路径已被包内同名贴图占用：旧文件连同 sidecar 整体作废，由原版默认贴图兜底。
+            workspace.deleteFile(source);
+            workspace.deleteFile(sidecar);
+            return;
+        }
         Map<String, String> moves = new LinkedHashMap<String, String>();
-        for (String file : files) {
-            if (!file.equals(VANILLA + "textures/entity/arrow.png")
-                    && !file.equals(VANILLA + "textures/entity/arrow.png.mcmeta")) {
-                continue;
-            }
-            String target = file.replace("/textures/entity/arrow.", "/textures/entity/projectiles/arrow.");
-            if (workspace.isPresent(occupied, target)) {
-                workspace.deleteFile(file);
-            } else {
-                moves.put(file, target);
-                occupied.add(UpgradeWorkspace.fold(target));
-            }
+        if (hasPng) {
+            moves.put(source, target);
         }
-        if (!moves.isEmpty()) {
-            workspace.moveFiles(moves);
+        if (hasMcmeta) {
+            moves.put(sidecar, target + ".mcmeta");
         }
+        workspace.moveFiles(moves);
     }
 
     private static Map<String, String> renameEarlyTextures(UpgradeWorkspace workspace, List<String> files)
@@ -358,10 +364,39 @@ public final class ClassicPackUpgrades {
 
     private static void safeMoveFiles(UpgradeWorkspace workspace, Map<String, String> changes) throws IOException {
         Set<String> existing = workspace.foldedFiles();
+        Set<String> handled = new HashSet<String>();
         Map<String, String> actualMoves = new LinkedHashMap<String, String>();
         for (Map.Entry<String, String> entry : changes.entrySet()) {
             String source = entry.getKey();
             String target = entry.getValue();
+            if (!handled.add(source)) {
+                continue;
+            }
+            // PNG 与同名 mcmeta 成对判定：目标侧任一文件被占用即整组作废，避免贴图换址后 sidecar 与新贴图错配。
+            if (source.endsWith(".png") && changes.containsKey(source + ".mcmeta")) {
+                String sidecar = source + ".mcmeta";
+                String sidecarTarget = target + ".mcmeta";
+                handled.add(sidecar);
+                boolean hasPng = workspace.hasFile(source);
+                boolean hasMcmeta = workspace.hasFile(sidecar);
+                if (!hasPng && !hasMcmeta) {
+                    continue;
+                }
+                if (workspace.isPresent(existing, target) || workspace.isPresent(existing, sidecarTarget)) {
+                    workspace.deleteFile(source);
+                    workspace.deleteFile(sidecar);
+                    continue;
+                }
+                if (hasPng) {
+                    actualMoves.put(source, target);
+                    existing.add(UpgradeWorkspace.fold(target));
+                }
+                if (hasMcmeta) {
+                    actualMoves.put(sidecar, sidecarTarget);
+                    existing.add(UpgradeWorkspace.fold(sidecarTarget));
+                }
+                continue;
+            }
             if (!workspace.hasFile(source)) {
                 continue;
             }
@@ -516,6 +551,18 @@ public final class ClassicPackUpgrades {
         workspace.deleteFile(source + ".mcmeta");
         workspace.warnFormat(14, source, "the realms invite icon layout changed at format 14; "
                 + "removed the incompatible old texture, vanilla default applies");
+    }
+
+    /** 1.20.1(格式 15) 重设计的锻造台界面不再读取 1.19.4 引入的 legacy_smithing 大图，删除失效旧文件。 */
+    private static void deleteLegacySmithingGui(UpgradeWorkspace workspace) throws IOException {
+        String source = VANILLA + "textures/gui/container/legacy_smithing.png";
+        if (!workspace.hasFile(source)) {
+            return;
+        }
+        workspace.deleteFile(source);
+        workspace.deleteFile(source + ".mcmeta");
+        workspace.warnFormat(15, source, "the redesigned smithing screen stopped reading the legacy smithing GUI texture; "
+                + "removed the unused file");
     }
 
     private static void upgradeVillagerGui(UpgradeWorkspace workspace) throws IOException {

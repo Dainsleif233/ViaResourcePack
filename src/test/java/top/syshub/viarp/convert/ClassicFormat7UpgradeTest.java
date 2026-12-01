@@ -47,6 +47,23 @@ class ClassicFormat7UpgradeTest {
     }
 
     @Test
+    void dropsPairedTextureSidecarWhenTargetSidecarOccupied() throws IOException {
+        writeMcmeta(6);
+        BufferedImage top = new BufferedImage(16, 16, BufferedImage.TYPE_INT_ARGB);
+        fill(top, 0, 0, 16, 16, Color.GREEN.getRGB());
+        writeImage(GRASS_PATH_TOP, top);
+        writeText(GRASS_PATH_TOP + ".mcmeta", "{\"animation\":{}}");
+        // 目标侧 mcmeta 被占用：整组作废删除，不得把旧贴图迁到被 sidecar 占位的新路径上
+        writeText(DIRT_PATH_TOP + ".mcmeta", "{\"animation\":{}}");
+
+        List<String> warnings = upgrade(7);
+
+        assertThat(temp.resolve(GRASS_PATH_TOP)).doesNotExist();
+        assertThat(temp.resolve(GRASS_PATH_TOP + ".mcmeta")).doesNotExist();
+        assertThat(temp.resolve(DIRT_PATH_TOP)).doesNotExist();
+    }
+
+    @Test
     void deletesOldSquidWhenModernSquidAlreadyExists() throws IOException {
         writeMcmeta(6);
         BufferedImage oldSquid = new BufferedImage(64, 32, BufferedImage.TYPE_INT_ARGB);

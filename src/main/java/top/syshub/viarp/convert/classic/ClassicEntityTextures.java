@@ -104,11 +104,8 @@ final class ClassicEntityTextures {
             UpgradePng.writeNew(workspace.path(right), chest(sheet, size, RIGHT));
         }
         workspace.deleteFile(source);
-        if (occupied.contains(UpgradeWorkspace.fold(source + ".mcmeta"))) {
-            warn(workspace, source + ".mcmeta", "Legacy double chest sidecar retained at original path; skipped guessing animation/sampling metadata after split");
-        } else {
-            workspace.deleteFile(source + ".mcmeta");
-        }
+        // 大图已拆分为左右两半：原 sidecar 的动画/采样元数据失去挂载点，拆分产物不沿用其内容，孤儿文件直接删除。
+        workspace.deleteFile(source + ".mcmeta");
     }
 
     private static boolean canAdd(UpgradeWorkspace workspace, Set<String> occupied, String target) throws IOException {

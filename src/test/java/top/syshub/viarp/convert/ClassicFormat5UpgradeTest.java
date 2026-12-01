@@ -135,6 +135,7 @@ class ClassicFormat5UpgradeTest {
         BufferedImage dbl = new BufferedImage(128, 64, BufferedImage.TYPE_INT_ARGB);
         fill(dbl, 0, 0, 128, 64, Color.YELLOW.getRGB());
         writeImage(ENTITY + "chest/normal_double.png", dbl);
+        writeText(ENTITY + "chest/normal_double.png.mcmeta", "{\"animation\":{}}");
 
         List<String> warnings = upgrade(5);
 
@@ -142,6 +143,8 @@ class ClassicFormat5UpgradeTest {
         assertThat(temp.resolve(ENTITY + "chest/normal_left.png")).exists();
         assertThat(temp.resolve(ENTITY + "chest/normal_right.png")).exists();
         assertThat(temp.resolve(ENTITY + "chest/normal_double.png")).doesNotExist();
+        // 大图拆分后原 sidecar 失去挂载点，孤儿文件一并删除
+        assertThat(temp.resolve(ENTITY + "chest/normal_double.png.mcmeta")).doesNotExist();
     }
 
     @Test

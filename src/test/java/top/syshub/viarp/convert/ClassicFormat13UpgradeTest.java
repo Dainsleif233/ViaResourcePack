@@ -96,6 +96,21 @@ class ClassicFormat13UpgradeTest {
         assertThat(warnings).isEmpty();
     }
 
+    @Test
+    void deletesLegacySmithingGuiWhenEnteringFormat15() throws IOException {
+        BufferedImage legacyImg = new BufferedImage(176, 166, BufferedImage.TYPE_INT_ARGB);
+        legacyImg.setRGB(1, 1, 0xFF123456);
+        writeImage(SMITHING_LEGACY, legacyImg);
+
+        List<String> warnings = ResourcePackUpgrader.upgrade(
+                temp, PackInput.inspect(temp, false), PackFormat.of(15), false);
+
+        // 1.20.1 重设计的锻造台不再读取 legacy_smithing 大图，失效文件连同 sidecar 删除
+        assertThat(Files.exists(temp.resolve(SMITHING_LEGACY))).isFalse();
+        assertThat(Files.exists(temp.resolve(SMITHING_LEGACY + ".mcmeta"))).isFalse();
+        assertThat(warnings).anyMatch(w -> w.contains("legacy_smithing.png"));
+    }
+
     private void writeImage(String relative, BufferedImage image) throws IOException {
         Path target = temp.resolve(relative);
         Files.createDirectories(target.getParent());
