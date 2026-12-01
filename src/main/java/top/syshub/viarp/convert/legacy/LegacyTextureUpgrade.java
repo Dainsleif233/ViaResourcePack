@@ -111,13 +111,18 @@ public final class LegacyTextureUpgrade {
         } finally {
             image.flush();
         }
-        // 格式 1+ 不再读取图集大图：成功切片后删除，未切出的瓦片由原版默认资源兜底。
-        workspace.deleteFile(name);
         int unverified = GRID * GRID - tiles.size();
+        if (limited == 0) {
+            // 格式 1+ 不再读取图集大图：所需瓦片全部落盘后才删除，未切出的瓦片由原版默认资源兜底。
+            workspace.deleteFile(name);
+        }
         workspace.warn("Legacy atlas " + name + ": extracted " + written + " tiles, " + protectedTiles
                 + " tiles not overwritten due to explicit loose textures, sidecars, or path collisions, " + unverified
-                + " tiles have no verifiable mapping across versions (including unassigned slots); removed the original atlas image, unsplit tiles fall back to vanilla or require manual migration."
-                + (limited == 0 ? "" : " An additional " + limited + " tiles exceeded output pixel budget."));
+                + " tiles have no verifiable mapping across versions (including unassigned slots); "
+                + (limited == 0
+                        ? "removed the original atlas image, unsplit tiles fall back to vanilla or require manual migration."
+                        : "retained the original atlas image because " + limited
+                                + " tiles exceeded the output pixel budget and were not extracted."));
         workspace.warn("Legacy atlas " + name + ": procedural animations lacking complete frame strips ("
                 + (BLOCKS.equals(domain) ? "fire, water, lava, etc." : "clock, compass, etc.")
                 + ") are not reconstructed from single tiles; loose textures can still be migrated if present.");
@@ -186,6 +191,8 @@ public final class LegacyTextureUpgrade {
                 placements.add(new Placement(primary, targets.subList(1, targets.size()), legacySidecar, generated));
             }
         }
+        // 先生成 mcmeta 文本：pack.txt 在成功读取后与动画文本一并进入待删除清单。
+        String mcmeta = packMetadata(workspace, obsoleteTexts);
         workspace.moveFiles(moves);
         for (Placement placement : placements) {
             placement.write(workspace);
@@ -201,7 +208,7 @@ public final class LegacyTextureUpgrade {
         warnPaths(workspace, "No verifiable format 1 mappings, retaining legacy paths (possible mod/patch or version-specific textures)", unknown);
         warnPaths(workspace, "Vanilla migration declaration has no format 1 target, removed the unused legacy files", removed);
         warnPaths(workspace, "Preserving explicit targets or conflicting paths, not overwriting textures/sidecars", conflicts);
-        workspace.writeText("pack.mcmeta", packMetadata(workspace));
+        workspace.writeText("pack.mcmeta", mcmeta);
     }
 
     private static String metadata(UpgradeWorkspace workspace, Set<String> exact, String source, String target,
@@ -323,7 +330,7 @@ public final class LegacyTextureUpgrade {
         }
     }
 
-    private static String packMetadata(UpgradeWorkspace workspace) throws IOException {
+    private static String packMetadata(UpgradeWorkspace workspace, List<String> obsoleteTexts) throws IOException {
         String description = "Converted legacy texture pack";
         if (workspace.hasFile("pack.txt")) {
             try {
@@ -332,6 +339,7 @@ public final class LegacyTextureUpgrade {
                 if (!first.trim().isEmpty()) {
                     description = first;
                 }
+                obsoleteTexts.add("pack.txt");
             } catch (IOException e) {
                 workspace.warn("pack.txt could not be read as limited-length UTF-8; retaining original and using default description");
             }
