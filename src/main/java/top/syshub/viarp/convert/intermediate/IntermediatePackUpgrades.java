@@ -33,6 +33,10 @@ public final class IntermediatePackUpgrades {
      *  旧键必须保留，仅向新标题键派生值，删除会让按钮自定义文案静默回退原版。 */
     private static final String OPTION_LANGUAGE_KEY_18 = "options.language";
     private static final String OPTION_LANGUAGE_TITLE_KEY_18 = "options.language.title";
+    /** 1.20.3(21) 无障碍引导按钮拆键：CommonButtons.accessibility 只有 onboarding 消费方改读新键，
+     *  标题屏与选项主界面按钮仍读旧键——旧键保留，仅向新键派生值。 */
+    private static final String ACCESSIBILITY_KEY_21 = "options.accessibility";
+    private static final String ACCESSIBILITY_ONBOARDING_KEY_21 = "accessibility.onboarding.accessibility.button";
 
     private IntermediatePackUpgrades() {
     }
@@ -48,6 +52,10 @@ public final class IntermediatePackUpgrades {
             case 20:
                 // 23w43a 蝙蝠模型重做：贴图 UV 布局从 64×64 重排为 32×32，旧布局贴图必然取样错位。
                 deleteBatTextures(workspace);
+                break;
+            case 21:
+                // 23w45a (CommonButtons)：无障碍引导按钮拆读新语言键，旧键仍被标题屏/选项主界面消费。
+                deriveAccessibilityOnboardingKey21(workspace);
                 break;
             case 22:
                 // 1.20.3-pre1 (683e0e30f)：旧 grass 对应 short_grass，不是 grass_block。
@@ -592,14 +600,7 @@ public final class IntermediatePackUpgrades {
     }
 
     private static void migrateOptionLanguageKeys(UpgradeWorkspace workspace) throws IOException {
-        for (String file : workspace.files()) {
-            if (!file.startsWith("assets/") || !file.contains("/lang/") || !file.endsWith(".json")) {
-                continue;
-            }
-            Map<String, Object> root = workspace.readObject(file, "Format 18");
-            if (root == null) {
-                continue;
-            }
+        editLanguageJsons(workspace, "Format 18", root -> {
             boolean changed = false;
             for (Map.Entry<String, String> entry : OPTION_LANG_KEYS_18.entrySet()) {
                 String oldKey = entry.getKey();
@@ -617,10 +618,40 @@ public final class IntermediatePackUpgrades {
                 root.put(OPTION_LANGUAGE_TITLE_KEY_18, root.get(OPTION_LANGUAGE_KEY_18));
                 changed = true;
             }
-            if (changed) {
+            return changed;
+        });
+    }
+
+    /** 1.20.3(23w45a) 无障碍引导按钮拆键：仅 onboarding 消费方改读新键，旧键保留并向新键派生值。 */
+    private static void deriveAccessibilityOnboardingKey21(UpgradeWorkspace workspace) throws IOException {
+        editLanguageJsons(workspace, "Format 21", root -> {
+            if (root.containsKey(ACCESSIBILITY_KEY_21) && !root.containsKey(ACCESSIBILITY_ONBOARDING_KEY_21)) {
+                root.put(ACCESSIBILITY_ONBOARDING_KEY_21, root.get(ACCESSIBILITY_KEY_21));
+                return true;
+            }
+            return false;
+        });
+    }
+
+    /** 遍历语言 JSON（lang 合并是跨命名空间的聚合解析，须扫描全部命名空间的 lang 目录）；
+     *  回调返回 true 表示有改动需要回写，坏 JSON/非 UTF-8 由 readObject 警告并保留原文件。 */
+    private static void editLanguageJsons(UpgradeWorkspace workspace, String context, LanguageEdit edit) throws IOException {
+        for (String file : workspace.files()) {
+            if (!file.startsWith("assets/") || !file.contains("/lang/") || !file.endsWith(".json")) {
+                continue;
+            }
+            Map<String, Object> root = workspace.readObject(file, context);
+            if (root == null) {
+                continue;
+            }
+            if (edit.apply(root)) {
                 workspace.writeText(file, Json.write(root));
             }
         }
+    }
+
+    private interface LanguageEdit {
+        boolean apply(Map<String, Object> root);
     }
 
     /** 1.20.3(23w43a) 重排蝙蝠模型贴图布局（64×64 → 32×32 新 UV）：仅定义在原版 minecraft 命名空间，

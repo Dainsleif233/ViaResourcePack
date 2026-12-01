@@ -7,9 +7,9 @@
 **核心结论**：
 1. 本补丁的绝大多数改动属于 **1.21 实验性内容增量**——**旋风人（`Breeze`）**、**风弹（`WindCharge`）**、**试炼刷怪笼（`TrialSpawner`）**、4 种配套粒子、核心着色器 `rendertype_breeze_wind` 与调试渲染器，以及**引擎/API 重构**（`FrameType` → `AdvancementType`、假槽位绘制、拼图方块深度上限 `7 → 20`、快捷键自动保存、粒子摄像机朝向模式等）；这些对既有旧包均无迁移职责（红线 12）。
 2. 全补丁中**唯一涉及已有资产键消费变更**的是 [`CommonButtons.accessibility`](../../../refer/diff/20-21.patch#L277-L291)：当按钮不是仅图标模式（`bl == false`，用于 `AccessibilityOnboardingScreen`）时，读取的翻译键由 `options.accessibility` 改为新增键 **`accessibility.onboarding.accessibility.button`**；而 `bl == true`（`TitleScreen` 快捷按钮）与 `OptionsScreen` 仍保留读取 `options.accessibility`（**与格式 18 `options.language → options.language.title` 同属拆键派生：旧键仍存活不可删**）。
-3. **迁移实现对比**：`PackFormatHistory.FORMATS` 已包含节点 `21`，`IntermediatePackUpgrades.apply` 当前对 `case 21` 落入 `default`（空实现）：
+3. **迁移实现对比**：`PackFormatHistory.FORMATS` 已包含节点 `21`，`IntermediatePackUpgrades.apply` 的 `case 21` 现已实现拆键派生迁移：
    - 对全部新增生物/方块/粒子/着色器与引擎内部重构，**完整（遵从红线 12 无需处理）**；
-   - 对 `CommonButtons.accessibility` 的 `options.accessibility` → `accessibility.onboarding.accessibility.button` 拆键派生，当前未像格式 18 `options.language`（`c3e05f4`）那样做「保留旧键 + 无冲突派生新键」，属于一处**细微语言键迁移缺口**（视策略决定是否对齐格式 18 补齐 `case 21`）。
+   - 对 `CommonButtons.accessibility` 的 `options.accessibility` → `accessibility.onboarding.accessibility.button` 拆键，`case 21` 已对齐格式 18 `options.language`（`c3e05f4`）语义：**保留旧键 + 无冲突派生新键**（复用 `editLanguageJsons` 全命名空间语言扫描，`IntermediateFormat21UpgradeTest` 覆盖派生/并存/自定义命名空间三类用例）。
 
 ---
 
@@ -70,4 +70,4 @@
 | **格式路由节点** | 节点 `20` | 节点 `21` | `PackFormatHistory.FORMATS` 已收录 `21`，`ResourcePackUpgrader` 按节点路由进入 `IntermediatePackUpgrades` | **已覆盖** |
 | **旋风人 / 风弹 / 试炼刷怪笼 / 粒子 / 着色器** | 不存在 | 13 个新增客户端类 + 16 个关联改造类 + 38+ 新增内置资产 | 不干预，按红线 12 由原版默认资源兜底 | **完整（遵从红线 12）** |
 | **进度框架重构与 UI 交互重构** | `FrameType`、深度上限 7 | `AdvancementType`、`Optional` 背景、假槽位、深度上限 20 | 零资产路径/Schema 变更，无需迁移 | **完整（零定义变更）** |
-| **无障碍按钮拆键 `CommonButtons.accessibility`** | 全读 `options.accessibility` | 仅图标读 `options.accessibility`；引导界面的图文按钮改读 `accessibility.onboarding.accessibility.button` | `IntermediatePackUpgrades.apply` 当前无 `case 21`（落入 `default` 空分支） | **存在可选/对齐缺口**：若严格对齐格式 18 `c3e05f4` 的“保留旧键 + 派生新键”规则，应在 `case 21` 补充 `options.accessibility` → `accessibility.onboarding.accessibility.button` 的无删除派生 |
+| **无障碍按钮拆键 `CommonButtons.accessibility`** | 全读 `options.accessibility` | 仅图标读 `options.accessibility`；引导界面的图文按钮改读 `accessibility.onboarding.accessibility.button` | `case 21` `deriveAccessibilityOnboardingKey21`：保留旧键，向新键无冲突派生值（与格式 18 拆键语义一致） | **完整（B 类拆键派生已实现）** |
