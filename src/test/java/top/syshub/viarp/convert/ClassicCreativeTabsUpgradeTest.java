@@ -100,6 +100,23 @@ class ClassicCreativeTabsUpgradeTest {
         assertThat(isOpaque(result, 184 * s, 16 * s)).isFalse();
     }
 
+    @Test
+    void addsCustomNamespaceEntityTexturesToBlockAtlas() throws IOException {
+        // single 源只声明 minecraft 的完整资源 ID：自定义命名空间的同类路径不被默认图集覆盖，必须登记。
+        writeImage(createSampleTabs(1));
+        writeTexture("assets/minecraft/textures/block/stone.png");
+        writeTexture("assets/custom_mod/textures/entity/bell/bell_body.png");
+        writeText("assets/custom_mod/models/item/bell.json",
+                "{\"parent\":\"block/cube_all\",\"textures\":{\"all\":\"minecraft:block/stone\",\"layer0\":\"custom_mod:entity/bell/bell_body\"}}");
+
+        upgrade();
+
+        String atlas = Files.readString(temp.resolve("assets/minecraft/atlases/blocks.json"));
+        assertThat(atlas).contains("custom_mod:entity/bell/bell_body");
+        // 目录源按目录扫描覆盖所有命名空间，minecraft:block/stone 无需登记。
+        assertThat(atlas).doesNotContain("block/stone");
+    }
+
     private static boolean isOpaque(BufferedImage img, int x, int y) {
         return ((img.getRGB(x, y) >>> 24) & 0xFF) > 0;
     }
@@ -121,6 +138,18 @@ class ClassicCreativeTabsUpgradeTest {
             g.dispose();
         }
         return image;
+    }
+
+    private void writeTexture(String relative) throws IOException {
+        Path target = temp.resolve(relative);
+        Files.createDirectories(target.getParent());
+        UpgradePng.writeNew(target, new BufferedImage(16, 16, BufferedImage.TYPE_INT_ARGB));
+    }
+
+    private void writeText(String relative, String content) throws IOException {
+        Path target = temp.resolve(relative);
+        Files.createDirectories(target.getParent());
+        Files.writeString(target, content);
     }
 
     private void writeImage(BufferedImage image) throws IOException {

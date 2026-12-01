@@ -83,6 +83,21 @@ class ClassicFormat3UpgradeTest {
     }
 
     @Test
+    void lowercasesCustomReferenceWhenFileAlreadyLowercase() throws IOException {
+        // 大小写不敏感文件系统的打包产物：文件已小写而引用仍带大写；按折叠路径验证存在后改写引用。
+        writeImage("assets/custom_mod/textures/items/emerald.png", new BufferedImage(16, 16, BufferedImage.TYPE_INT_ARGB));
+        writeText("assets/custom_mod/models/item/Emerald.json",
+                "{\"parent\":\"item/generated\",\"textures\":{\"layer0\":\"custom_mod:items/Emerald\"}}");
+
+        upgrade();
+
+        String modelJson = new String(Files.readAllBytes(temp.resolve("assets/custom_mod/models/item/emerald.json")), StandardCharsets.UTF_8);
+        Map<String, Object> root = Json.parseObject(modelJson);
+        Map<String, Object> textures = JsonAccess.object(root.get("textures"));
+        assertThat(textures.get("layer0")).isEqualTo("custom_mod:items/emerald");
+    }
+
+    @Test
     void toleratesDuplicateCaseLocalesInPackMcmeta() throws IOException {
         writeText("pack.mcmeta", "{\"pack\":{\"pack_format\":2,\"description\":\"test\"},\"language\":{\"en_US\":{\"name\":\"English\"},\"en_us\":{\"name\":\"English\"}}}");
 

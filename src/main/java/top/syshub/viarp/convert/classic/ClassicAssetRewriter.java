@@ -111,16 +111,15 @@ final class ClassicAssetRewriter {
                                          UnaryOperator<String> translation, boolean lowercase) {
         String namespace = namespace(file);
         Map<String, Object> previousKeys = new LinkedHashMap<String, Object>(root);
-        boolean changed = lowercase && renameKeys(workspace, edge, file, root,
+        boolean changed = lowercase && renameKeys(root,
                 id -> id.matches("[A-Za-z0-9_./-]+") ? UpgradeWorkspace.fold(id) : id);
         for (Object value : root.values()) {
             Map<String, Object> event = JsonAccess.object(value);
             if (event == null) {
                 continue;
             }
-            if ("minecraft".equals(namespace)) {
-                changed |= rewriteValue(event, "subtitle", translation);
-            }
+            // subtitle 值引用的是原版声音键；键名变更需要改写所有命名空间里的引用。
+            changed |= rewriteValue(event, "subtitle", translation);
             if (lowercase && event.get("sounds") instanceof List) {
                 @SuppressWarnings("unchecked")
                 List<Object> sounds = (List<Object>) event.get("sounds");
@@ -165,8 +164,9 @@ final class ClassicAssetRewriter {
         if (parsed == null || lower.equals(id)) {
             return id;
         }
+        // 引用大小写可与包内文件不一致（大小写不敏感文件系统的打包产物）；按折叠路径验证存在性。
         if ("minecraft".equals(UpgradeWorkspace.fold(parsed.namespace))
-                || files.contains("assets/" + parsed.namespace + "/" + folder + parsed.path + suffix)) {
+                || files.contains(UpgradeWorkspace.fold("assets/" + parsed.namespace + "/" + folder + parsed.path + suffix))) {
             return lower;
         }
         workspace.warnFormat(3, id, "Custom resource reference has no verifiable path in pack; retaining original ID");
@@ -186,15 +186,15 @@ final class ClassicAssetRewriter {
         return true;
     }
 
-    static boolean renameKeys(UpgradeWorkspace workspace, int edge, String file, Map<String, Object> root,
-                              UnaryOperator<String> rewrite) {
+    /** 旧键在新版键位已无用：保留首个迁移值，删除冲突的后续旧键（与文件级判重语义一致）。 */
+    static boolean renameKeys(Map<String, Object> root, UnaryOperator<String> rewrite) {
         Map<String, Object> mapped = new LinkedHashMap<String, Object>();
         boolean changed = false;
         for (Map.Entry<String, Object> entry : root.entrySet()) {
             String key = rewrite.apply(entry.getKey());
             if (mapped.containsKey(key)) {
-                workspace.warnFormat(edge, file, "Key merge collision on " + key + "; retaining all original keys and values");
-                return false;
+                changed = true;
+                continue;
             }
             mapped.put(key, entry.getValue());
             changed |= !entry.getKey().equals(key);

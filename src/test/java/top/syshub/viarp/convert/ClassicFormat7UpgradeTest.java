@@ -9,12 +9,14 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
 
 import javax.imageio.ImageIO;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import top.syshub.viarp.json.Json;
 import top.syshub.viarp.pack.PackFormat;
 
 class ClassicFormat7UpgradeTest {
@@ -83,6 +85,37 @@ class ClassicFormat7UpgradeTest {
         assertThat(temp.resolve(DIRT_PATH_BLOCKSTATE)).exists();
         assertThat(temp.resolve(GRASS_PATH_TOP)).doesNotExist();
         assertThat(temp.resolve(DIRT_PATH_TOP)).exists();
+    }
+
+    @Test
+    void renamesVanillaKeysInCustomNamespaceLangFiles() throws IOException {
+        writeMcmeta(6);
+        // 客户端语言层合并所有命名空间的 lang 文件；自定义命名空间引用的原版键也要跟随改名。
+        writeText("assets/custom_mod/lang/en_us.json",
+                "{\"block.minecraft.grass_path\":\"Grass Path\",\"gui.custom.title\":\"Custom\"}");
+
+        upgrade(7);
+
+        Map<String, Object> lang = Json.parseObject(
+                new String(Files.readAllBytes(temp.resolve("assets/custom_mod/lang/en_us.json")), StandardCharsets.UTF_8));
+        assertThat(lang).containsEntry("block.minecraft.dirt_path", "Grass Path");
+        assertThat(lang).doesNotContainKey("block.minecraft.grass_path");
+        assertThat(lang).containsEntry("gui.custom.title", "Custom");
+    }
+
+    @Test
+    void keepsExistingNewKeyAndDropsCollidingOldKey() throws IOException {
+        writeMcmeta(6);
+        // 新键已存在时旧键在新版已无用：保留首个键位的既有值，删除冲突的旧键。
+        writeText("assets/minecraft/lang/en_us.json",
+                "{\"block.minecraft.dirt_path\":\"Dirt Path\",\"block.minecraft.grass_path\":\"Grass Path\"}");
+
+        upgrade(7);
+
+        Map<String, Object> lang = Json.parseObject(
+                new String(Files.readAllBytes(temp.resolve("assets/minecraft/lang/en_us.json")), StandardCharsets.UTF_8));
+        assertThat(lang).containsEntry("block.minecraft.dirt_path", "Dirt Path");
+        assertThat(lang).doesNotContainKey("block.minecraft.grass_path");
     }
 
     private void fill(BufferedImage image, int startX, int startY, int w, int h, int rgb) {

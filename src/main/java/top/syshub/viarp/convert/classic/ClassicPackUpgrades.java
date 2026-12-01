@@ -325,10 +325,11 @@ public final class ClassicPackUpgrades {
                 id -> ClassicAssetRewriter.replaceVanilla(id, PATH_TEXTURES),
                 id -> ClassicAssetRewriter.replaceVanilla(id, PATH_MODELS),
                 id -> PATH_LANG.getOrDefault(id, id), false);
+        // 客户端语言层合并所有命名空间的 lang 文件；引用原版键的自定义 lang 也要跟随键名变更。
         for (String file : workspace.files()) {
-            if (file.startsWith(VANILLA + "lang/") && file.endsWith(".json")) {
+            if (ClassicAssetRewriter.isAsset(file, "/lang/", ".json")) {
                 Map<String, Object> language = workspace.readObject(file, "Format 7");
-                if (language != null && ClassicAssetRewriter.renameKeys(workspace, 7, file, language,
+                if (language != null && ClassicAssetRewriter.renameKeys(language,
                         id -> PATH_LANG.getOrDefault(id, id))) {
                     workspace.writeText(file, Json.write(language));
                 }
@@ -394,7 +395,7 @@ public final class ClassicPackUpgrades {
                 if (parsed != null && id.equals(UpgradeWorkspace.fold(id))
                         && (!"minecraft".equals(parsed.namespace) || !"missingno".equals(parsed.path))
                         && existing.contains("assets/" + parsed.namespace + "/textures/" + parsed.path + ".png")
-                        && !defaultBlockAtlas(parsed.path)) {
+                        && !defaultBlockAtlas(parsed)) {
                     candidates.add(parsed.namespace + ":" + parsed.path);
                 }
                 return id;
@@ -420,9 +421,17 @@ public final class ClassicPackUpgrades {
         }
     }
 
-    private static boolean defaultBlockAtlas(String path) {
-        return path.startsWith("block/") || path.startsWith("item/") || path.startsWith("entity/conduit/")
-                || path.equals("entity/bell/bell_body") || path.equals("entity/enchanting_table_book");
+    /**
+     * 原版默认方块图集已覆盖的纹理。目录源（block/、item/）按命名空间无关的目录扫描，
+     * 覆盖所有命名空间；single 源只声明 minecraft 的完整资源 ID，自定义命名空间的同名路径不在其内。
+     */
+    private static boolean defaultBlockAtlas(ResourceId parsed) {
+        String path = parsed.path;
+        if (path.startsWith("block/") || path.startsWith("item/")) {
+            return true;
+        }
+        return "minecraft".equals(parsed.namespace) && (path.startsWith("entity/conduit/")
+                || path.equals("entity/bell/bell_body") || path.equals("entity/enchanting_table_book"));
     }
 
     private static boolean hasPackFilter(UpgradeWorkspace workspace, int edge) throws IOException {
