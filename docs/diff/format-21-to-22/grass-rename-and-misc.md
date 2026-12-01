@@ -28,19 +28,17 @@
 | 纹理 | `assets/minecraft/textures/block/grass.png` | `assets/minecraft/textures/block/short_grass.png` |
 
 `en_us.json` 核实（跨至 `26.1` JAR 均如此）：
-- `block.minecraft.grass` = `"Grass"`（`1.20.2`、`1.20.3`、`26.1` 均保留）；
+- `block.minecraft.grass` = `"Grass"`（`1.20.2`、`1.20.3`、`26.1` 均保留；注意这只是原版语言文件的历史残留——注册名改后已无任何代码读取该键，属于死键）；
 - `block.minecraft.short_grass` = `"Short Grass"`（`1.20.2` 为 `None`，自 `1.20.3` 起新增，供 `Blocks.SHORT_GRASS` 显示名称读取）。
 
 ### 1.3 `IntermediatePackUpgrades` `case 22` 实现剖析
 
-[`IntermediatePackUpgrades.java`](../../../src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java#L60-L63) 通过 [`renameVanillaResource(workspace, 22, "grass", "short_grass", true)`](../../../src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java#L145-L193) 执行迁移：
-- **已实现**：
+[`IntermediatePackUpgrades.java`](../../../src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java#L65-L69) 的 `case 22` 由 [`renameVanillaResource(workspace, 22, "grass", "short_grass", true)`](../../../src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java#L151-L174) 与 [`migrateShortGrassLanguageKey22`](../../../src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java#L689-L702) 两部分组成：
+- **资产改名与引用改写**：
   - 将 `assets/minecraft/textures/{item,block}/grass.png`（含可选 `.mcmeta`）、`models/{item,block}/grass.json` 与 `blockstates/grass.json` 改名为 `short_grass.*`；
   - 遍历全包 `assets/<ns>/models/*.json`（不含 `models/equipment/`）与 `assets/<ns>/blockstates/*.json`，重写 `parent`、`textures[*]`、`overrides[*].model`、`elements[*].faces.*.texture`、`variants.*.model` 与 `multipart[*].apply.model` 中匹配 `"item/grass"` / `"block/grass"`（及带 `"minecraft:"` 前缀形式）的引用。
-- **缺口与隐患**：
-  1. 未像格式 18 / 21 一样在 `lang/*.json` 对 `block.minecraft.grass` → `block.minecraft.short_grass` 执行「保留旧键 + 无冲突派生新键」；
-  2. `addTexturePair` 与 `workspace.moveFiles` 在目标 `short_grass` 已存在（含大小写变体或边车冲突）时直接抛出 `IOException("Pack migration path collision: ...")` 中止升级，而非保护目标并清理无用旧文件；
-  3. 仓库暂无 `case 22` 单元测试验证。
+- **双兼容包（新旧并存）处理**（共享 `planFile` / `planTexturePair` 规划，`case 24` 的 `scute → turtle_scute` 同路径受益）：目标 `short_grass.*` 已被包内同名现代资源占用（含大小写折叠）时不再抛 `IOException` 中止整包升级，而是保护目标、删除无用旧 `grass.*` 并记录 warning；贴图 PNG 与 `.mcmeta` sidecar 成对同命运（任一目标占用则成对删，不把旧 sidecar 移植到占位目标 PNG 上——动画/滤波规格无法确认一致）。引用改写不受删除影响，仍统一指向新资源 ID（命中包内现代文件或原版默认资源兜底）。
+- **语言键迁移（死键迁值删除）**：`block.minecraft.grass` → `block.minecraft.short_grass`，按格式 18 选项键的同款模式处理——旧键值迁入新键（新键已存在则只删旧键）。与本文档最初建议的「保留旧键 + 派生新键」不同：原版保留旧键只是 `en_us.json` 的历史残留，格式 22 起没有任何代码读取 `block.minecraft.grass`，保留旧键对呈现毫无贡献，按「无用即删」原则迁值后删除；两条路线对显示效果等价，删除避免了死键在包内长期堆积。
 
 ---
 

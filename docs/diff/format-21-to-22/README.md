@@ -8,7 +8,7 @@
 1. 本边界唯一的**旧资源包内容定义变更**是 **`minecraft:grass` → `minecraft:short_grass`**：`BlockColors`、`ItemColors` 与 `ItemBlockRenderTypes` 中的 `Blocks.GRASS` 全部更名为 `Blocks.SHORT_GRASS`，对应方块状态、模型、贴图由 `grass` 迁至 `short_grass`；`1.20.3` 新增语言键 `block.minecraft.short_grass`，同时仍保留 `block.minecraft.grass`（至 `26.1` 依然并存）。
 2. 本补丁体量最大（超过 1100 行）的架构重构是 **服务器资源包与世界捆绑包系统重写**：删除旧 `client.resources.DownloadedPackSource`，新建 `client.resources.server.*` 多包下载/队列/哈希缓存体系；它不改变旧资源包内容格式，但构成了 `ViaResourcePack` 自身 **1.20.3+ 服务端适配层（`loadRequestedPacks`）与 1.14.4–1.20.2 旧链路（`ServerPackShortcut`）的源码分水岭**。
 3. 其余改动为 `SystemToast.SystemToastId` 类重构、`EditBox` 文本与代理对边界修复、`EnergySwirlLayer` 回退 20→21 签名变更、`Minecraft` 断连与暂停帧清理等纯客户端内部演进，无资源包资产影响。
-4. **迁移实现对比**：`PackFormatHistory` 已包含 `22` 节点，[`IntermediatePackUpgrades`](../../../src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java#L60-L63) `case 22` 通过 `renameVanillaResource(workspace, 22, "grass", "short_grass", true)` 覆盖了主干路径与引用搬迁；但对照本仓库规范仍存在 **2 处真实代码/规则缺陷与 1 处测试空白**（见 §4）：缺少 `block.minecraft.grass → block.minecraft.short_grass` 语言键拆键派生、源/目标并存时直接抛 `IOException` 中止整包转换、以及全仓没有格式 22 单元测试。
+4. **迁移实现对比**：`PackFormatHistory` 已包含 `22` 节点，[`IntermediatePackUpgrades`](../../../src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java#L65-L69) `case 22` 通过 `renameVanillaResource(workspace, 22, "grass", "short_grass", true)` 覆盖主干路径与引用搬迁；初版文档审出的 3 项待完善点（语言键迁移、双兼容包冲突中止、测试空白）**均已实现闭环**，实现口径见 §4。
 
 ---
 
@@ -39,9 +39,9 @@
   - `assets/minecraft/textures/block/grass.png` → `short_grass.png`
   - JSON 内部引用同步从 `"minecraft:block/grass"` 改为 `"minecraft:block/short_grass"`（`models/item/grass.json` 原样引用纹理槽 `"layer0": "minecraft:block/grass"`，不指向独立的 `textures/item/grass.png`）。
 - **语言键实证**（`1.20.2` / `1.20.3` / `26.1` `en_us.json`）：
-  - `block.minecraft.grass`（`"Grass"`）：在 `1.20.2`、`1.20.3` 乃至 `26.1` 中均**依然保留**（不能作为死键删除）；
+  - `block.minecraft.grass`（`"Grass"`）：在 `1.20.2`、`1.20.3` 乃至 `26.1` 中均**依然保留**（注意：这只是原版语言文件的历史残留，注册名变更后已无任何代码读取该键）；
   - `block.minecraft.short_grass`（`"Short Grass"`）：`1.20.2` 不存在，自 `1.20.3` 起新增并作为 `Blocks.SHORT_GRASS` 的显示名称键；
-  - 属于与格式 18 `options.language`、格式 21 `options.accessibility` 完全同构的**拆键派生**：应保留 `block.minecraft.grass`，并在 `block.minecraft.short_grass` 不存在时复制旧值过去。
+  - 迁移口径：与格式 18 `options.language` 的既有行为一致，按**死键迁值删除**处理——旧键值迁入新键（新键已存在则只删旧键）。最初文档建议的「保留旧键 + 派生新键」已修正：保留一个无消费方的死键对呈现毫无贡献，仅造成死键堆积。
 
 ### 2.2 A/C 类：客户端下载缓存与内部重构（无需旧资源包资产迁移）
 
@@ -64,17 +64,19 @@
 | 差异项 | 格式 21 (`23w46a`) | 格式 22 (`1.20.3-pre1`) | ViaResourcePack 当前实现 | 评估 |
 | :--- | :--- | :--- | :--- | :--- |
 | **格式路由节点** | 节点 `21` | 节点 `22` | `PackFormatHistory.FORMATS` 已含 `22`，严格逐级进入 `case 22` | **已覆盖** |
-| **`grass` 资产路径与模型/状态引用** | `grass.json` / `grass.png` | `short_grass.json` / `short_grass.png` | `renameVanillaResource(workspace, 22, "grass", "short_grass", true)` 移动四类文件与可选 `item/grass.png` 并改写模型/状态引用 | **主干已实现，存在冲突崩溃隐患（缺陷 ②）** |
-| **`grass` 翻译键** | `block.minecraft.grass` | 保留 `block.minecraft.grass`，方块改读新增键 `block.minecraft.short_grass` | 当前未迁移 `lang/*.json` 中的 `block.minecraft.grass` | **缺失（缺口 ①）** |
+| **`grass` 资产路径与模型/状态引用** | `grass.json` / `grass.png` | `short_grass.json` / `short_grass.png` | `renameVanillaResource(workspace, 22, "grass", "short_grass", true)` 经 `planFile` / `planTexturePair` 规划移动四类文件与可选 `item/grass.png`（含 sidecar）并改写模型/状态引用；目标被占用时保新删旧 | **完整（含双兼容包处理，原缺陷 ② 已修复）** |
+| **`grass` 翻译键** | `block.minecraft.grass` | 保留 `block.minecraft.grass`，方块改读新增键 `block.minecraft.short_grass` | `migrateShortGrassLanguageKey22` 经 `editLanguageJsons` 将旧键值迁入新键并删除旧键（死键迁值删除） | **完整（原缺口 ① 已实现，口径与格式 18 一致）** |
 | **服务器包 / 下载缓存重写** | 旧 `server-resource-packs/` | `downloads/` + `ServerPackManager` + `loadRequestedPacks(List<IdAndPath>)` | `1.20.3+` 适配器已切换为 `DownloadedPackSourceMixin` 拦截 `loadRequestedPacks`，无需资产转换 | **完整（适配层已对应重构）** |
 | **Toast / EditBox / EnergySwirlLayer** | 旧实现 | 类重构 / 代理对修复 / 签名回退 | 引擎内部，无资产影响 | **无需迁移** |
 
-### 当前 `case 22`（`renameVanillaResource`）的 3 项待完善点
+### 初版审出的 3 项待完善点（已全部闭环）
 
-1. **缺口 ① — 漏做 `block.minecraft.grass` → `block.minecraft.short_grass` 语言键拆键派生**：
-   - 格式 22 起 `Blocks.SHORT_GRASS` 消费 `block.minecraft.short_grass`，但 `block.minecraft.grass` 在 `1.20.3`–`26.1` 仍保留；旧语言包（或经 Classic 4→7 迁移过来的包）若定制了 `block.minecraft.grass`，进入格式 22+ 后方块显示名称会静默回退原版 `"Short Grass"`。应按格式 18 / 21 同构方案在 `case 22` 中借助 `editLanguageJsons` 保留 `block.minecraft.grass` 并无冲突派生 `block.minecraft.short_grass`。
-2. **缺陷 ② — 目标 `short_grass` 已存在或 sidecar 冲突时直接抛 `IOException` 中止整包转换**（[`IntermediatePackUpgrades.java#L145-L193`](../../../src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java#L145-L193)）：
-   - `renameVanillaResource` 把贴图/模型/blockstate 直接放进 `workspace.moveFiles(files)`，而 [`UpgradeWorkspace.moveFiles`](../../../src/main/java/top/syshub/viarp/convert/UpgradeWorkspace.java#L118-L122) 一旦遇到目标已存在（或仅大小写不同的占用、或 `addTexturePair` 检查 sidecar 单边占用）就会直接抛 `IOException("Pack migration path collision: ...")` 使整包迁移失败；
-   - 若旧包已经同时携带了 `short_grass` 与历史兼容的 `grass`（如双版本混合包），按仓库 `17d10b4`/`d49aefb` 的既定原则应当**保护已存在的 `short_grass` 现代目标并清理无用旧 `grass.*`**（及配对 sidecar），而不是炸毁整包转换。*(同用 `renameVanillaResource` 的 `case 24` `scute → turtle_scute` 也共用此路径。)*
-3. **空白 ③ — 尚无任何针对格式 22 的单元测试**：
-   - 目前 `src/test/` 下不存在覆盖 `case 22` / `short_grass`（乃至 `renameVanillaResource`）的测试类，建议补建 `IntermediateFormat22UpgradeTest`。
+1. **缺口 ① — 语言键迁移**（已实现，口径修正为死键迁值删除）：
+   - `case 22` 新增 [`migrateShortGrassLanguageKey22`](../../../src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java#L689-L702)：经 `editLanguageJsons` 遍历全部命名空间语言文件，`block.minecraft.grass` 存在则迁值到 `block.minecraft.short_grass`（新键已存在则只删旧键）。与初版建议的「保留旧键 + 派生」不同——原版保留旧键只是 `en_us.json` 残留，格式 22 起无任何消费方，迁值删除与保留派生对显示效果等价，且不会在包内堆积死键。
+2. **缺陷 ② — 双兼容包冲突中止整包转换**（已修复，保新删旧）：
+   - [`renameVanillaResource`](../../../src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java#L151-L174) 重写为 `planFile` / `planTexturePair` 规划：目标空闲才进入 `moveFiles`；目标被包内同名现代资源占用（含大小写折叠）时删除无用旧文件并记录 warning，不再抛 `IOException` 中止升级；
+   - 贴图 PNG 与 `.mcmeta` sidecar **成对同命运**：任一目标被占用则成对删除，不把旧 sidecar 移植到占位目标 PNG 上（动画/滤波规格无法确认一致）；引用改写不受删除影响，统一指向新资源 ID（命中包内现代文件或原版默认资源兜底）；
+   - 共用 [`renameVanillaResource`](../../../src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java#L151-L174) 的 `case 24` `scute → turtle_scute` 同步受益。
+3. **空白 ③ — 单元测试**（已补齐）：
+   - [`IntermediateFormat22UpgradeTest`](../../../src/test/java/top/syshub/viarp/convert/IntermediateFormat22UpgradeTest.java)：3 用例覆盖「全量改名 + 引用改写 + 死键迁移」「双兼容包保新删旧 + 陈旧引用改写」「自定义命名空间不触碰但跨命名空间引用/语言迁移生效」；
+   - [`IntermediateFormat24UpgradeTest`](../../../src/test/java/top/syshub/viarp/convert/IntermediateFormat24UpgradeTest.java)：2 用例锁定共享路径——`scute` 双并存不冲突删旧保新、目标空闲正常改名。

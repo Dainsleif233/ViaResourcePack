@@ -37,6 +37,11 @@ public final class IntermediatePackUpgrades {
      *  标题屏与选项主界面按钮仍读旧键——旧键保留，仅向新键派生值。 */
     private static final String ACCESSIBILITY_KEY_21 = "options.accessibility";
     private static final String ACCESSIBILITY_ONBOARDING_KEY_21 = "accessibility.onboarding.accessibility.button";
+    /** 1.20.3(22) grass 改注册 ID 为 short_grass：方块与物品的 descriptionId 随注册名变为新键，
+     *  旧键 block.minecraft.grass 在 22+ 无任何消费方（原版 lang 文件中的残留不构成读取），
+     *  按死键迁值删除，自定义显示名转投新键继续生效。 */
+    private static final String GRASS_BLOCK_KEY_22 = "block.minecraft.grass";
+    private static final String SHORT_GRASS_BLOCK_KEY_22 = "block.minecraft.short_grass";
 
     private IntermediatePackUpgrades() {
     }
@@ -60,6 +65,7 @@ public final class IntermediatePackUpgrades {
             case 22:
                 // 1.20.3-pre1 (683e0e30f)：旧 grass 对应 short_grass，不是 grass_block。
                 renameVanillaResource(workspace, 22, "grass", "short_grass", true);
+                migrateShortGrassLanguageKey22(workspace);
                 break;
             case 24:
                 // 24w03a (07a9fef3a)：旧海龟鳞甲改 ID；与新增的 armadillo_scute 无关。
@@ -150,16 +156,61 @@ public final class IntermediatePackUpgrades {
             names.put("block/" + from, "block/" + to);
         }
         Set<String> occupied = occupiedFiles(workspace);
-        Map<String, String> files = new LinkedHashMap<String, String>();
+        Map<String, String> moves = new LinkedHashMap<String, String>();
         for (Map.Entry<String, String> name : names.entrySet()) {
-            addTexturePair(workspace, occupied, files, name.getKey(), name.getValue());
-            files.put(VANILLA + "models/" + name.getKey() + ".json", VANILLA + "models/" + name.getValue() + ".json");
+            planTexturePair(workspace, occupied, moves, format, name.getKey(), name.getValue());
+            planFile(workspace, occupied, moves, format, VANILLA + "models/" + name.getKey() + ".json",
+                    VANILLA + "models/" + name.getValue() + ".json");
         }
         if (block) {
-            files.put(VANILLA + "blockstates/" + from + ".json", VANILLA + "blockstates/" + to + ".json");
+            planFile(workspace, occupied, moves, format, VANILLA + "blockstates/" + from + ".json",
+                    VANILLA + "blockstates/" + to + ".json");
         }
-        workspace.moveFiles(files);
+        workspace.moveFiles(moves);
         rewriteModelReferences(workspace, format, names, names);
+    }
+
+    /** 旧→新单文件重命名：目标已被包内同名现代资源占用（含大小写折叠与目录占位）时，旧文件在新版
+     *  已失去读取路径，按「无用即删」移除并记录，不再让迁移路径冲突中止整包升级；目标空闲则正常移动。
+     *  引用改写不受删除影响，仍统一指向新资源 ID（命中包内现代文件或原版默认资源）。 */
+    private static void planFile(UpgradeWorkspace workspace, Set<String> occupied, Map<String, String> moves,
+                                 int format, String from, String to) throws IOException {
+        if (!workspace.hasFile(from)) {
+            return;
+        }
+        if (occupied(workspace, occupied, to)) {
+            warn(workspace, format, from, "modern target resource already exists in the pack; obsolete source removed");
+            workspace.deleteFile(from);
+            return;
+        }
+        moves.put(from, to);
+    }
+
+    /** 旧→新贴图对（PNG 与 .mcmeta sidecar 成对同命运）：两侧目标都空闲才成对移动；任一目标被占用
+     *  说明包内已提供现代贴图，旧贴图成对删除并记录——旧 sidecar 与占位目标 PNG 的动画/滤波规格无法
+     *  确认一致，不做移植，避免把旧贴图的 sidecar 拼到作者自选的新 PNG 上。 */
+    private static void planTexturePair(UpgradeWorkspace workspace, Set<String> occupied, Map<String, String> moves,
+                                        int format, String oldId, String newId) throws IOException {
+        String from = VANILLA + "textures/" + oldId + ".png";
+        String to = VANILLA + "textures/" + newId + ".png";
+        boolean png = workspace.hasFile(from);
+        boolean meta = workspace.hasFile(from + ".mcmeta");
+        if (!png && !meta) {
+            return;
+        }
+        if (occupied(workspace, occupied, to) || occupied(workspace, occupied, to + ".mcmeta")) {
+            warn(workspace, format, png ? from : from + ".mcmeta",
+                    "modern target texture already exists in the pack; obsolete texture pair removed");
+            if (png) {
+                workspace.deleteFile(from);
+            }
+            if (meta) {
+                workspace.deleteFile(from + ".mcmeta");
+            }
+            return;
+        }
+        moves.put(from, to);
+        moves.put(from + ".mcmeta", to + ".mcmeta");
     }
 
     private static void moveTexturePairs(UpgradeWorkspace workspace, int format, String[][] pairs) throws IOException {
@@ -630,6 +681,21 @@ public final class IntermediatePackUpgrades {
                 return true;
             }
             return false;
+        });
+    }
+
+    /** 1.20.3(22) 草丛拆键：注册 ID 改为 short_grass 后方块与物品读 block.minecraft.short_grass，
+     *  旧键无消费方（原版 lang 残留保留不构成读取），按死键迁值删除；目标键已存在则只删旧键。 */
+    private static void migrateShortGrassLanguageKey22(UpgradeWorkspace workspace) throws IOException {
+        editLanguageJsons(workspace, "Format 22", root -> {
+            if (!root.containsKey(GRASS_BLOCK_KEY_22)) {
+                return false;
+            }
+            Object value = root.remove(GRASS_BLOCK_KEY_22);
+            if (!root.containsKey(SHORT_GRASS_BLOCK_KEY_22)) {
+                root.put(SHORT_GRASS_BLOCK_KEY_22, value);
+            }
+            return true;
         });
     }
 
