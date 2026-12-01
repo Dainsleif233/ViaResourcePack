@@ -111,10 +111,12 @@ public final class LegacyTextureUpgrade {
         } finally {
             image.flush();
         }
+        // 格式 1+ 不再读取图集大图：成功切片后删除，未切出的瓦片由原版默认资源兜底。
+        workspace.deleteFile(name);
         int unverified = GRID * GRID - tiles.size();
         workspace.warn("Legacy atlas " + name + ": extracted " + written + " tiles, " + protectedTiles
                 + " tiles not overwritten due to explicit loose textures, sidecars, or path collisions, " + unverified
-                + " tiles have no verifiable mapping across versions (including unassigned slots); original image preserved, unsplit tiles fall back to vanilla or require manual migration."
+                + " tiles have no verifiable mapping across versions (including unassigned slots); removed the original atlas image, unsplit tiles fall back to vanilla or require manual migration."
                 + (limited == 0 ? "" : " An additional " + limited + " tiles exceeded output pixel budget."));
         workspace.warn("Legacy atlas " + name + ": procedural animations lacking complete frame strips ("
                 + (BLOCKS.equals(domain) ? "fire, water, lava, etc." : "clock, compass, etc.")
@@ -135,6 +137,7 @@ public final class LegacyTextureUpgrade {
         List<String> unknown = new ArrayList<String>();
         List<String> removed = new ArrayList<String>();
         List<String> conflicts = new ArrayList<String>();
+        List<String> obsoleteTexts = new ArrayList<String>();
         for (String source : files) {
             List<String> declaredTargets = Rules.PATHS.get(source);
             if (declaredTargets == null) {
@@ -164,7 +167,7 @@ public final class LegacyTextureUpgrade {
             if (targets.isEmpty()) {
                 continue;
             }
-            String generated = png ? metadata(workspace, exact, source, targets.get(0), legacySidecar) : null;
+            String generated = png ? metadata(workspace, exact, source, targets.get(0), legacySidecar, obsoleteTexts) : null;
             if (png && targets.size() > 1) {
                 limitCopies(workspace, budget, source, targets, legacySidecar, generated);
             }
@@ -187,18 +190,27 @@ public final class LegacyTextureUpgrade {
         for (Placement placement : placements) {
             placement.write(workspace);
         }
+        // 无目标的声明文件与已消费的旧版动画文本在新版均无读取方：删除，交由警告记录去向。
+        for (String source : removed) {
+            workspace.deleteFile(source);
+            workspace.deleteFile(source + ".mcmeta");
+        }
+        for (String text : obsoleteTexts) {
+            workspace.deleteFile(text);
+        }
         warnPaths(workspace, "No verifiable format 1 mappings, retaining legacy paths (possible mod/patch or version-specific textures)", unknown);
-        warnPaths(workspace, "Vanilla migration declaration has no format 1 target, retaining legacy paths for manual adjustment", removed);
+        warnPaths(workspace, "Vanilla migration declaration has no format 1 target, removed the unused legacy files", removed);
         warnPaths(workspace, "Preserving explicit targets or conflicting paths, not overwriting textures/sidecars", conflicts);
         workspace.writeText("pack.mcmeta", packMetadata(workspace));
     }
 
-    private static String metadata(UpgradeWorkspace workspace, Set<String> exact,
-                                   String source, String target, boolean legacySidecar) throws IOException {
+    private static String metadata(UpgradeWorkspace workspace, Set<String> exact, String source, String target,
+                                   boolean legacySidecar, List<String> obsoleteTexts) throws IOException {
         String textFile = replacePngExtension(source, ".txt");
         if (legacySidecar) {
             if (inLooseDomain(source) && exact.contains(textFile)) {
-                workspace.warn("Legacy animation " + textFile + " preserved as text; explicit sidecar " + source + ".mcmeta takes precedence");
+                workspace.warn("Legacy animation " + textFile + " removed; explicit sidecar " + source + ".mcmeta takes precedence");
+                obsoleteTexts.add(textFile);
             }
             return null;
         }
@@ -208,8 +220,11 @@ public final class LegacyTextureUpgrade {
         }
         try {
             Png png = UpgradePng.dimensions(workspace.path(source));
-            return animationMetadata(source, png, readUtf8(workspace.path(textFile)));
+            String generated = animationMetadata(source, png, readUtf8(workspace.path(textFile)));
+            obsoleteTexts.add(textFile);
+            return generated;
         } catch (IOException e) {
+            // 生成失败时文本是帧序列的唯一记录：保留原文并警告。
             workspace.warn("Legacy animation " + textFile + " did not generate sidecar, preserving original text: " + e.getMessage());
             return null;
         }

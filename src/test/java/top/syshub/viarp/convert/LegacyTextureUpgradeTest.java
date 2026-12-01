@@ -31,6 +31,12 @@ class LegacyTextureUpgradeTest {
         ImageIO.write(terrain, "png", temp.resolve("terrain.png").toFile());
         Files.writeString(temp.resolve("pack.txt"), "Classic test pack");
 
+        // TSV 声明无格式 1 目标的文件：迁移时应删除并警告。
+        Files.createDirectories(temp.resolve("mob"));
+        BufferedImage villager = new BufferedImage(16, 16, BufferedImage.TYPE_INT_ARGB);
+        fillTile(villager, 0, 0, 0xFFAA0000);
+        ImageIO.write(villager, "png", temp.resolve("mob/villager.png").toFile());
+
         // Loose override for stone must win over terrain.png tile (1, 0)
         Path blocksDir = temp.resolve("textures/blocks");
         Files.createDirectories(blocksDir);
@@ -60,6 +66,13 @@ class LegacyTextureUpgradeTest {
         assertThat(Files.isRegularFile(dirtMcmeta)).isTrue();
         Map<String, Object> anim = Json.parseObject(Files.readString(dirtMcmeta));
         assertThat(anim).containsKey("animation");
+
+        // 图集大图、已消费的 .txt 帧序列规格与无目标声明文件在新版均无读取方：删除。
+        assertThat(temp.resolve("terrain.png")).doesNotExist();
+        assertThat(blocksDir.resolve("dirt.txt")).doesNotExist();
+        assertThat(temp.resolve("mob/villager.png")).doesNotExist();
+        assertThat(warnings).anyMatch(w -> w.contains("mob/villager.png") && w.contains("removed"));
+        assertThat(warnings).anyMatch(w -> w.contains("terrain.png") && w.contains("removed the original atlas image"));
 
         // pack.mcmeta generated from pack.txt with format 4
         Map<String, Object> meta = Json.parseObject(Files.readString(temp.resolve("pack.mcmeta")));
