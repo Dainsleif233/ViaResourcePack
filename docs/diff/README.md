@@ -23,6 +23,7 @@
 | `16 → 17` | `refer/diff/23w31a@mojmap..23w32a@mojmap.patch` | [format-16-to-17/README.md](format-16-to-17/README.md) | 已建立 |
 | `18 → 19` | `refer/diff/18-19.patch` | [format-18-to-19/README.md](format-18-to-19/README.md) | 已建立 |
 | `19 → 20` | `refer/diff/19-20.patch` | [format-19-to-20/README.md](format-19-to-20/README.md) | 已建立 |
+| `20 → 21` | `refer/diff/20-21.patch` | [format-20-to-21/README.md](format-20-to-21/README.md) | 已建立 |
 
 ## 阅读约定
 
