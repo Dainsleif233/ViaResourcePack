@@ -25,10 +25,14 @@ public final class IntermediatePackUpgrades {
 
     private static final String VANILLA = UpgradeWorkspace.VANILLA;
     private static final String GUI = VANILLA + "textures/gui/";
+    /** 1.20.2(18) 真死键：vanilla 各处统一去掉 .title 后缀，旧键不再被任何界面读取，迁值后删除。 */
     private static final Map<String, String> OPTION_LANG_KEYS_18 = MigrationTables.pairs(
             "options.accessibility.title", "options.accessibility",
-            "options.chat.title", "options.chat",
-            "options.language", "options.language.title");
+            "options.chat.title", "options.chat");
+    /** options.language 不是死键：18 只把语言选择界面标题拆到 .title，选项主界面按钮仍读旧键——
+     *  旧键必须保留，仅向新标题键派生值，删除会让按钮自定义文案静默回退原版。 */
+    private static final String OPTION_LANGUAGE_KEY_18 = "options.language";
+    private static final String OPTION_LANGUAGE_TITLE_KEY_18 = "options.language.title";
 
     private IntermediatePackUpgrades() {
     }
@@ -607,6 +611,11 @@ public final class IntermediatePackUpgrades {
                     }
                     changed = true;
                 }
+            }
+            // 拆键派生：options.language 仍被按钮消费，只补 .title 标题键，两键并存。
+            if (root.containsKey(OPTION_LANGUAGE_KEY_18) && !root.containsKey(OPTION_LANGUAGE_TITLE_KEY_18)) {
+                root.put(OPTION_LANGUAGE_TITLE_KEY_18, root.get(OPTION_LANGUAGE_KEY_18));
+                changed = true;
             }
             if (changed) {
                 workspace.writeText(file, Json.write(root));

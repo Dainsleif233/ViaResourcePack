@@ -43,7 +43,8 @@ class IntermediateFormat18UpgradeTest {
         assertThat(lang).containsEntry("menu.quit", "Quit Game");
         assertThat(lang).doesNotContainKey("options.accessibility.title");
         assertThat(lang).doesNotContainKey("options.chat.title");
-        assertThat(lang).doesNotContainKey("options.language");
+        // options.language 仍被选项主界面语言按钮读取（18 只拆走标题消费方）：旧键保留不删。
+        assertThat(lang).containsEntry("options.language", "Language...");
     }
 
     @Test
@@ -63,7 +64,8 @@ class IntermediateFormat18UpgradeTest {
         assertThat(lang).containsEntry("options.accessibility", "Modern Accessibility");
         assertThat(lang).containsEntry("options.language.title", "Modern Language Title");
         assertThat(lang).doesNotContainKey("options.accessibility.title");
-        assertThat(lang).doesNotContainKey("options.language");
+        // 两键并存时各自保留：按钮读旧键、标题读新键，互不覆盖互不删除。
+        assertThat(lang).containsEntry("options.language", "Old Language");
     }
 
     @Test

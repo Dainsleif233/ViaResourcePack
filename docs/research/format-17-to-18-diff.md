@@ -37,7 +37,7 @@
 | `CommonButtons.java` | `Component.translatable("options.accessibility.title")` | `Component.translatable("options.accessibility")` | 键名重命名 | 欢迎界面快捷无障碍按钮。旧包若提供带 `.title` 的自定义翻译将无法匹配。 |
 | `OptionsScreen.java` | `Component.translatable("options.accessibility.title")` | `Component.translatable("options.accessibility")` | 键名重命名 | 选项主屏无障碍按钮。统一移除了顶级入口按钮的 `.title` 后缀。 |
 | `OptionsScreen.java` | `Component.translatable("options.chat.title")` | `Component.translatable("options.chat")` | 键名重命名 | 选项主屏聊天设置按钮。同上，统一改为基础键名。 |
-| `LanguageSelectScreen.java` | `Component.translatable("options.language")` | `Component.translatable("options.language.title")` | 键名重命名 | 语言选择子界面标题。将子界面的 Screen Title 规范为 `.title` 后缀，避免与主屏按钮混淆。 |
+| `LanguageSelectScreen.java` | `Component.translatable("options.language")` | `Component.translatable("options.language.title")` | 键名重命名 | 语言选择子界面标题。将子界面的 Screen Title 规范为 `.title` 后缀，避免与主屏按钮混淆。**注意**：本 patch 未改动 `OptionsScreen.LANGUAGE`——选项主界面语言按钮仍读 `options.language`，该旧键在格式 18 依然存活，不能删除。 |
 | `VideoSettingsScreen.java` | `Component.literal(monitor.getMode(n).toString())` | `Component.translatable("options.fullscreen.entry", ...)` | 格式化文本替换为本地化键 | 全屏分辨率显示改为本地化键，接受 4 个参数（宽、高、刷新率、色深）。 |
 | `CommandSuggestions.java` / `Screen.java` | `Component.translatable("narration.component_list.usage")` | `narration.suggestion.usage.{cycle,fill}.{hidable,fixed}`（共 4 组） | 新增旁白本地化键 | 针对命令建议列表细化了 4 种无障碍语音播报文案（修复 MC-264759）。 |
 
@@ -133,4 +133,6 @@ graph TD
   - **GUI 纹理与精灵切片**：**由 16 / 17 逐级节点完整承接**（18 节点保持职责纯粹）。
   - **语言本地化键**：**已落地实现**（已支持 `options.accessibility`、`options.chat`、`options.language.title` 的平滑迁移与旧无用键清理）。
 * **实现方案**：
-  在 `IntermediatePackUpgrades.case 18` 中调用 `migrateOptionLanguageKeys(workspace)`，对全包 `assets/*/lang/*.json` 执行键名迁移；目标现代键已存在时保留目标键并清理旧键，目标键不存在时迁移原值并清理旧键，彻底消除旧版自定义语言包进入 1.20.2 后的静默回退。
+  在 `IntermediatePackUpgrades.case 18` 中调用 `migrateOptionLanguageKeys(workspace)`，对全包 `assets/*/lang/*.json` 按键的消费方事实区分两种处置：
+  - **真死键（迁值后删除）**：`options.accessibility.title`→`options.accessibility`、`options.chat.title`→`options.chat`——vanilla 各处统一去 `.title` 后缀，旧键不再被任何界面读取；目标现代键已存在时保留目标键并清理旧键，不存在时迁移原值并清理旧键。
+  - **拆键派生（旧键保留）**：`options.language`→`options.language.title` 仅是标题消费方拆出，选项主界面语言按钮仍读旧键——旧键必须保留，仅在 `.title` 不存在时用旧值派生标题键，删除旧键会让按钮自定义文案静默回退原版。
