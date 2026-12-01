@@ -138,6 +138,8 @@ refer/             gitignore 的参考资料（原版资源包加载调用链）
 
 ## 版本控制
 - **没有明确指令不要 `git commit` / `git push`。**
+- 「提交」只覆盖用户下达指令**当时已存在**的改动；该指令之后产生的新变动保持未提交状态，
+  等待下一次明确指令，不要顺手提交。
 - 提交信息规范：`<type>(<scope>): <中文摘要>`，scope 用英文模块名
   （`build`/`convert`/`cache`/`adapters`/`docs`/…），summary 用中文。
 - 提交前先 `git log --oneline -20` 确认既有风格。

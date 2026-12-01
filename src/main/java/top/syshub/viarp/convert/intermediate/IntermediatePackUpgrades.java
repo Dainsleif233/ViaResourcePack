@@ -41,6 +41,10 @@ public final class IntermediatePackUpgrades {
             case 18:
                 migrateOptionLanguageKeys(workspace);
                 break;
+            case 20:
+                // 23w43a 蝙蝠模型重做：贴图 UV 布局从 64×64 重排为 32×32，旧布局贴图必然取样错位。
+                deleteBatTextures(workspace);
+                break;
             case 22:
                 // 1.20.3-pre1 (683e0e30f)：旧 grass 对应 short_grass，不是 grass_block。
                 renameVanillaResource(workspace, 22, "grass", "short_grass", true);
@@ -606,6 +610,32 @@ public final class IntermediatePackUpgrades {
             }
             if (changed) {
                 workspace.writeText(file, Json.write(root));
+            }
+        }
+    }
+
+    /** 旧 64×64 布局贴图在新版已无用：原版命名空间删除兜底，自定义命名空间保留并警告。 */
+    private static void deleteBatTextures(UpgradeWorkspace workspace) throws IOException {
+        String vanillaPng = VANILLA + "textures/entity/bat.png";
+        String vanillaMeta = vanillaPng + ".mcmeta";
+        List<String> hits = new ArrayList<String>();
+        for (String file : workspace.files()) {
+            String relative = MigrationTables.assetPath(file);
+            if (relative != null && (relative.endsWith("textures/entity/bat.png")
+                    || relative.endsWith("textures/entity/bat.png.mcmeta"))) {
+                hits.add(file);
+            }
+        }
+        for (String file : hits) {
+            if (file.equals(vanillaPng) || file.equals(vanillaMeta)) {
+                workspace.deleteFile(file);
+                if (file.equals(vanillaPng)) {
+                    warn(workspace, 20, file, "vanilla re-laid the bat model texture to 32x32 with new UVs; "
+                            + "removed the incompatible old texture, vanilla default applies until it is repainted");
+                }
+            } else {
+                warn(workspace, 20, file, "vanilla re-laid the bat model texture to 32x32 with new UVs; "
+                        + "custom texture preserved, manual repaint required");
             }
         }
     }
