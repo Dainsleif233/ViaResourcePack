@@ -90,7 +90,7 @@
 | 6 | `ClassicPackUpgrades.java:97` → `ClassicWallUpgrade` | **已实现迁移**：`multipart` 的 `north/east/south/west` 里 `true`→`low|tall`、`false`→`none`，`up` 不动；`variants` 键不支持并集，旧布尔条件拆成 `low`/`tall` 两条变体。取值未知或结构不可解析时保留原文件并警告 |
 | 8 | `:104-106` | **A 类空 case**，注释写明「inventory.png 新增窄布局药效底板，属 A 类单纯新增贴图；旧包缺失时自然回退，无需迁移」。已移除旧警告 |
 | 9 | `:107-109` | **A 类空 case**，注释写明「filter 是可选新增的元数据，属 A 类单纯新增；没有旧资源需要据此移动」 |
-| 14 | `:121-124` → `ClassicLogoUpgrade` | **已实现迁移**：主菜单 Logo 与副标题按原版中心对齐规则实现 1:1 无重采样对称自动裁切（左右各取一半宽度 128s）与高清倍率自适应，联动生成 Minceraft 彩蛋与 edition.png 居中；仅保留 `assets/realms/textures/gui/realms/invite_icon.png` 警告 |
+| 14 | `:121-124` → `ClassicLogoUpgrade` | **已实现迁移**：主菜单 Logo 与副标题按原版中心对齐规则实现 1:1 无重采样对称自动裁切（左右各取一半宽度 128s）与高清倍率自适应，联动生成 Minceraft 彩蛋与 edition.png 居中；`assets/realms/textures/gui/realms/invite_icon.png` 旧 31×25 布局已失效，迁移时删除（含边车）并警告 |
 | 25 | `IntermediatePackUpgrades.java:71-75` `warnAssets` | 扫 `/shaders/`，命中即警告「原版移除了部分 shader uniform（例如 IViewRotMat），保留着色器，需人工复核」 |
 | 65 | `ModernPackUpgrades.java:113-117` | 除 `warnUnsupportedExtensions` 外**没有任何迁移**。包内有 `shaders/`、`post_effect/` 就警告「Retained custom shaders/post effects…」；有 `optifine/`、`mcpatcher/`、`citresewn/` 就警告「Retained OptiFine/MCPatcher/CIT Resewn assets…」 |
 | 69 | 同上 | 同上（该节点本身无资源包可见变更，纯挂警告） |

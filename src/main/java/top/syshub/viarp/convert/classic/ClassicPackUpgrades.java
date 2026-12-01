@@ -87,8 +87,7 @@ public final class ClassicPackUpgrades {
                 break;
             case 14:
                 ClassicLogoUpgrade.apply(workspace, 14);
-                workspace.warnFormatFile(14, "assets/realms/textures/gui/realms/invite_icon.png",
-                        "Realms invite icon sprite layout has changed; requires manual coordinate adjustment");
+                deleteRealmsInviteIcon(workspace);
                 break;
             case 15:
                 ClassicUnicodeFonts.apply(workspace);
@@ -460,6 +459,18 @@ public final class ClassicPackUpgrades {
         }
         workspace.deleteFile(glint);
         workspace.deleteFile(glint + ".mcmeta");
+    }
+
+    /** 23w14a 邀请图改为 18×30 新布局：客户端只读 realms 命名空间，仅该路径的旧 31×25 布局图失效，删除并警告。 */
+    private static void deleteRealmsInviteIcon(UpgradeWorkspace workspace) throws IOException {
+        String source = "assets/realms/textures/gui/realms/invite_icon.png";
+        if (!workspace.hasFile(source)) {
+            return;
+        }
+        workspace.deleteFile(source);
+        workspace.deleteFile(source + ".mcmeta");
+        workspace.warnFormat(14, source, "the realms invite icon layout changed at format 14; "
+                + "removed the incompatible old texture, vanilla default applies");
     }
 
     private static void upgradeVillagerGui(UpgradeWorkspace workspace) throws IOException {
