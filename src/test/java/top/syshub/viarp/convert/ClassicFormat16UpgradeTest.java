@@ -207,6 +207,99 @@ class ClassicFormat16UpgradeTest {
         assertThat(metaContent).contains("\"width\":200");
     }
 
+    @Test
+    void deletesLegacyGuiSheetsAfterFullSpriteSplit() throws IOException {
+        // 12 张 1.20.2 起零引用的旧 GUI 大图：全部官方产出精灵落位后应删除。
+        BufferedImage widgets = sheet(256);
+        fill(widgets, 182, 24, 15, 15, Color.RED.getRGB()); // icon/draft_report 区域
+        writeImage("assets/minecraft/textures/gui/widgets.png", widgets);
+        writeImage("assets/minecraft/textures/gui/icons.png", sheet(256));
+        writeImage("assets/minecraft/textures/gui/checkbox.png", sheet(64));
+        writeImage("assets/minecraft/textures/gui/tab_button.png", sheet(256));
+        writeImage("assets/minecraft/textures/gui/slider.png", sheet(256));
+        writeImage("assets/minecraft/textures/gui/bars.png", sheet(256));
+        writeImage("assets/minecraft/textures/gui/advancements/widgets.png", sheet(256));
+        writeImage("assets/minecraft/textures/gui/advancements/tabs.png", sheet(256));
+        writeImage("assets/minecraft/textures/gui/container/creative_inventory/tabs.png", sheet(256));
+        writeImage("assets/minecraft/textures/gui/container/bundle.png", sheet(128));
+        writeImage("assets/realms/textures/gui/realms/cross_icon.png", sheet(14, 28));
+        writeImage("assets/realms/textures/gui/realms/slot_frame.png", sheet(80));
+
+        List<String> warnings = upgrade();
+
+        assertThat(warnings).noneMatch(w -> w.contains("retaining"));
+
+        // 大图与其孤立 sidecar 全部删除
+        for (String sheet : new String[]{
+                "assets/minecraft/textures/gui/widgets.png",
+                "assets/minecraft/textures/gui/icons.png",
+                "assets/minecraft/textures/gui/checkbox.png",
+                "assets/minecraft/textures/gui/tab_button.png",
+                "assets/minecraft/textures/gui/slider.png",
+                "assets/minecraft/textures/gui/bars.png",
+                "assets/minecraft/textures/gui/advancements/widgets.png",
+                "assets/minecraft/textures/gui/advancements/tabs.png",
+                "assets/minecraft/textures/gui/container/creative_inventory/tabs.png",
+                "assets/minecraft/textures/gui/container/bundle.png",
+                "assets/realms/textures/gui/realms/cross_icon.png",
+                "assets/realms/textures/gui/realms/slot_frame.png"}) {
+            assertThat(temp.resolve(sheet)).doesNotExist();
+            assertThat(temp.resolve(sheet + ".mcmeta")).doesNotExist();
+        }
+
+        // 关键产出精灵落位（此前缺失的 ping/server_list/draft_report/吸收冻结闪烁心）
+        assertThat(temp.resolve("assets/minecraft/textures/gui/sprites/hud/hotbar.png")).exists();
+        assertThat(temp.resolve("assets/minecraft/textures/gui/sprites/widget/button.png")).exists();
+        assertThat(temp.resolve("assets/minecraft/textures/gui/sprites/widget/locked_button.png")).exists();
+        assertThat(temp.resolve("assets/minecraft/textures/gui/sprites/widget/checkbox.png")).exists();
+        assertThat(temp.resolve("assets/minecraft/textures/gui/sprites/widget/tab.png")).exists();
+        assertThat(temp.resolve("assets/minecraft/textures/gui/sprites/widget/slider.png")).exists();
+        assertThat(temp.resolve("assets/minecraft/textures/gui/sprites/widget/slider_handle.png")).exists();
+        assertThat(temp.resolve("assets/minecraft/textures/gui/sprites/icon/draft_report.png")).exists();
+        assertThat(temp.resolve("assets/minecraft/textures/gui/sprites/icon/ping_1.png")).exists();
+        assertThat(temp.resolve("assets/minecraft/textures/gui/sprites/icon/ping_unknown.png")).exists();
+        assertThat(temp.resolve("assets/minecraft/textures/gui/sprites/server_list/pinging_1.png")).exists();
+        assertThat(temp.resolve("assets/minecraft/textures/gui/sprites/server_list/incompatible.png")).exists();
+        assertThat(temp.resolve("assets/minecraft/textures/gui/sprites/hud/heart/absorbing_full_blinking.png")).exists();
+        assertThat(temp.resolve("assets/minecraft/textures/gui/sprites/hud/heart/frozen_half_blinking.png")).exists();
+        assertThat(temp.resolve("assets/minecraft/textures/gui/sprites/boss_bar/pink_background.png")).exists();
+        assertThat(temp.resolve("assets/minecraft/textures/gui/sprites/advancements/box_obtained.png")).exists();
+        assertThat(temp.resolve("assets/minecraft/textures/gui/sprites/container/creative_inventory/tab_top_unselected_1.png")).exists();
+        assertThat(temp.resolve("assets/minecraft/textures/gui/sprites/container/bundle/slot.png")).exists();
+        assertThat(temp.resolve("assets/minecraft/textures/gui/sprites/widget/cross_button.png")).exists();
+        assertThat(temp.resolve("assets/minecraft/textures/gui/sprites/widget/slot_frame.png")).exists();
+
+        // draft_report 像素来自 widgets.png (182,24) 区域
+        BufferedImage report = ImageIO.read(temp.resolve(
+                "assets/minecraft/textures/gui/sprites/icon/draft_report.png").toFile());
+        assertThat(report.getWidth()).isEqualTo(15);
+        assertThat(report.getHeight()).isEqualTo(15);
+        assertThat(report.getRGB(0, 0)).isEqualTo(Color.RED.getRGB());
+    }
+
+    @Test
+    void keepsLegacySheetWhenSidecarBlocksSplit() throws IOException {
+        // 大图带 sidecar 时无法无损切分：保留原图并跳过切片，绝不删除。
+        writeImage("assets/minecraft/textures/gui/widgets.png", sheet(256));
+        writeText("assets/minecraft/textures/gui/widgets.png.mcmeta", "{\"animation\":{}}");
+
+        List<String> warnings = upgrade();
+
+        assertThat(warnings).anyMatch(w -> w.contains("widgets.png"));
+        assertThat(temp.resolve("assets/minecraft/textures/gui/widgets.png")).exists();
+        assertThat(temp.resolve("assets/minecraft/textures/gui/widgets.png.mcmeta")).exists();
+        assertThat(temp.resolve("assets/minecraft/textures/gui/sprites/widget/button.png")).doesNotExist();
+        assertThat(temp.resolve("assets/minecraft/textures/gui/sprites/hud/hotbar.png")).doesNotExist();
+    }
+
+    private BufferedImage sheet(int size) {
+        return new BufferedImage(size, size, BufferedImage.TYPE_INT_ARGB);
+    }
+
+    private BufferedImage sheet(int width, int height) {
+        return new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
+    }
+
     private void fill(BufferedImage image, int startX, int startY, int w, int h, int rgb) {
         for (int y = startY; y < startY + h; y++) {
             for (int x = startX; x < startX + w; x++) {

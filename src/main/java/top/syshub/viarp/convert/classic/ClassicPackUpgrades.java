@@ -2,6 +2,7 @@ package top.syshub.viarp.convert.classic;
 
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -36,6 +37,23 @@ public final class ClassicPackUpgrades {
             "block/grass_path", "block/dirt_path", "item/grass_path", "item/dirt_path");
     private static final Map<String, String> PATH_LANG = MigrationTables.pairs(
             "block.minecraft.grass_path", "block.minecraft.dirt_path");
+    /**
+     * 1.20.2（23w31a）起客户端不再读取的旧 GUI 大图：官方 Slicer 的全部产出精灵落位后删除。
+     * book.png 与 container/* 背景大图仍被新版读取，不在删除之列。
+     */
+    private static final Set<String> LEGACY_GUI_SHEETS_16 = new LinkedHashSet<String>(Arrays.asList(
+            VANILLA + "textures/gui/widgets.png",
+            VANILLA + "textures/gui/icons.png",
+            VANILLA + "textures/gui/checkbox.png",
+            VANILLA + "textures/gui/tab_button.png",
+            VANILLA + "textures/gui/slider.png",
+            VANILLA + "textures/gui/bars.png",
+            VANILLA + "textures/gui/advancements/widgets.png",
+            VANILLA + "textures/gui/advancements/tabs.png",
+            VANILLA + "textures/gui/container/creative_inventory/tabs.png",
+            VANILLA + "textures/gui/container/bundle.png",
+            "assets/realms/textures/gui/realms/cross_icon.png",
+            "assets/realms/textures/gui/realms/slot_frame.png"));
 
     private ClassicPackUpgrades() {
     }
@@ -94,10 +112,11 @@ public final class ClassicPackUpgrades {
                 upgradeCredits(workspace);
                 break;
             case 16:
-                ClassicWidgetDetails.apply(workspace);
+                Set<String> ensuredSheets = new HashSet<String>(ClassicWidgetDetails.apply(workspace));
                 moveTexture(workspace, 16, GUI_CHECKMARK, GUI_CHECKMARK_SPRITE);
                 upgradeVillagerGui(workspace);
-                GuiAtlasUpgrade.apply(workspace);
+                ensuredSheets.addAll(GuiAtlasUpgrade.apply(workspace));
+                deleteMigratedGuiSheets(workspace, ensuredSheets);
                 break;
             case 17:
                 ClassicWidgetDetails.compactSliderHandles(workspace);
@@ -440,6 +459,20 @@ public final class ClassicPackUpgrades {
         }
         Map<String, Object> metadata = workspace.readObject("pack.mcmeta", "Format " + edge);
         return metadata == null || metadata.containsKey("filter");
+    }
+
+    /** 逐张删除已完整切齐的旧 GUI 大图及其孤立 sidecar；未切齐的保留原样。 */
+    private static void deleteMigratedGuiSheets(UpgradeWorkspace workspace, Set<String> ensuredSheets) throws IOException {
+        for (String sheet : LEGACY_GUI_SHEETS_16) {
+            if (!ensuredSheets.contains(sheet) || !workspace.hasFile(sheet)) {
+                continue;
+            }
+            workspace.deleteFile(sheet);
+            String sidecar = sheet + ".mcmeta";
+            if (workspace.hasFile(sidecar)) {
+                workspace.deleteFile(sidecar);
+            }
+        }
     }
 
     private static void upgradeGlintAndSmithing(UpgradeWorkspace workspace) throws IOException {

@@ -64,8 +64,11 @@ final class ClassicWidgetDetails {
     private ClassicWidgetDetails() {
     }
 
-    /** 提取格式 16 经典控件精灵（滑杆手柄为 16 规范的 200x20 宽版）；后续格式 17 由 compactSliderHandles 升级为 8x20。 */
-    static void apply(UpgradeWorkspace workspace) throws IOException {
+    /**
+     * 提取格式 16 经典控件精灵（滑杆手柄为 16 规范的 200x20 宽版）；后续格式 17 由 compactSliderHandles 升级为 8x20。
+     * 返回本次已保证全部产出精灵存在的源大图路径，调用方据此删除零引用旧图。
+     */
+    static Set<String> apply(UpgradeWorkspace workspace) throws IOException {
         boolean present = false;
         for (Sheet sheet : SHEETS) {
             if (workspace.hasFile(sheet.path)) {
@@ -73,8 +76,9 @@ final class ClassicWidgetDetails {
                 break;
             }
         }
+        Set<String> ensured = new HashSet<String>();
         if (!present) {
-            return;
+            return ensured;
         }
         Set<String> files = new HashSet<String>(workspace.files());
         Set<String> occupied = new HashSet<String>();
@@ -86,8 +90,11 @@ final class ClassicWidgetDetails {
             }
         }
         for (Sheet sheet : SHEETS) {
-            writeMissingSprites(workspace, files, occupied, ambiguous, sheet);
+            if (writeMissingSprites(workspace, files, occupied, ambiguous, sheet)) {
+                ensured.add(sheet.path);
+            }
         }
+        return ensured;
     }
 
     /**
@@ -175,10 +182,11 @@ final class ClassicWidgetDetails {
         workspace.writeText(mcmetaPath, metadata);
     }
 
-    private static void writeMissingSprites(UpgradeWorkspace workspace, Set<String> files, Set<String> occupied,
+    /** true = 该源图的全部产出精灵已保证存在（源缺失或早已切齐也算），调用方可以删除源图。 */
+    private static boolean writeMissingSprites(UpgradeWorkspace workspace, Set<String> files, Set<String> occupied,
                                             Set<String> ambiguous, Sheet sheet) throws IOException {
         if (!files.contains(sheet.path) || ambiguous.contains(UpgradeWorkspace.fold(sheet.path))) {
-            return;
+            return false;
         }
         List<Sprite> missing = new ArrayList<Sprite>();
         for (Sprite sprite : sheet.sprites) {
@@ -188,23 +196,23 @@ final class ClassicWidgetDetails {
             }
             if (workspace.hasBlockedParent(occupied, target)) {
                 workspace.warn("GUI widget [" + sheet.path + "] target directory occupied by a file; retaining legacy image");
-                return;
+                return false;
             }
             missing.add(sprite);
         }
         if (missing.isEmpty()) {
-            return;
+            return true;
         }
         if (workspace.isPresent(occupied, sheet.path + ".mcmeta")) {
             workspace.warn("GUI widget [" + sheet.path + "] cannot safely allocate legacy sidecar; retaining legacy PNG and sidecar");
-            return;
+            return false;
         }
         BufferedImage image;
         try {
             image = UpgradePng.scaledSheet(workspace.path(sheet.path), sheet.width, sheet.height);
         } catch (IOException e) {
             workspace.warn("GUI widget [" + sheet.path + "] cannot split legacy PNG; retaining legacy image (" + e.getMessage() + ")");
-            return;
+            return false;
         }
         try {
             int scale = image.getWidth() / sheet.width;
@@ -221,6 +229,7 @@ final class ClassicWidgetDetails {
         } finally {
             image.flush();
         }
+        return true;
     }
 
     private static final class Sheet {

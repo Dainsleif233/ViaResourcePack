@@ -9,6 +9,8 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
+import javax.imageio.ImageIO;
+
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -17,6 +19,8 @@ import top.syshub.viarp.pack.PackFormat;
 class ClassicCreativeTabsUpgradeTest {
 
     private static final String TABS = "assets/minecraft/textures/gui/container/creative_inventory/tabs.png";
+    private static final String TAB_SPRITES =
+            "assets/minecraft/textures/gui/sprites/container/creative_inventory/";
 
     @TempDir
     Path temp;
@@ -28,26 +32,24 @@ class ClassicCreativeTabsUpgradeTest {
 
         upgrade();
 
-        BufferedImage result = UpgradePng.scaledSheet(temp.resolve(TABS), 256, 256);
-        // 验证标签页 0 的宽度与位置 (0..25)
-        assertThat(isOpaque(result, 0, 16)).isTrue();
-        assertThat(isOpaque(result, 25, 16)).isTrue();
+        // 26px 布局切分落位后整图删除（1.20.2 起不再读取整图），逐标签精灵各 26x32。
+        assertThat(temp.resolve(TABS)).doesNotExist();
+        BufferedImage tab1 = readSprite("tab_top_unselected_1");
+        // 精灵恰好 26px 宽且整行不透明；若仍按 28px 布局，第 7 个精灵左缘会采到 [156..167] 的透明区
+        assertThat(tab1.getWidth()).isEqualTo(26);
+        assertThat(isOpaque(tab1, 0, 16)).isTrue();
+        assertThat(isOpaque(tab1, 25, 16)).isTrue();
 
-        // 验证标签页 1 的起始位置变更为 26 (26..51)
-        assertThat(isOpaque(result, 26, 16)).isTrue();
-        assertThat(isOpaque(result, 51, 16)).isTrue();
+        BufferedImage tab7 = readSprite("tab_top_unselected_7");
+        assertThat(tab7.getWidth()).isEqualTo(26);
+        assertThat(isOpaque(tab7, 0, 16)).isTrue();
+        assertThat(isOpaque(tab7, 25, 16)).isTrue();
 
-        // 验证标签页 6 (第 7 个标签) 的起始为 156，结束于 181
-        assertThat(isOpaque(result, 156, 16)).isTrue();
-        assertThat(isOpaque(result, 181, 16)).isTrue();
-
-        // 验证原先 28px 布局下 Tab 6 占用的 [182..195] 区域已清空为透明
-        for (int x = 182; x <= 200; x++) {
-            assertThat(isOpaque(result, x, 16)).isFalse();
-        }
-
-        // 验证右侧滚动条保持原位 (232..243)
-        assertThat(isOpaque(result, 235, 5)).isTrue();
+        // 右侧滚动条保持独立精灵
+        BufferedImage scroller = readSprite("scroller");
+        assertThat(scroller.getWidth()).isEqualTo(12);
+        assertThat(scroller.getHeight()).isEqualTo(15);
+        assertThat(isOpaque(scroller, 3, 5)).isTrue();
     }
 
     @Test
@@ -67,13 +69,16 @@ class ClassicCreativeTabsUpgradeTest {
 
         upgrade();
 
-        BufferedImage result = UpgradePng.scaledSheet(temp.resolve(TABS), 256, 256);
-        // 标签位置不应被重复裁切
-        assertThat(isOpaque(result, 0, 16)).isTrue();
-        assertThat(isOpaque(result, 25, 16)).isTrue();
-        assertThat(isOpaque(result, 26, 16)).isTrue();
-        assertThat(isOpaque(result, 181, 16)).isTrue();
-        assertThat(isOpaque(result, 182, 16)).isFalse();
+        // 已是 26px 布局：不重复裁切，七个标签精灵全部 26x32，整图切齐后删除。
+        assertThat(temp.resolve(TABS)).doesNotExist();
+        for (int col = 1; col <= 7; col++) {
+            BufferedImage tab = readSprite("tab_top_unselected_" + col);
+            assertThat(tab.getWidth()).isEqualTo(26);
+            assertThat(tab.getHeight()).isEqualTo(32);
+        }
+        BufferedImage tab1 = readSprite("tab_top_unselected_1");
+        assertThat(isOpaque(tab1, 0, 16)).isTrue();
+        assertThat(isOpaque(tab1, 25, 16)).isTrue();
     }
 
     @Test
@@ -84,20 +89,19 @@ class ClassicCreativeTabsUpgradeTest {
 
         upgrade();
 
-        BufferedImage result = UpgradePng.scaledSheet(temp.resolve(TABS), 512, 512);
         int s = 2;
-        // Tab 0: [0, 26*s - 1] = [0, 51]
-        assertThat(isOpaque(result, 0, 16 * s)).isTrue();
-        assertThat(isOpaque(result, 26 * s - 1, 16 * s)).isTrue();
+        // 高清倍率下逐标签精灵按 26*s x 32*s 落位，整图删除。
+        assertThat(temp.resolve(TABS)).doesNotExist();
+        BufferedImage tab1 = readSprite("tab_top_unselected_1");
+        assertThat(tab1.getWidth()).isEqualTo(26 * s);
+        assertThat(tab1.getHeight()).isEqualTo(32 * s);
+        assertThat(isOpaque(tab1, 0, 16 * s)).isTrue();
+        assertThat(isOpaque(tab1, 26 * s - 1, 16 * s)).isTrue();
 
-        // Tab 1: [26*s, 52*s - 1] = [52, 103]
-        assertThat(isOpaque(result, 26 * s, 16 * s)).isTrue();
-        assertThat(isOpaque(result, 52 * s - 1, 16 * s)).isTrue();
-
-        // Tab 6: [156*s, 182*s - 1] = [312, 363]
-        assertThat(isOpaque(result, 156 * s, 16 * s)).isTrue();
-        assertThat(isOpaque(result, 182 * s - 1, 16 * s)).isTrue();
-        assertThat(isOpaque(result, 184 * s, 16 * s)).isFalse();
+        BufferedImage tab7 = readSprite("tab_top_unselected_7");
+        assertThat(tab7.getWidth()).isEqualTo(26 * s);
+        assertThat(isOpaque(tab7, 0, 16 * s)).isTrue();
+        assertThat(isOpaque(tab7, 26 * s - 1, 16 * s)).isTrue();
     }
 
     @Test
@@ -115,6 +119,10 @@ class ClassicCreativeTabsUpgradeTest {
         assertThat(atlas).contains("custom_mod:entity/bell/bell_body");
         // 目录源按目录扫描覆盖所有命名空间，minecraft:block/stone 无需登记。
         assertThat(atlas).doesNotContain("block/stone");
+    }
+
+    private BufferedImage readSprite(String name) throws IOException {
+        return ImageIO.read(temp.resolve(TAB_SPRITES + name + ".png").toFile());
     }
 
     private static boolean isOpaque(BufferedImage img, int x, int y) {

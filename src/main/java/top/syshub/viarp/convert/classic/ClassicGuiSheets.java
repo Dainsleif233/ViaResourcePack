@@ -29,7 +29,9 @@ final class ClassicGuiSheets {
     private ClassicGuiSheets() {
     }
 
-    static void apply(UpgradeWorkspace workspace) throws IOException {
+    /** 返回本次已保证全部产出精灵存在的源大图路径，调用方据此删除零引用旧图。 */
+    static List<String> apply(UpgradeWorkspace workspace) throws IOException {
+        List<String> ensured = new ArrayList<String>();
         Set<String> occupied = null;
         List<String> files = null;
         for (String sheet : SHEETS) {
@@ -45,10 +47,11 @@ final class ClassicGuiSheets {
                 }
             }
             // Windows 也只读取实际路径为原版 ID 的输入，不把大写别名视为原版路径。
-            if (files.contains(source)) {
-                writeMissingSprites(workspace, occupied, source, sheet, sprites(sheet));
+            if (files.contains(source) && writeMissingSprites(workspace, occupied, source, sheet, sprites(sheet))) {
+                ensured.add(source);
             }
         }
+        return ensured;
     }
 
     private static int baseWidth(String sheet) {
@@ -70,9 +73,11 @@ final class ClassicGuiSheets {
         return 256;
     }
 
-    private static void writeMissingSprites(UpgradeWorkspace workspace, Set<String> occupied, String source,
+    /** true = 该源图的全部产出精灵已保证存在（源缺失或早已切齐也算），调用方可以删除源图。 */
+    private static boolean writeMissingSprites(UpgradeWorkspace workspace, Set<String> occupied, String source,
                                             String sheet, List<Sprite> sprites) throws IOException {
         List<Sprite> missing = new ArrayList<Sprite>();
+        boolean blocked = false;
         for (Sprite sprite : sprites) {
             String target = SPRITES + sprite.id + ".png";
             if (workspace.isPresent(occupied, target) || workspace.isPresent(occupied, target + ".mcmeta")) {
@@ -80,16 +85,18 @@ final class ClassicGuiSheets {
             }
             if (workspace.hasBlockedParent(occupied, target)) {
                 workspace.warn("Format 16 [" + source + "] target directory occupied by a file; retaining legacy image");
+                blocked = true;
             } else {
                 missing.add(sprite);
             }
         }
+        // 有精灵无法落位时仍写出其余缺失项，但源图必须保留（产出不完整）。
         if (missing.isEmpty()) {
-            return;
+            return !blocked;
         }
         if (workspace.isPresent(occupied, source + ".mcmeta")) {
             workspace.warn("Format 16 [" + source + "] cannot safely allocate legacy sidecar to individual sprites; retaining legacy PNG and sidecar");
-            return;
+            return false;
         }
         int baseWidth = baseWidth(sheet);
         int baseHeight = baseHeight(sheet);
@@ -98,7 +105,7 @@ final class ClassicGuiSheets {
             sheetImg = UpgradePng.scaledSheet(workspace.path(source), baseWidth, baseHeight);
         } catch (IOException ex) {
             workspace.warn("Format 16 [" + source + "] cannot split legacy PNG; retaining legacy image (" + ex.getMessage() + ")");
-            return;
+            return false;
         }
         try {
             int scale = sheetImg.getWidth() / baseWidth;
@@ -119,6 +126,7 @@ final class ClassicGuiSheets {
         } finally {
             sheetImg.flush();
         }
+        return !blocked;
     }
 
     // 原版 PNG 与旧渲染调用对照见 docs/research/classic-gui-sheets.md。

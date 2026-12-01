@@ -33,7 +33,7 @@
      - **`GuiAtlasUpgrade`**：提取 `widgets.png` 快捷栏与按钮（含九宫格），提取 `icons.png` 准星、攻击指示器、状态条及全套心形变体；
      - **`ClassicGuiSheets`**：提取全部 22 种 `boss_bar/*`、全部 24 态 `advancements/tab_*`、成就框（含带九宫格的 `title_box`）、信标按钮与创造模式物品栏页签；
      - **`ClassicWidgetDetails`**：提取锁定/解锁按钮、复选框、书本翻页按钮与自适应九宫格滑杆手柄；
-     - **保护机制**：旧 PNG 完整保留；遇到大小写别名或已有目标文件时安全跳过；不放大高清材质的九宫格逻辑数值。
+     - **保护机制**：遇大小写别名或已有目标文件时安全跳过；不放大高清材质的九宫格逻辑数值；官方产出全部落位后删除 1.20.2 起不再读取的零引用大图（widgets/icons/checkbox/tab_button/slider/bars 等 12 张），仍被读取的底图（book.png、container/* 背景）保留。
 2. **对勾图标路径迁移（`checkmark.png` → `icon/checkmark.png`）**：
    - **历史定义**：`assets/minecraft/textures/gui/checkmark.png`。
    - **新版定义**：`assets/minecraft/textures/gui/sprites/icon/checkmark.png`。

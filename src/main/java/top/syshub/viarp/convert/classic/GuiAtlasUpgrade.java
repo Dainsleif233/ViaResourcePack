@@ -7,10 +7,11 @@ import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
-/** 16 与 18 共用；仅拆原版已知坐标的独立 UI 精灵，旧图保留。 */
+/** 16 与 18 共用；拆原版已知坐标的独立 UI 精灵，全部官方产出落位后由调用方删除旧大图。 */
 public final class GuiAtlasUpgrade {
 
     private static final String GUI = UpgradeWorkspace.VANILLA + "textures/gui/";
@@ -18,19 +19,27 @@ public final class GuiAtlasUpgrade {
     private GuiAtlasUpgrade() {
     }
 
-    public static void apply(UpgradeWorkspace workspace) throws IOException {
+    /** 返回本次已保证全部产出精灵存在的源大图路径；调用方据此删除 1.20.2 起不再读取的旧图。 */
+    public static Set<String> apply(UpgradeWorkspace workspace) throws IOException {
+        Set<String> ensured = new HashSet<String>();
         Set<String> occupied = workspace.foldedFiles();
         // 旧 1.20.1 Gui / AbstractWidget UV；23w31a 同名 sprite，按钮有原版 nine_slice。
-        writeSprites(workspace, occupied, GUI + "widgets.png", GUI + "sprites/", 256, Arrays.asList(
+        if (writeSprites(workspace, occupied, GUI + "widgets.png", GUI + "sprites/", 256, Arrays.asList(
                 new Sprite("hud/hotbar", 0, 0, 182, 22),
                 new Sprite("hud/hotbar_selection", 0, 22, 24, 23),
                 new Sprite("hud/hotbar_offhand_left", 24, 22, 29, 24),
                 new Sprite("hud/hotbar_offhand_right", 53, 22, 29, 24),
                 new Sprite("widget/button_disabled", 0, 46, 200, 20, 1),
                 new Sprite("widget/button", 0, 66, 200, 20, 3),
-                new Sprite("widget/button_highlighted", 0, 86, 200, 20, 3)));
-        writeSprites(workspace, occupied, GUI + "icons.png", GUI + "sprites/", 256, hudSprites());
-        ClassicGuiSheets.apply(workspace);
+                new Sprite("widget/button_highlighted", 0, 86, 200, 20, 3),
+                new Sprite("icon/draft_report", 182, 24, 15, 15)))) {
+            ensured.add(GUI + "widgets.png");
+        }
+        if (writeSprites(workspace, occupied, GUI + "icons.png", GUI + "sprites/", 256, hudSprites())) {
+            ensured.add(GUI + "icons.png");
+        }
+        ensured.addAll(ClassicGuiSheets.apply(workspace));
+        return ensured;
     }
 
     private static List<Sprite> hudSprites() {
@@ -59,7 +68,25 @@ public final class GuiAtlasUpgrade {
                 new Sprite("hud/food_half_hunger", 97, 27, 9, 9),
                 new Sprite("hud/heart/vehicle_container", 52, 9, 9, 9),
                 new Sprite("hud/heart/vehicle_full", 88, 9, 9, 9),
-                new Sprite("hud/heart/vehicle_half", 97, 9, 9, 9)));
+                new Sprite("hud/heart/vehicle_half", 97, 9, 9, 9),
+                new Sprite("icon/ping_unknown", 0, 216, 10, 8),
+                new Sprite("icon/ping_5", 0, 176, 10, 8),
+                new Sprite("icon/ping_4", 0, 184, 10, 8),
+                new Sprite("icon/ping_3", 0, 192, 10, 8),
+                new Sprite("icon/ping_2", 0, 200, 10, 8),
+                new Sprite("icon/ping_1", 0, 208, 10, 8),
+                new Sprite("server_list/incompatible", 0, 216, 10, 8),
+                new Sprite("server_list/unreachable", 0, 216, 10, 8),
+                new Sprite("server_list/ping_5", 0, 176, 10, 8),
+                new Sprite("server_list/ping_4", 0, 184, 10, 8),
+                new Sprite("server_list/ping_3", 0, 192, 10, 8),
+                new Sprite("server_list/ping_2", 0, 200, 10, 8),
+                new Sprite("server_list/ping_1", 0, 208, 10, 8),
+                new Sprite("server_list/pinging_1", 10, 176, 10, 8),
+                new Sprite("server_list/pinging_2", 10, 184, 10, 8),
+                new Sprite("server_list/pinging_3", 10, 192, 10, 8),
+                new Sprite("server_list/pinging_4", 10, 200, 10, 8),
+                new Sprite("server_list/pinging_5", 10, 208, 10, 8)));
         // 1.20.1 Gui.HeartType 的列索引；hardcore 是同图集的第二行（y=45）。
         String prefix = "hud/heart/";
         sprites.add(new Sprite(prefix + "container", 16, 0, 9, 9));
@@ -75,20 +102,25 @@ public final class GuiAtlasUpgrade {
                 int x = columns[i];
                 sprites.add(new Sprite(name + "full", x, y, 9, 9));
                 sprites.add(new Sprite(name + "half", x + 9, y, 9, 9));
-                // 旧吸收/冻结心形从不使用独立的闪烁列，不能伪造新变体。
+                // 普通毒/凋零心形有独立闪烁列；吸收/冻结没有，官方 Slicer 就从同源区域切出
+                // 与非闪烁逐像素相同的变体——照搬官方切法，不引入新像素。
                 if (i < 3) {
                     sprites.add(new Sprite(name + "full_blinking", x + 18, y, 9, 9));
                     sprites.add(new Sprite(name + "half_blinking", x + 27, y, 9, 9));
+                } else {
+                    sprites.add(new Sprite(name + "full_blinking", x, y, 9, 9));
+                    sprites.add(new Sprite(name + "half_blinking", x + 9, y, 9, 9));
                 }
             }
         }
         return sprites;
     }
 
-    public static void writeSprites(UpgradeWorkspace workspace, Set<String> occupied, String source,
+    /** true = 该源图的全部产出精灵已保证存在（源缺失或早已切齐也算），调用方可以删除源图。 */
+    public static boolean writeSprites(UpgradeWorkspace workspace, Set<String> occupied, String source,
                                      String directory, int edge, List<Sprite> sprites) throws IOException {
         if (!workspace.hasFile(source)) {
-            return;
+            return true;
         }
         List<Sprite> missing = new ArrayList<Sprite>();
         for (Sprite sprite : sprites) {
@@ -98,18 +130,18 @@ public final class GuiAtlasUpgrade {
             }
         }
         if (missing.isEmpty()) {
-            return;
+            return true;
         }
         if (occupied.contains(UpgradeWorkspace.fold(source + ".mcmeta"))) {
             workspace.warn("Atlas split [" + source + "] has metadata that cannot be mapped losslessly to individual sprites; retaining legacy PNG and sidecar");
-            return;
+            return false;
         }
         BufferedImage sheet;
         try {
             sheet = UpgradePng.scaledSheet(workspace.path(source), edge, edge);
         } catch (IOException ex) {
             workspace.warn("Atlas split: cannot split legacy PNG, retaining legacy image: " + source + " (" + ex.getMessage() + ")");
-            return;
+            return false;
         }
         try {
             int scale = sheet.getWidth() / edge;
@@ -128,6 +160,7 @@ public final class GuiAtlasUpgrade {
         } finally {
             sheet.flush();
         }
+        return true;
     }
 
     public static final class Sprite {

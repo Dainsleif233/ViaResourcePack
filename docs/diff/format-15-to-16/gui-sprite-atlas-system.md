@@ -165,7 +165,7 @@ ViaResourcePack 迁移类
 
 ### 5.1 符合红线 12 的高度保真领域
 - **零猜测、零伪造**：未从不存在的旧图中编造新版新增的 GUI 槽位；对已提取的九宫格元数据，严格依据 23w31a 官方逻辑像素配置，不随高分辨率材质的物理像素倍率放大。
-- **保护旧材质底图**：切片后原 `widgets.png`、`icons.png`、`bars.png` 等旧图完整保留，避免破坏仍引用旧路径的非原版或向下兼容逻辑。
+- **官方产出落位后删除零引用旧图**：12 张 1.20.2（23w31a）起客户端不再读取的大图（widgets、icons、checkbox、tab_button、slider、bars、advancements/widgets、advancements/tabs、creative_inventory/tabs、bundle、realms cross_icon/slot_frame）在全部官方产出精灵落位后删除并清理孤立 sidecar；book.png 与仍被读取的容器/书本底图保留，避免破坏仍引用旧路径的向下兼容逻辑。
 - **底图重命名适配完成**：村民交易界面 `villager2.png` → `villager.png` 已通过 `upgradeVillagerGui` 补全。
 
 ### 5.2 差异点与后续切片扩展规划
