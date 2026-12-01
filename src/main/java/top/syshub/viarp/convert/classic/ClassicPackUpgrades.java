@@ -191,18 +191,21 @@ public final class ClassicPackUpgrades {
     }
 
     private static void upgradeArrowTextures(UpgradeWorkspace workspace) throws IOException {
+        // 1.9 只换址原版 minecraft: 的箭矢贴图路径；自定义命名空间的 arrow.png 隶属其自定义实体的固定路径。
         Set<String> files = new HashSet<String>(workspace.files());
         Set<String> occupied = workspace.foldedFiles();
         Map<String, String> moves = new LinkedHashMap<String, String>();
         for (String file : files) {
-            if (file.endsWith("/textures/entity/arrow.png") || file.endsWith("/textures/entity/arrow.png.mcmeta")) {
-                String target = file.replace("/textures/entity/arrow.", "/textures/entity/projectiles/arrow.");
-                if (workspace.isPresent(occupied, target)) {
-                    workspace.deleteFile(file);
-                } else {
-                    moves.put(file, target);
-                    occupied.add(UpgradeWorkspace.fold(target));
-                }
+            if (!file.equals(VANILLA + "textures/entity/arrow.png")
+                    && !file.equals(VANILLA + "textures/entity/arrow.png.mcmeta")) {
+                continue;
+            }
+            String target = file.replace("/textures/entity/arrow.", "/textures/entity/projectiles/arrow.");
+            if (workspace.isPresent(occupied, target)) {
+                workspace.deleteFile(file);
+            } else {
+                moves.put(file, target);
+                occupied.add(UpgradeWorkspace.fold(target));
             }
         }
         if (!moves.isEmpty()) {
@@ -474,13 +477,8 @@ public final class ClassicPackUpgrades {
     }
 
     private static void upgradeVillagerGui(UpgradeWorkspace workspace) throws IOException {
-        List<String> files = workspace.files();
-        for (String file : files) {
-            if (file.startsWith("assets/") && file.endsWith("/textures/gui/container/villager2.png")) {
-                String target = file.substring(0, file.length() - "villager2.png".length()) + "villager.png";
-                moveTexture(workspace, 16, file, target);
-            }
-        }
+        // 交易界面容器贴图只有原版消费者读取 minecraft: 命名空间；自定义命名空间的 villager2.png 不随原版换址。
+        moveTexture(workspace, 16, GUI_VILLAGER2, GUI_VILLAGER);
     }
 
     private static String summarize(Set<String> ids) {
@@ -495,10 +493,9 @@ public final class ClassicPackUpgrades {
     }
 
     private static void upgradeCredits(UpgradeWorkspace workspace) throws IOException {
-        for (String file : workspace.files()) {
-            if (file.startsWith("assets/") && file.endsWith("/texts/credits.json")) {
-                migrateCreditsFile(workspace, file);
-            }
+        // 演职员表仅原版主菜单读取 minecraft: 命名空间；自定义命名空间的同名文件不随原版格式演进。
+        if (workspace.hasFile(VANILLA + "texts/credits.json")) {
+            migrateCreditsFile(workspace, VANILLA + "texts/credits.json");
         }
     }
 

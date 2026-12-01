@@ -138,7 +138,8 @@ class ClassicFormat17UpgradeTest {
     }
 
     @Test
-    void compactsCustomNamespaceSliderHandle() throws IOException {
+    void keepsCustomNamespaceSliderHandleUntouched() throws IOException {
+        // 手柄压缩只发生在原版命名空间；自定义命名空间的手柄归属其自定义界面。
         writeMcmeta(16);
         String customHandle = "assets/custom_mod/textures/gui/sprites/widget/slider_handle.png";
         BufferedImage wide = new BufferedImage(200, 20, BufferedImage.TYPE_INT_ARGB);
@@ -147,9 +148,8 @@ class ClassicFormat17UpgradeTest {
 
         upgrade(17);
 
-        Path handlePath = temp.resolve(customHandle);
-        BufferedImage handleImg = ImageIO.read(handlePath.toFile());
-        assertThat(handleImg.getWidth()).isEqualTo(8);
+        BufferedImage handleImg = ImageIO.read(temp.resolve(customHandle).toFile());
+        assertThat(handleImg.getWidth()).isEqualTo(200);
         assertThat(handleImg.getHeight()).isEqualTo(20);
     }
 

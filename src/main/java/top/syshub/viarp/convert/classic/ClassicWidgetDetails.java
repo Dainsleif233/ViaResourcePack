@@ -1,6 +1,5 @@
 package top.syshub.viarp.convert.classic;
 
-import top.syshub.viarp.convert.MigrationTables;
 import top.syshub.viarp.convert.UpgradePng;
 import top.syshub.viarp.convert.UpgradeWorkspace;
 import top.syshub.viarp.json.Json;
@@ -92,7 +91,9 @@ final class ClassicWidgetDetails {
     }
 
     /**
-     * 将任何命名空间下的格式 16 宽版滑杆手柄（200x20 及其等比缩放）升级为 17 规范的 8x20 紧凑九宫格手柄。
+     * 将格式 16 原版宽版滑杆手柄（200x20 及其等比缩放）升级为 17 规范的 8x20 紧凑九宫格手柄。
+     * 仅处理原版命名空间：1.20.3 滑杆渲染只读取 minecraft:widget/slider_handle；
+     * 自定义命名空间的手柄贴图归属其自定义界面，不随原版规范演进。
      */
     static void compactSliderHandles(UpgradeWorkspace workspace) throws IOException {
         List<String> files = workspace.files();
@@ -104,9 +105,8 @@ final class ClassicWidgetDetails {
     }
 
     private static boolean isSliderHandle(String file) {
-        String relative = MigrationTables.assetPath(file);
-        return "textures/gui/sprites/widget/slider_handle.png".equals(relative)
-                || "textures/gui/sprites/widget/slider_handle_highlighted.png".equals(relative);
+        return file.equals(WIDGET + "slider_handle.png")
+                || file.equals(WIDGET + "slider_handle_highlighted.png");
     }
 
     private static void compactHandle(UpgradeWorkspace workspace, String file) throws IOException {

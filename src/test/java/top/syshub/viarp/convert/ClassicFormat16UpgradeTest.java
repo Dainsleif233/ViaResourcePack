@@ -76,18 +76,18 @@ class ClassicFormat16UpgradeTest {
     }
 
     @Test
-    void supportsCustomNamespaceVillager2Gui() throws IOException {
+    void keepsCustomNamespaceVillager2GuiUntouched() throws IOException {
+        // villager2→villager 换址只发生在原版命名空间；自定义命名空间的贴图归属其自定义界面。
         String customSource = "assets/custom_mod/textures/gui/container/villager2.png";
-        String customTarget = "assets/custom_mod/textures/gui/container/villager.png";
         byte[] dummyBytes = new byte[]{9, 8, 7};
         writeBytes(customSource, dummyBytes);
 
         List<String> warnings = upgrade();
 
         assertThat(warnings).noneMatch(w -> w.contains(customSource));
-        assertThat(temp.resolve(customTarget)).exists();
-        assertThat(temp.resolve(customSource)).doesNotExist();
-        assertThat(Files.readAllBytes(temp.resolve(customTarget))).isEqualTo(dummyBytes);
+        assertThat(temp.resolve(customSource)).exists();
+        assertThat(Files.readAllBytes(temp.resolve(customSource))).isEqualTo(dummyBytes);
+        assertThat(temp.resolve("assets/custom_mod/textures/gui/container/villager.png")).doesNotExist();
     }
 
     @Test

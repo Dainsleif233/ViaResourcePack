@@ -18,6 +18,9 @@ import top.syshub.viarp.json.JsonAccess;
  * 在 StateDefinition 中彻底删除了这三个属性，改用 up（布尔）判断上方是否有可燃方块。
  * 若资源包自定义了 fire.json，旧属性会导致 1.9 客户端解析抛出 Unknown property 错误。
  * 本规则将 upper=1/2 映射为 up=true、upper=0 映射为 up=false，剥离失效的 flip/alt，并合并去重变体。
+ * <p>
+ * 仅处理原版 minecraft 命名空间：状态 Schema 的变更只发生在 minecraft:fire；
+ * 自定义命名空间的 fire.json 隶属其自定义方块的自身 Schema，不受原版变更影响。
  */
 final class ClassicFireBlockUpgrade {
 
@@ -26,7 +29,7 @@ final class ClassicFireBlockUpgrade {
 
     static void apply(UpgradeWorkspace workspace) throws IOException {
         for (String file : workspace.files()) {
-            if (!file.endsWith("/blockstates/fire.json")) {
+            if (!file.equals(UpgradeWorkspace.VANILLA + "blockstates/fire.json")) {
                 continue;
             }
             Map<String, Object> root = workspace.readObject(file, "Format 2");
