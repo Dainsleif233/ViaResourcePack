@@ -28,9 +28,9 @@
    - `1.20.5`：**`float fog_distance(vec3 pos, int shape)`**（去掉 `mat4 modelViewMat`，直接取 `length(pos)` / `max(length(pos.xz), abs(pos.y))`）。
 3. **`include/light.glsl` 轻微精简**：
    - `minecraft_mix_light(vec3 lightDir0, vec3 lightDir1, vec3 normal, vec4 color)` 移除了函数体前两行 `lightDir0 = normalize(lightDir0); lightDir1 = normalize(lightDir1);`。
-4. **核心顶点着色器（`.vsh` / `.json`）同步调整**：
-   - `1.20.3` 中共 16 组引用 `IViewRotMat` 的核心着色器（`rendertype_entity_*` 系列、`rendertype_eyes`、`rendertype_glint*` 系列、`rendertype_item_entity_translucent_cull`、`rendertype_leash`、`rendertype_lightning`、`rendertype_text*` 3 组）全部删去 `uniform mat3 IViewRotMat;`，并将 `fog_distance(ModelViewMat, IViewRotMat * Position, FogShape)` 改为 `fog_distance(Position, FogShape)`；
-   - 区块与其余核心 `.vsh`（如 `rendertype_solid.vsh`、`rendertype_cutout*.vsh`、`rendertype_translucent*.vsh`、`rendertype_tripwire.vsh` 等）同步将 `fog_distance(ModelViewMat, pos, FogShape)` 改为 `fog_distance(pos, FogShape)` 并移除了未使用的 `out vec4 normal;`。
+4. **核心顶点与片元着色器同步调整**：
+   - 原版引用 `IViewRotMat` 的核心着色器（`rendertype_entity_*` 系列、`rendertype_eyes`、`rendertype_glint*` 系列、`rendertype_item_entity_translucent_cull`、`rendertype_leash`、`rendertype_lightning`、`rendertype_text*` 系列等）全部删去 `uniform mat3 IViewRotMat;`，并将 `fog_distance(ModelViewMat, IViewRotMat * Position, FogShape)` 改为 `fog_distance(Position, FogShape)`；
+   - 区块与其余核心 `.vsh`（如 `particle`、`position`、`rendertype_solid`、`rendertype_cutout*`、`rendertype_translucent*`、`rendertype_tripwire`、`rendertype_breeze_wind`、`rendertype_lines` 等，共计 39 组 `.vsh` 有格式 25 变动）同步调整 `fog_distance(pos, FogShape)` / 世界空间输入；其中 20 套实体、方块几何等原版 `.vsh` 同步移除不再输出的 `out vec4 normal;`，对应 `.fsh` 同步移除未使用的 `in vec4 normal;`。
 
 ---
 
@@ -47,21 +47,17 @@
 
 ---
 
-## 3. `ViaResourcePack` `case 25` 实现剖析与改进观察
+## 3. `ViaResourcePack` 格式 25 的迁移边界
 
-[`IntermediatePackUpgrades.java`](../../../src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java#L78-L82) 的 `case 25` 当前实现如下：
+[格式 25 分支](../../../src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java#L79-L82)只负责按格式 `24 → 25` 语义调用 [`Shader25Upgrades.apply(workspace)`](../../../src/main/java/top/syshub/viarp/convert/intermediate/Shader25Upgrades.java#L127-L154)（不检查或越权代管后续版本）：
 
-```java
-            case 25:
-                // 24w04a 移除 IViewRotMat，不能按名字替代坐标空间。
-                warnAssets(workspace, 25, "vanilla removed certain shader uniforms (e.g. IViewRotMat); shader preserved, manual review required",
-                        "/shaders/");
-                break;
-```
-
-1. **为什么保留文件而不自动改写**：
-   - `IViewRotMat` 删除伴随顶点坐标空间从视图空间转为摄像机相对世界空间、光照方向取消视图预乘，且 `fog.glsl` 的 `fog_distance` 参数列表发生变化；机械删除 `IViewRotMat` 或重命名 `position_tex_color_normal` 无法修复自定义 GLSL 的光照/雾函数调用与乘法逻辑。因此保留原始着色器文件、不做猜测性字符串改写是正确的架构决策。
-2. **审出的细节与完善建议**：
-   - **注释版本笔误**：注释写了 `24w04a`，实际为 `24w05a`（`24w04a` 仍为 Format 24）；
-   - **测试空白**：`src/test/java/top/syshub/viarp/convert/` 目前缺少 `case 25` 的单元测试（验证 `/shaders/` 触发警告并保留文件，无着色器包静默通过）；
-   - **诊断精度**：`warnAssets(..., "/shaders/")` 按任意命名空间的首个 `/shaders/` 路径触发一条笼统警告；若包内覆盖了 `assets/minecraft/shaders/core/position_tex_color_normal.*`（云着色器已改走 `rendertype_clouds`）或存在自定义 `.vsh` 对 `fog_distance(ModelViewMat, ...)` / `IViewRotMat` 的依赖，当前诊断不会给出具体失效条目提示（与 `case 36` / `case 52` 同构，属已知的粗粒度诊断边界）。
+1. **自动迁移与安全清理**：
+   - **独立旧云 `.fsh`**：[`handleCloudFragment`](../../../src/main/java/top/syshub/viarp/convert/intermediate/Shader25Upgrades.java#L412-L461) 验证 `position_tex_color_normal.fsh` 的指令与接口并确认 `normal` 未被实际读取、无配套文件/过滤器/引用冲突后，移除未使用的 `in vec4 normal;`，不覆盖写入 `rendertype_clouds.fsh`，同时保留旧文件与作者主体代码。
+   - **20 套活跃核心 `.fsh`**：[`handleActiveCoreFragments`](../../../src/main/java/top/syshub/viarp/convert/intermediate/Shader25Upgrades.java#L306-L363) 针对新版顶点着色器删去 `out vec4 normal;` 的 `FSH_DROP_NORMAL_STEMS`，在无 `filter`、无同包配对自定义 `.vsh`、无自定义/覆写 include、无宏且仅存在孤立 `in vec4 normal;` 声明时，精确移除该声明，使仅调整色彩/贴图逻辑的片元继续在格式 `25` 上干净编译链接。
+2. **删除（并告警）会导致格式 25 资源包加载失败的阻断文件**：
+   - 删除缺少 2 参数 `fog_distance(vec3, int)` 签名的 `include/fog.glsl`；
+   - 删除引用已退场无源码阶段（`position_color_normal` / `position_tex_color_normal` / `position_tex_lightmap_color`）的活跃核心 `.json`；
+   - 删除自身或本地 `#moj_import` 调用 3 参数 `fog_distance`（且无本地/导入 3 参数定义）或编码语法损坏的活跃核心 `.vsh`/`.fsh`，并级联删除指向被删自定义阶段的活跃核心 `.json`。
+3. **放弃自动改写并保留（附警告）**：
+   - 保留 `include/light.glsl`、已退场原版程序、其余无法机械转换坐标/光照矩阵的 `.vsh`，以及实际读取 `normal`、含宏、受 `filter` 阻断或声明非原版输入的片元并输出详细原因警告（格式 `25` 中 `ProgramManager.linkShader` 只输出日志，不会阻止资源包加载）。
+   - 非 `minecraft` 命名空间及 `shaders/program/` 后处理着色器不做改动，也不为无关自定义命名空间发格式 25 的泛化警告。详见[适用范围和验证证据](../../research/format-25-shader-automation.md)。

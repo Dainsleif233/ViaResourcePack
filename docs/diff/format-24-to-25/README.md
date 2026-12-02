@@ -12,8 +12,10 @@
 2. **纯新增 1.21 实验性内容（A 类，无需旧包迁移）**：新增**宝库（`Vault`）**方块实体渲染器 `VaultRenderer`、`ItemBlockRenderTypes` 注册 `Blocks.VAULT`、`LevelRenderer` 交互事件 `3015–3017` 以及 `FlyTowardsPositionParticle`（新增 `VaultConnectionProvider` 与 `Particle.LifetimeAlpha`；原有 `EnchantmentTableParticle` 迁入后保持 `enchant.json` / `nautilus.json` 不变）。
 3. **纯客户端/数据结构重构（零资产路径变更）**：`RenderSystem.getModelViewStack()` 从 `PoseStack` 迁至 `JOML Matrix4fStack`、顶点提交改为 `Pose` 重载、`HumanoidArmorLayer` / `HorseArmorLayer` 改读 `ArmorMaterial.layers()` 与 `ItemTags.DYEABLE`（字节码确认路径仍为 `textures/models/armor/<name>_layer_{1,2}[_overlay].png`）、`MapId` 记录与 `Hotbar.CODEC` 序列化，以及远程 TPS 采样调试图表 `DebugSampleSubscriber` 等均不改变旧资源包读取格式。
 4. **迁移实现对比**：
-   - `PackFormatHistory.FORMATS` 已包含节点 `25`；[`IntermediatePackUpgrades`](../../../src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java#L78-L82) 的 `case 25` 通过 `warnAssets(..., "/shaders/")` 保留着色器原文件并发出统一人工复核警告，**符合「不自动猜测改写 GLSL」原则与红线 12**；
-   - **待完善项**：目前尚无覆盖 `case 25` 的单元测试；`case 25` 源码注释误将 `24w05a` 写作 `24w04a`；`warnAssets` 仅在全包首个 `/shaders/` 命中时触发单条泛化警告，未区分任意命名空间自定义目录与受影响的 `minecraft:shaders/{core,include}/`（亦未单列云着色器改名或 `fog_distance` 签名提示）。
+   - 格式节点 `25` 已接入 [`Shader25Upgrades`](../../../src/main/java/top/syshub/viarp/convert/intermediate/Shader25Upgrades.java)，遵循项目逐节点迁移设计（仅按 `24 → 25` 语义处理，不窥探或越权代管后续版本）并按「**能自动化的自动化、不能自动化的放弃并警告、会导致资源包加载失败的删除并警告**」三原则落地：
+     - **自动化**：将无伴随阶段/过滤器/引用冲突的独立 `position_tex_color_normal.fsh` 迁往 `rendertype_clouds.fsh`，以及为 `20` 套新版去掉了 `normal` 输出的活跃原版核心 `.fsh` 自动剥离无用的 `in vec4 normal;` 声明。
+     - **防加载失败删除（并告警）**：删除缺 2 参数 `fog_distance(vec3, int)` 的 `include/fog.glsl`、调用 3 参数 `fog_distance`（含本地 `#moj_import`）或编码语法损坏的活跃核心 `.vsh`/`.fsh`、以及引用被删阶段或已退场无源码阶段的活跃核心 `.json`，让格式 `25` 安全回退原版实现而不中断重载。
+     - **放弃并警告**：其余无法机械改写的 `.vsh`、`include/light.glsl`、已退场原版程序，以及读取 `normal`、含宏或引用非原版顶点输入的 `.fsh`（格式 `25` 下 `ProgramManager.linkShader` 仅记日志不崩溃）均保留原件并输出诊断日志；非 `minecraft` 命名空间与后处理着色器保持不动且无误报。详见[精确快照与规则边界](../../research/format-25-shader-automation.md)。
 
 ---
 
@@ -45,12 +47,12 @@
 ### 2.1 B 类（着色器 ABI 与入口变更）：`IViewRotMat` / `fog_distance` / `rendertype_clouds`
 
 结合 `1.20.3` 与 `1.20.5` 客户端 JAR 资产对比（[shaders-and-render-pipeline.md](shaders-and-render-pipeline.md#L1-L2)）：
-- **ABI 变更（无法机械修补）**：
-  - `ShaderInstance` 移除 `IViewRotMat` 后，原版 16 组实体/附魔光效/文本/拴绳/闪电核心着色器改用直接传入的世界空间 `Position`，且 `include/fog.glsl` 的 `fog_distance` 去掉了第 1 个 `mat4 modelViewMat` 参数；`include/light.glsl` 中的 `minecraft_mix_light` 也移除了多余的 `normalize(lightDir0/1)`；
-  - 若旧资源包覆写了这些核心 `.vsh` 并继续按 3 参数调用原版 `fog_distance(ModelViewMat, ...)`，或在其中假定 `IViewRotMat` 非零、光照方向经视图矩阵预乘，直接透传会导致 GLSL 编译报错或雾效/光照错误；但由于涉及自定义坐标空间与矩阵数学，模组不能自动重写任意 GLSL。
+- **ABI 变更（分区自动修复、防崩溃清理与不可机械修补保留）**：
+  - `ShaderInstance` 移除 `IViewRotMat` 后，原版实体/附魔光效/文本/拴绳/闪电及区块几何核心着色器改用世界空间位置，且 `include/fog.glsl` 的 `fog_distance` 去掉第 1 个 `mat4 modelViewMat` 参数；`20` 套核心 `.vsh`/`.fsh` 同步去掉 `normal` varying；`include/light.glsl` 中的 `minecraft_mix_light` 移除多余的 `normalize(lightDir0/1)`；
+  - 若旧资源包覆写核心 `.vsh`/`.fsh` 并调用 3 参数 `fog_distance(ModelViewMat, ...)` 且无本地/导入 3 参数定义，或保留缺少 2 参数 `fog_distance` 的 `include/fog.glsl`，在格式 `25` 上会因 GLSL 编译失败触发 `GameRenderer.reloadShaders` 异常并中止整包加载；因此转换器会删除此类阻断加载的覆写（含级联清理失效 `.json`）并警告，对未读取 `normal` 的 20 套 `.fsh` 自动剥离无用声明，其余无法机械推断矩阵/光照数学或读取已移除 `normal` 的着色器保留并警告（格式 `25` 下链接失败只打 warn 日志，不中止加载）。
 - **入口弃用与替换**：
   - `position_tex_color_normal`（原用于云渲染）被 `rendertype_clouds` 取代；`position_tex_lightmap_color` 与 `position_color_normal` 被移除；
-  - 旧包覆写的 `position_tex_color_normal.*` 将在 `25+` 上对云渲染静默失效。
+  - 原版从 `25` 起不再读取旧云入口。独立旧云片元在格式 `25` 下自动迁往 `rendertype_clouds.fsh`；已退场程序及整套自定义阶段保留并警告。
 - **`attributes` 字段移除**：
   - `ShaderInstance` 不再解析 core shader JSON 的 `"attributes"` 数组（新版由 `VertexFormat` 自动绑定），仍保留 `"attributes"` 的旧核心着色器 JSON 不会导致解析异常，但该字段已失去作用（直到 Format 36 才随程序定义统一收口清理）。
 
@@ -76,12 +78,16 @@
 | 差异项 | 格式 24 (`24w04a`) | 格式 25 (`24w05a`) | ViaResourcePack 当前实现 | 评估 |
 | :--- | :--- | :--- | :--- | :--- |
 | **格式路由节点** | 节点 `24` | 节点 `25` | [`PackFormatHistory.FORMATS`](../../../src/main/java/top/syshub/viarp/convert/PackFormatHistory.java#L19-L20) 已收录 `25`，按节点进入 `case 25` | **已覆盖** |
-| **着色器 uniform / `fog_distance` / 云入口变更** | `IViewRotMat`、3 参数 `fog_distance`、`position_tex_color_normal` 云渲染 | 移除 `IViewRotMat` 与 `"attributes"`、2 参数 `fog_distance`、新增 `rendertype_clouds` 并移除 `position_tex_{color_normal,lightmap_color}` | [`IntermediatePackUpgrades`](../../../src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java#L78-L82) `case 25` 调用 `warnAssets(..., "/shaders/")` 原样保留并警告 | **策略正确（缺单测与细化观察）** |
+| **原版云着色器入口** | `position_tex_color_normal` | `rendertype_clouds`；原版云不再请求旧路径 | [`Shader25Upgrades.handleCloudFragment`](../../../src/main/java/top/syshub/viarp/convert/intermediate/Shader25Upgrades.java#L412-L461) 新增目标 `.fsh`，删除未使用的 `in vec4 normal;`；保留旧文件 | **自动迁移（仅 `24 → 25`）**：仅要求白名单接口、未读 `normal` 且无伴随文件/过滤器/引用冲突 |
+| **20 套活跃核心 `.fsh` 去掉 `normal`** | 配对 VSH 输出 `normal` | 配对 VSH 删除 `out vec4 normal;` | [`Shader25Upgrades.handleActiveCoreFragments`](../../../src/main/java/top/syshub/viarp/convert/intermediate/Shader25Upgrades.java#L283-L389) 在确认不读 `normal`、无过滤器和自定义 VSH 配对时自动剥离 `in vec4 normal;` | **已自动适配**：无法剥离或读取 `normal`/自定义输入的保留并警告 |
+| **`fog.glsl` 与 3 参数 `fog_distance` 阻断** | 3 参数 `fog_distance(mat4, vec3, int)` | 2 参数 `fog_distance(vec3, int)` | [`Shader25Upgrades`](../../../src/main/java/top/syshub/viarp/convert/intermediate/Shader25Upgrades.java#L157-L281) 删除缺 2 参数签名的 `fog.glsl`、含直接/本地导入 3 参数调用或损坏的活跃 `.vsh`/`.fsh` 及失效/级联 `.json` | **已防加载失败并告警**：消除 `GameRenderer.reloadShaders` 中止，让安全片元继续回退到原版顶点/雾实现 |
+| **其余 `.vsh` / `light.glsl` / `IViewRotMat`** | `IViewRotMat`、归一化光照方向与旧世界空间 `Position` | 移除该 uniform 与预乘变换，位置改为相机相对世界空间 | 不机械重写坐标或光照数学，保留原文件并由 [`warnRetainedShaders`](../../../src/main/java/top/syshub/viarp/convert/intermediate/Shader25Upgrades.java#L463-L542) 诊断警告 | **未自动迁移（保留+警告）**：避免破坏无法推导的自定义顶点与光照变换 |
+| **核心程序 JSON `"attributes"`** | 读取数组；字段存在时才按 `VertexFormat` 绑定 | 不再读取，直接按 `VertexFormat` 绑定 | 保留旧 JSON 字段（若引用被删阶段或退役无源码阶段则删除失效 `.json`） | **无须仅为删除字段而迁移** |
+| **无原版替代入口的程序** | `position_color_normal`、`position_tex_lightmap_color` | 原版移除这两套资源 | 保留并输出提示警告 | **不复活已无原版调用的程序**；避免破坏自定义/模组消费者 |
 | **宝库方块与 `vault_connection` 粒子** | 不存在 | `VaultRenderer`、`Blocks.VAULT`、`ParticleTypes.VAULT_CONNECTION` | 不干预，交由原版默认资源兜底 | **完整（遵从红线 12）** |
 | **盔甲材料层 / `MapId` / `Hotbar` / `Matrix4fStack` / 调试图表** | 旧实现 | `ArmorMaterial.layers()`（路径不变）、`MapId`、`Hotbar.CODEC`、`Matrix4fStack`、`DebugSampleSubscriber` | 无资产路径、JSON 或语言键格式变更 | **完整（零定义变更）** |
 
-### 对比审出的可改进细节（非功能错误）
+### 已覆盖与剩余验证
 
-1. **测试覆盖空白**：`src/test/java/top/syshub/viarp/convert/` 目前没有针对 `case 25` 的单元测试（例如验证含 `assets/minecraft/shaders/...` 时保留原文件并产出 `Format 25` 告警、不含着色器时无告警）。
-2. **源码注释版本笔误**：[`IntermediatePackUpgrades.java:79`](../../../src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java#L79) 注释写为 `// 24w04a 移除 IViewRotMat`（沿用了 [modern-pack-formats.md](../../research/modern-pack-formats.md#L42) 的标法），按 [02.md](../../research/resource-pack-versions/02.md#L27-L41) 与 [pack-version-changes.md](../../../refer/pack-version-changes.md#L151-L152) 实际对应快照为 **`24w05a`**（`24w04a` 仍为 Format 24）。
-3. **诊断范围与粒度较粗**：`warnAssets(workspace, 25, ..., "/shaders/")` 会命中任意命名空间下的 `shaders/` 并在首个文件即返回单条泛化警告（同类现象见 `case 36` / `case 52`），未对 `assets/minecraft/shaders/` 收敛命名空间，也未针对已被替换的 `position_tex_color_normal`（改由 `rendertype_clouds` 接管）或 `fog_distance` 签名变化提供更细线索；且 [migration-gaps.md](../../research/migration-gaps.md#L19-L30) 的 B 类着色器表暂未补列 `25` 节点（仅列于 [9 个只警告节点表第 94 行](../../research/migration-gaps.md#L94)，且该行源码行号仍写作 `:71-75` 而非当前的 `#L78-L82`）。
+- [整包迁移回归](../../../src/test/java/top/syshub/viarp/convert/IntermediateFormat25UpgradeTest.java)（19 项单测）覆盖云片元迁移（含 tint/alpha/CRLF/overlay 保留与跨节点调用）、20 套核心 `.fsh` 的 `normal` 剥离、`fog.glsl`/`.vsh`（含 `rendertype_entity_glint.vsh`）/本地 `#moj_import`/退役阶段 `.json`/级联 `.json` 的防加载失败删除、读 `normal` 及自定义输入片元保留告警、冲突拒绝及命名空间隔离。
+- 运行时仍需用精确源快照与目标正式版对照普通云、精细云及精细云深度预通道，以及被删不兼容 `.vsh` 回退到原版顶点后的实机画面；转换器只检查当前包，无法验证客户端整个加载栈的资源依赖。

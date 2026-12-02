@@ -76,9 +76,8 @@ public final class IntermediatePackUpgrades {
                 // TTF 字体 STB→FreeType 是引擎内部变更，定义字段在新版仍合法解析，保留原样不告警。
                 break;
             case 25:
-                // 24w04a 移除 IViewRotMat，不能按名字替代坐标空间。
-                warnAssets(workspace, 25, "vanilla removed certain shader uniforms (e.g. IViewRotMat); shader preserved, manual review required",
-                        "/shaders/");
+                // 24w05a：自动移植独立云片元与未读 normal 的核心片元，删除致加载失败的旧着色器，其余保留并警告。
+                Shader25Upgrades.apply(workspace);
                 break;
             case 30:
                 splitMapIcons(workspace);

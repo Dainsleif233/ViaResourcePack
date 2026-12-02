@@ -80,10 +80,9 @@
 
 ---
 
-## 现状：9 个「有分支但只警告」的节点
+## 诊断型分支及处置记录
 
-这 9 个节点在调度器里**有** `case` / 条件分支，但分支内只调 `workspace.warn`，不改任何文件（`ItemAtlasSplitDiagnostics` 与 `ShaderBoundaryDiagnostics` 里没有任何 `writeText`/`moveFiles`/`delete`）。
-其余有分支的节点都会实际改素材。（节点 6 与节点 14 已从纯警告改为真实迁移；节点 8 与节点 9 确认为 A 类单纯新增，为空分支占位，不发警告。）
+本表记录只诊断的分支，以及已从诊断补齐迁移或确认为无需迁移的节点。
 
 | 节点 | 位置 | 实际行为 |
 | --- | --- | --- |
@@ -91,7 +90,7 @@
 | 8 | `:104-106` | **A 类空 case**，注释写明「inventory.png 新增窄布局药效底板，属 A 类单纯新增贴图；旧包缺失时自然回退，无需迁移」。已移除旧警告 |
 | 9 | `:107-109` | **A 类空 case**，注释写明「filter 是可选新增的元数据，属 A 类单纯新增；没有旧资源需要据此移动」 |
 | 14 | `:121-124` → `ClassicLogoUpgrade` | **已实现迁移**：主菜单 Logo 与副标题按原版中心对齐规则实现 1:1 无重采样对称自动裁切（左右各取一半宽度 128s）与高清倍率自适应，联动生成 Minceraft 彩蛋与 edition.png 居中；`assets/realms/textures/gui/realms/invite_icon.png` 旧 31×25 布局已失效，迁移时删除（含边车）并警告 |
-| 25 | `IntermediatePackUpgrades.java:71-75` `warnAssets` | 扫 `/shaders/`，命中即警告「原版移除了部分 shader uniform（例如 IViewRotMat），保留着色器，需人工复核」 |
+| 25 | [核心着色器迁移与安全边界](../../src/main/java/top/syshub/viarp/convert/intermediate/Shader25Upgrades.java) | **仅处理 `24 → 25` 的三类分层**：自动移植独立原版云 `.fsh`（迁往 `rendertype_clouds.fsh`）并为 `20` 个未读 `normal` 的活跃原版核心 `.fsh` 剥离无用 `in vec4 normal;`；无法自动化的 `.vsh`/`light.glsl`/已退场程序/读 `normal` 或自定义输入片元保留并警告；会导致格式 `25` 编译或查找阶段失败的 `fog.glsl`、激活核心 `.vsh`/`.fsh` 与失效 `.json` 删除并警告。见[目标 ABI 证据](format-25-shader-automation.md) |
 | 65 | `ModernPackUpgrades.java:113-117` | 除 `warnUnsupportedExtensions` 外**没有任何迁移**。包内有 `shaders/`、`post_effect/` 就警告「Retained custom shaders/post effects…」；有 `optifine/`、`mcpatcher/`、`citresewn/` 就警告「Retained OptiFine/MCPatcher/CIT Resewn assets…」 |
 | 69 | 同上 | 同上（该节点本身无资源包可见变更，纯挂警告） |
 | 73 | `:78-82` | 包内自带 `atlases/blocks.json` 时警告「retained custom blocks atlas; review item sprite sources for the separate items atlas」，再跑 `ItemAtlasSplitDiagnostics.inspect`：只报告能从包内推断的直接生成物品模型，上限 32 条，不改资源 |
