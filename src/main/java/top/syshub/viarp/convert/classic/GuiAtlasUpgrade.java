@@ -119,6 +119,21 @@ public final class GuiAtlasUpgrade {
     /** true = 该源图的全部产出精灵已保证存在（源缺失或早已切齐也算），调用方可以删除源图。 */
     public static boolean writeSprites(UpgradeWorkspace workspace, Set<String> occupied, String source,
                                      String directory, int edge, List<Sprite> sprites) throws IOException {
+        return writeSprites(workspace, occupied, source, directory, edge, sprites, false);
+    }
+
+    /**
+     * splitDespiteSidecar = true 时忽略源图边车照常切图，由调用方在切图后处置该文件。
+     *
+     * <p>产出的精灵按图集精灵读取，而图集精灵不消费边车里的 {@code animation} 与 {@code blur}/{@code clamp}：
+     * 1.20.3 的 SpriteContents 完全不引用 TextureMetadataSection，26.4 也只取 {@code mipmap_strategy} 与
+     * {@code alpha_cutoff_bias}。也就是说这些字段本来就没法下发到独立精灵，为此拒绝整张切图只会让作者的
+     * 自定义图标全部回退原版。普通贴图（如 24w11a 的 map_icons.png，走 RenderType.text → SimpleTexture）
+     * 也只认 texture 段，animation 一直是死字段。
+     */
+    public static boolean writeSprites(UpgradeWorkspace workspace, Set<String> occupied, String source,
+                                     String directory, int edge, List<Sprite> sprites,
+                                     boolean splitDespiteSidecar) throws IOException {
         if (!workspace.hasFile(source)) {
             return true;
         }
@@ -132,15 +147,18 @@ public final class GuiAtlasUpgrade {
         if (missing.isEmpty()) {
             return true;
         }
-        if (occupied.contains(UpgradeWorkspace.fold(source + ".mcmeta"))) {
-            workspace.warn("Atlas split [" + source + "] has metadata that cannot be mapped losslessly to individual sprites; retaining legacy PNG and sidecar");
+        if (!splitDespiteSidecar && occupied.contains(UpgradeWorkspace.fold(source + ".mcmeta"))) {
+            workspace.warn("Atlas split [" + source + "] has a .mcmeta sidecar (animation or clamp/blur) that cannot be mapped"
+                    + " losslessly onto individual sprites; no sprites were generated and the legacy sheet is no longer read by"
+                    + " the target version, so the atlas stays inactive until it is split by hand");
             return false;
         }
         BufferedImage sheet;
         try {
             sheet = UpgradePng.scaledSheet(workspace.path(source), edge, edge);
         } catch (IOException ex) {
-            workspace.warn("Atlas split: cannot split legacy PNG, retaining legacy image: " + source + " (" + ex.getMessage() + ")");
+            workspace.warn("Atlas split: cannot split legacy PNG (" + ex.getMessage() + "); the legacy sheet is no longer read"
+                    + " by the target version, so its sprites stay inactive until the sheet is split by hand: " + source);
             return false;
         }
         try {

@@ -170,9 +170,9 @@ matched 34 of 34, bad: []
 | 26.4-pre-3 源码（git `ad229544e`） | 全树 grep `map_icons` → **0 命中**（exit=1）；`MapRenderer.java:28-32` 只用 `atlasManager.getAtlasOrThrow(AtlasIds.MAP_DECORATIONS)`，`:89` 用 `decorationSprites.getSprite(decoration.getSpriteLocation())` |
 | `refer/diff/28-29.patch`、`refer/diff/30-31.patch` | grep `MapDecoration` / `map_icons` 均无匹配 → 该拆分只发生在本边界 |
 
-结论：迁移到格式 30 之后，工作副本里的 `textures/map/map_icons.png`（及其 `.mcmeta`）属于死文件。按项目既有口径（[migration-gaps.md](../../research/migration-gaps.md) 的「无法消费即删」），切图成功后应当删除并留痕警告。
+结论：迁移到格式 30 之后，工作副本里的 `textures/map/map_icons.png` 属于死文件，按项目「无法消费即删」口径必须删除并留痕。原版从未为它提供 `.mcmeta`，作者自加的边车在主图删除后失去挂载对象，同样按死文件处理。
 
-**当前实现的偏差**：`splitMapIcons` 丢弃了 `writeSprites` 的布尔返回值，也从不调用 `workspace.deleteFile`，因此旧图会一直留在包里。对比 classic 侧 `case 16` → `deleteMigratedGuiSheets` 的处理，这是同一契约没被接上。详见 [README.md §4.1](README.md#41-缺口旧图不删)。
+**当前实现**：`splitMapIcons` 切图后 `deleteFile(source)`；若存在 `source + ".mcmeta"`，也一并 `deleteFile` 并单独留一条警告，另有一条说明切图结果（[:162-190](../../../src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java#L162-L190)）。与 classic 侧 `deleteMigratedGuiSheets`「只在切齐时删」不同，格式 30 是该大图的唯一消费者，删掉后再无节点需要它，所以尺寸不可切的失败分支同样删。详见 [README.md §4.1](README.md#41-旧图处置已按无法消费即删落地)。
 
 ---
 
@@ -180,17 +180,24 @@ matched 34 of 34, bad: []
 
 `writeSprites` 收到 `occupied = workspace.foldedFiles()`，因此**作者已经自己写了某个 `map/decorations/<name>.png`** 时不会覆盖，只补齐缺失的那些（`hasFile` 折叠大小写判断）。这条对自定义包很关键：作者若已按新格式手工拆好，迁移不该改写成品。
 
-但源图带 `.mcmeta` 时（[GuiAtlasUpgrade.java:135-138](../../../src/main/java/top/syshub/viarp/convert/classic/GuiAtlasUpgrade.java#L135-L138)）：
+### 7.1 边车为什么不构成拒绝理由
 
-~~~java
-workspace.warn("Atlas split [" + source + "] has metadata that cannot be mapped losslessly to individual sprites; retaining legacy PNG and sidecar");
-return false;
-~~~
+`writeSprites` 默认对「源图带 `.mcmeta`」直接 `return false`（[GuiAtlasUpgrade.java:150-155](../../../src/main/java/top/syshub/viarp/convert/classic/GuiAtlasUpgrade.java#L150-L155)），那是给 16/18 的 GUI 图集准备的：那边产出的精灵会走 `SpriteContents` 的图集路径，而图集路径在 1.20.3 也不读 `TextureMetadataSection`、在 26.4 只取 `mipmapStrategy`/`alphaCutoffBias`，所以边车字段本来就下发不到独立精灵。
 
-整包切图被放弃。理由成立——动画帧、`clamp`/`blur` 这类图集级元数据无法无损分配到 34 张独立精灵上——但**后果需要讲清楚**：格式 30 起旧图不被读取，34 张精灵又一张没生成，作者的地图图标会整体消失，而警告文案「retaining legacy PNG and sidecar」会让作者以为旧图仍在服役。
+`map_icons.png` 更彻底——它在源版本连图集路径都不走：
 
-正确处置方向：
+| 证据 | 结果 |
+| :--- | :--- |
+| 1.20.3 JAR `unzip -l` | `textures/map/map_icons.png` **无** `.mcmeta`（1.14.4、1.20.5 同样没有） |
+| 1.20.3 `geg`（SimpleTexture）`javap -c` | 引用 `ggj`（TextureMetadataSection）3 次，引用 `gfx`（AnimationMetadataSection）**0 次** |
+| 1.20.3 `geh`（SpriteContents）`javap -c` | 引用 `ggj` **0 次** |
 
-1. 切图成功 → 删源图与 `.mcmeta`，警告说明「已拆分为 34 张精灵，旧图已删除」；
-2. `.mcmeta` 阻断 → 保留源图（第三方模组或作者模型仍可能按路径引用），但警告改为「目标版本不再读取该路径，精灵未生成，需作者手工拆分并去掉 `.mcmeta`」；
-3. 解图失败（尺寸不是 128 的整数倍）→ 同上，保留并给出可操作的提示。
+`MapRenderer` 在 1.20.3 走的是 `RenderType.text` → `TextureManager`(`geo`) → `SimpleTexture`(`geg`)，也就是普通贴图路径，只认 `texture` 段。作者若给它写 `animation`，源版本从未读取过。因此格式 30 显式传 `splitDespiteSidecar = true`（[GuiAtlasUpgrade.java:134-136](../../../src/main/java/top/syshub/viarp/convert/classic/GuiAtlasUpgrade.java#L134-L136)），照常切图；16/18 保持默认 `false`。
+
+### 7.2 善后顺序
+
+1. 切图（作者已有的精灵不覆盖）→ `deleteFile(source)`，警告「已拆分为 34 张精灵，MapRenderer 已不读旧图」；
+2. 若存在作者自加的主图边车 → 主图已删、边车再无所依附，一并删除并单独留痕：`had no per-sprite equivalent ... it lost its texture when the sheet was removed, so it was removed as well`；
+3. 解图失败（尺寸不是 128 的整数倍）→ 不切、删源图、给出「请手工拆分」的可操作提示。
+
+旧路径在格式 30+ 已无消费方，留着的唯一效果是让作者误以为它还在生效；作者只要保留原始包，随时可以按新布局手工重做。相应地，警告文案里「retaining legacy PNG and sidecar」那句也一并删掉了。

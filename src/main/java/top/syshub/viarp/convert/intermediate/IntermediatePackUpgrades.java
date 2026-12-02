@@ -159,8 +159,35 @@ public final class IntermediatePackUpgrades {
         for (int i = 0; i < names.length; i++) {
             sprites.add(new GuiAtlasUpgrade.Sprite(names[i], i % 16 * 8, i / 16 * 8, 8, 8));
         }
-        GuiAtlasUpgrade.writeSprites(workspace, occupiedFiles(workspace), VANILLA + "textures/map/map_icons.png",
-                VANILLA + "textures/map/decorations/", 128, sprites);
+        String source = VANILLA + "textures/map/map_icons.png";
+        if (!workspace.hasFile(source)) {
+            return;
+        }
+        // 24w12a 起 MapRenderer 只按 map_decorations 图集取 sprite，旧大图没有任何读取点：
+        // 切图成功也好、坏尺寸挡住也好，它都只剩「留着骗人」一种作用，一律删除。
+        // 边车不构成拒绝理由：原版从未给这张图配过 .mcmeta，而作者自加的那份在 1.20.3 走的是普通贴图路径
+        // （RenderType.text → SimpleTexture），只认 texture 段，animation 一直不被读取；产出的精灵也不消费
+        // 边车的任何字段。拿它挡住切图，换来的只是自定义图标全丢。
+        boolean split = GuiAtlasUpgrade.writeSprites(workspace, occupiedFiles(workspace), source,
+                VANILLA + "textures/map/decorations/", 128, sprites, true);
+        workspace.deleteFile(source);
+        if (workspace.hasFile(source + ".mcmeta")) {
+            // 原版从未给这张图配过边车，走到这里只可能是作者自己加的。它描述的整表语义（animation / 整表
+            // blur）在 34 张独立精灵上没有等价写法；主图已删，留成孤立边车既不会被枚举也再也挂不上任何
+            // 贴图，属于纯粹的死文件，一并删掉并留痕。
+            workspace.deleteFile(source + ".mcmeta");
+            workspace.warnFormat(30, source, "the author-supplied sidecar " + source + ".mcmeta described the whole"
+                    + " legacy sheet and had no per-sprite equivalent in the map_decorations atlas; it lost its"
+                    + " texture when the sheet was removed, so it was removed as well");
+        }
+        if (split) {
+            workspace.warnFormat(30, source, "map decorations were split into " + VANILLA
+                    + "textures/map/decorations/*.png; MapRenderer no longer reads the legacy sheet, removed it");
+        } else {
+            workspace.warnFormat(30, source, "map decorations could not be split (see the atlas-split warning above),"
+                    + " so vanilla map decoration icons now apply; the legacy sheet is no longer read by 24w12a and was"
+                    + " removed, split your original by hand if the custom icons must be kept");
+        }
     }
 
     private static void renameVanillaResource(UpgradeWorkspace workspace, int format, String from, String to,
