@@ -23,6 +23,8 @@
 
 资源清单沿用工作树的排序遍历；最多检查 2,048 个物品定义、每条链读取 8 个本包父模型（含被引用的起始模型），单个 JSON 最多解析 16 KiB、嵌套 24 层，累计读取预算 8 MiB，最多给出 32 条逐模型诊断。复杂或超限的资源不作推断。诊断不写入模型、图集或贴图。
 
+73.0 之后 `minecraft:blocks` 与 `minecraft:items` 两个图集仍然注册、仍会被加载（26.4 的 `AtlasIds` 里两者都在），所以这里没有「无法消费」的旧文件可删——混层只是渲染结果可能不同，属必须由作者判断的语义问题，因此只诊断。与之相对，`minecraft:beds`/`signs`/`armor_trims` 三个图集在后续格式里被整段注销，包内对应的 `atlases/*.json` 才是真死文件，由 `EntitySheetUpgrades.removeRemovedAtlas` 与 `ModernPackUpgrades.migrateTrimPalettes` 删除。
+
 ## 代表性样例
 
 在 `assets/minecraft/items/stick.json` 设置 `{"model":{"type":"minecraft:model","model":"demo:item/stick"}}`；在 `assets/demo/models/item/stick.json` 设置：

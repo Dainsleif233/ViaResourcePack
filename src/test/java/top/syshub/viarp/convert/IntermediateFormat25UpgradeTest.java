@@ -58,7 +58,8 @@ class IntermediateFormat25UpgradeTest {
         List<String> warnings = upgrade(25);
 
         assertThat(read(NEW_CLOUD)).isEqualTo(CLOUD_INTERFACE + CLOUD_BODY);
-        assertThat(read(OLD_CLOUD)).isEqualTo(LEGACY_CLOUD);
+        // 退役阶段在新版已无消费者，迁移后必须删除，否则留下永远不会被编译的影子覆写。
+        assertThat(temp.resolve(OLD_CLOUD)).doesNotExist();
         assertThat(temp.resolve("assets/minecraft/shaders/core/rendertype_clouds.vsh")).doesNotExist();
         assertThat(temp.resolve("assets/minecraft/shaders/core/rendertype_clouds.json")).doesNotExist();
         assertThat(warnings).isEmpty();
@@ -78,7 +79,7 @@ class IntermediateFormat25UpgradeTest {
         assertThat(upgrade(34)).isEmpty();
 
         assertThat(read(NEW_CLOUD)).isEqualTo(customCloud.replace("in vec4 normal;\n", ""));
-        assertThat(read(OLD_CLOUD)).isEqualTo(customCloud);
+        assertThat(temp.resolve(OLD_CLOUD)).doesNotExist();
     }
 
     @Test
@@ -92,7 +93,7 @@ class IntermediateFormat25UpgradeTest {
         assertThat(upgrade(34)).isEmpty();
 
         assertThat(read(NEW_CLOUD)).isEqualTo(legacy.replace("in vec4 normal;\r\n", ""));
-        assertThat(read(OLD_CLOUD)).isEqualTo(legacy);
+        assertThat(temp.resolve(OLD_CLOUD)).doesNotExist();
     }
 
     @Test
@@ -105,7 +106,7 @@ class IntermediateFormat25UpgradeTest {
         assertThat(upgrade(25)).isEmpty();
 
         assertThat(read(NEW_CLOUD)).isEqualTo(CLOUD_INTERFACE + CLOUD_BODY);
-        assertThat(read(OLD_CLOUD)).isEqualTo(LEGACY_CLOUD);
+        assertThat(temp.resolve(OLD_CLOUD)).doesNotExist();
     }
 
     @Test
@@ -183,7 +184,7 @@ class IntermediateFormat25UpgradeTest {
     }
 
     @Test
-    void retainsButWarnsForLoadSafeUnautomatedShadersInFormat25() throws IOException {
+    void deletesRetiredStageButWarnsForLoadSafeUnautomatedShadersInFormat25() throws IOException {
         writePack(24);
         String deadProgramJson = "assets/minecraft/shaders/core/position_color_normal.json";
         String emissiveVsh = "assets/minecraft/shaders/core/rendertype_entity_translucent_emissive.vsh";
@@ -197,10 +198,12 @@ class IntermediateFormat25UpgradeTest {
 
         List<String> warnings = upgrade(25);
 
-        assertThat(read(deadProgramJson)).contains("position_color_normal");
+        // 退役阶段原版不再查找，删除后由原版程序接管；其余保留项仍需提示作者人工处理。
+        assertThat(temp.resolve(deadProgramJson)).doesNotExist();
         assertThat(read(LIGHT_INCLUDE)).contains("minecraft_mix_light");
         assertThat(read(emissiveVsh)).contains("gl_Position");
-        assertThat(read(normalReadingFsh)).isEqualTo(normalFshBody);
+        // 读取已消失 normal 的片元无法等价迁移，删除以免留下编译失败的影子覆写。
+        assertThat(temp.resolve(normalReadingFsh)).doesNotExist();
         assertThat(warnings).anyMatch(s -> s.contains("Format 25 [" + deadProgramJson + "]"));
         assertThat(warnings).anyMatch(s -> s.contains("Format 25 [" + LIGHT_INCLUDE + "]"));
         assertThat(warnings).anyMatch(s -> s.contains("Format 25 [" + emissiveVsh + "]"));
@@ -208,7 +211,7 @@ class IntermediateFormat25UpgradeTest {
     }
 
     @Test
-    void retainsNormalReadingAndCustomInputFragmentsWithWarningRegardlessOfLaterTarget() throws IOException {
+    void deletesNormalReadingAndOrphanedFragmentsWhoseVertexStageIsGone() throws IOException {
         writePack(24);
         String normalReadingFsh = "assets/minecraft/shaders/core/rendertype_cutout.fsh";
         String normalBody = SOLID_FSH_HEADER + "in vec4 normal;\nout vec4 fragColor;\n"
@@ -226,11 +229,11 @@ class IntermediateFormat25UpgradeTest {
         List<String> warnings = upgrade(36);
 
         assertThat(temp.resolve(glintVsh)).doesNotExist();
-        assertThat(read(normalReadingFsh)).isEqualTo(normalBody);
-        assertThat(read(glintFsh)).isEqualTo(glintFshBody);
+        assertThat(temp.resolve(normalReadingFsh)).doesNotExist();
+        assertThat(temp.resolve(glintFsh)).doesNotExist();
         assertThat(warnings).anyMatch(s -> s.contains("Format 25 [" + glintVsh + "]") && s.contains("removed"));
-        assertThat(warnings).anyMatch(s -> s.contains("Format 25 [" + normalReadingFsh + "]") && s.contains("retaining"));
-        assertThat(warnings).anyMatch(s -> s.contains("Format 25 [" + glintFsh + "]") && s.contains("retaining"));
+        assertThat(warnings).anyMatch(s -> s.contains("Format 25 [" + normalReadingFsh + "]") && s.contains("removed"));
+        assertThat(warnings).anyMatch(s -> s.contains("Format 25 [" + glintFsh + "]") && s.contains("removed"));
     }
 
     @Test
@@ -241,7 +244,7 @@ class IntermediateFormat25UpgradeTest {
         assertThat(upgrade(35)).isEmpty();
 
         assertThat(read(NEW_CLOUD)).isEqualTo(CLOUD_INTERFACE + CLOUD_BODY);
-        assertThat(read(OLD_CLOUD)).isEqualTo(LEGACY_CLOUD);
+        assertThat(temp.resolve(OLD_CLOUD)).doesNotExist();
     }
 
     @Test
@@ -253,7 +256,7 @@ class IntermediateFormat25UpgradeTest {
 
         assertThat(upgrade(25)).anyMatch(s -> s.contains("Format 25") && s.contains("destination is occupied"));
         assertThat(read(alias)).isEqualTo("author destination");
-        assertThat(read(OLD_CLOUD)).isEqualTo(LEGACY_CLOUD);
+        assertThat(temp.resolve(OLD_CLOUD)).doesNotExist();
     }
 
     @Test
@@ -264,9 +267,10 @@ class IntermediateFormat25UpgradeTest {
         write(vertex, "custom vertex");
 
         List<String> warnings = upgrade(25);
-        assertRetainedCloudWith(warnings, LEGACY_CLOUD, vertex);
-        assertThat(read(vertex)).isEqualTo("custom vertex");
-        assertThat(warnings).anyMatch(s -> s.contains("Format 25 [" + vertex + "]"));
+        assertRetainedCloudWith(warnings, vertex);
+        // 退役阶段连作者自带的同名顶点阶段一起失效，同属新版无消费者的死文件。
+        assertThat(temp.resolve(vertex)).doesNotExist();
+        assertThat(warnings).anyMatch(s -> s.contains("Format 25 [" + vertex + "]") && s.contains("removed"));
     }
 
     @Test
@@ -275,7 +279,7 @@ class IntermediateFormat25UpgradeTest {
         write(OLD_CLOUD, LEGACY_CLOUD);
         write(FOG_INCLUDE, MODERN_FOG_GLSL);
 
-        assertRetainedCloudWith(upgrade(25), LEGACY_CLOUD, FOG_INCLUDE);
+        assertRetainedCloudWith(upgrade(25), FOG_INCLUDE);
         assertThat(read(FOG_INCLUDE)).isEqualTo(MODERN_FOG_GLSL);
     }
 
@@ -285,7 +289,7 @@ class IntermediateFormat25UpgradeTest {
                 + "\"filter\":{\"block\":[{\"namespace\":\"minecraft\"}]}}");
         write(OLD_CLOUD, LEGACY_CLOUD);
 
-        assertRetainedCloudWith(upgrade(25), LEGACY_CLOUD, "pack filter");
+        assertRetainedCloudWith(upgrade(25), "pack filter");
     }
 
     @Test
@@ -296,7 +300,7 @@ class IntermediateFormat25UpgradeTest {
         String definition = "{\"fragment\":\"minecraft:rendertype_clouds\"}";
         write(program, definition);
 
-        assertRetainedCloudWith(upgrade(25), LEGACY_CLOUD, "already refers to the destination fragment: " + program);
+        assertRetainedCloudWith(upgrade(25), "already refers to the destination fragment: " + program);
         assertThat(read(program)).isEqualTo(definition);
     }
 
@@ -306,7 +310,7 @@ class IntermediateFormat25UpgradeTest {
         String custom = LEGACY_CLOUD.replace("vertexColor * ColorModulator", "vertexColor * normal * ColorModulator");
         write(OLD_CLOUD, custom);
 
-        assertRetainedCloudWith(upgrade(25), custom, "reads removed normal varying");
+        assertRetainedCloudWith(upgrade(25), "reads removed normal varying");
     }
 
     @Test
@@ -315,7 +319,7 @@ class IntermediateFormat25UpgradeTest {
         String custom = LEGACY_CLOUD.replace("void main()", "#define CUSTOM_ALPHA 0.35\nvoid main()").replace("< 0.35", "< CUSTOM_ALPHA");
         write(OLD_CLOUD, custom);
 
-        assertRetainedCloudWith(upgrade(25), custom, "macro or unsupported preprocessor directive");
+        assertRetainedCloudWith(upgrade(25), "macro or unsupported preprocessor directive");
     }
 
     @Test
@@ -332,10 +336,11 @@ class IntermediateFormat25UpgradeTest {
         assertThat(read(custom)).isEqualTo(LEGACY_CLOUD);
     }
 
-    private void assertRetainedCloudWith(List<String> warnings, String legacy, String reason) throws IOException {
+    private void assertRetainedCloudWith(List<String> warnings, String reason) throws IOException {
         assertThat(warnings).anyMatch(s -> s.contains("Format 25 [" + OLD_CLOUD + "]") && s.contains(reason));
         assertThat(temp.resolve(NEW_CLOUD)).doesNotExist();
-        assertThat(read(OLD_CLOUD)).isEqualTo(legacy);
+        // 即便无法自动迁移，退役的云片元本身也已无消费者，同样删除以免留下影子覆写。
+        assertThat(temp.resolve(OLD_CLOUD)).doesNotExist();
     }
 
     private void writePack(int source) throws IOException {

@@ -76,7 +76,7 @@ public final class ModernPackUpgrades {
         } else if (major == 94 && minor == 0) {
             migrateEquipmentTrimOverrides(workspace);
         } else if (major == 95 && minor == 0) {
-            inspectLegacyMapTints(workspace);
+            removeLegacyMapTints(workspace);
         } else if (major == 96 && minor == 0) {
             migrateExplorerMaps(workspace, MAP_RENAMES_96);
         } else if (major == 97 && minor == 0) {
@@ -140,22 +140,21 @@ public final class ModernPackUpgrades {
         }
 
         String removedAtlas = VANILLA + "atlases/armor_trims.json";
-        boolean customArmorAtlas = workspace.hasFile(removedAtlas);
-        if (customArmorAtlas) {
-            workspace.warn("89.0: retained " + removedAtlas + "; it is no longer loaded. Entity trims use runtime "
-                    + "palettes; custom atlas replacements require equipment overrides and/or palette sidecars.");
+        // 原版不再注册该图集：定义文件永远不会被解析，删除以免作者误以为自定义来源仍生效。
+        if (workspace.hasFile(removedAtlas)) {
+            workspace.deleteFile(removedAtlas);
+            workspace.warn("89.0: removed " + removedAtlas + "; vanilla no longer registers this atlas, so its "
+                    + "sources can never be consumed. Entity trims now use runtime palettes; keep equipment "
+                    + "overrides and palette sidecars instead.");
         }
         for (String file : workspace.files()) {
             String relative = assetPath(file);
-            if (relative.startsWith("atlases/") && relative.endsWith(".json") && !file.equals(removedAtlas)) {
+            if (relative.startsWith("atlases/") && relative.endsWith(".json")) {
                 rewritePaletteSources(workspace, file, palettes);
-            } else if (relative.startsWith("textures/trims/entity/") && relative.endsWith(".png")) {
-                if (!customArmorAtlas && isTrimEntityLayer(relative)) {
-                    ensureBasePalette(workspace, file);
-                } else {
-                    workspace.warn("89.0: retained entity trim texture; verify palette.base_palette and custom "
-                            + "equipment overrides: " + file);
-                }
+            } else if (relative.startsWith("textures/trims/entity/") && relative.endsWith(".png")
+                    && isTrimEntityLayer(relative)) {
+                // 该路径仍被装备纹饰定义消费，补上运行期调色板基准即可保持旧观感。
+                ensureBasePalette(workspace, file);
             }
         }
     }
@@ -402,12 +401,21 @@ public final class ModernPackUpgrades {
         return changed;
     }
 
-    private static void inspectLegacyMapTints(UpgradeWorkspace workspace) throws IOException {
+    /**
+     * 95.0 移除了 map_color 着色来源：留在 tints 里的旧条目会让整份物品定义在解码时被拒，
+     * 于是该物品彻底失去旧包定制。删掉这一条即可让其余条目与原版回退继续生效。
+     */
+    private static void removeLegacyMapTints(UpgradeWorkspace workspace) throws IOException {
         for (String file : workspace.files()) {
             if (!isItemDefinition(file)) {
                 continue;
             }
-            for (Map<String, Object> node : itemNodes(readObject(workspace, file))) {
+            Map<String, Object> root = readObject(workspace, file);
+            if (root == null) {
+                continue;
+            }
+            int removed = 0;
+            for (Map<String, Object> node : itemNodes(root)) {
                 if (!"model".equals(vanillaPath(JsonAccess.string(node, "type", "")))) {
                     continue;
                 }
@@ -415,13 +423,20 @@ public final class ModernPackUpgrades {
                 if (tints == null) {
                     continue;
                 }
-                for (Object tint : tints) {
-                    if ("map_color".equals(vanillaPath(JsonAccess.string(JsonAccess.object(tint), "type", "")))) {
-                        workspace.warn("95.0: retained removed map_color tint in " + file
-                                + "; dynamic map tints cannot be replaced by a constant without changing behavior.");
+                for (int i = tints.size() - 1; i >= 0; i--) {
+                    if ("map_color".equals(vanillaPath(JsonAccess.string(JsonAccess.object(tints.get(i)), "type", "")))) {
+                        tints.remove(i);
+                        removed++;
                     }
                 }
             }
+            if (removed == 0) {
+                continue;
+            }
+            writeObject(workspace, file, root);
+            workspace.warn("95.0: removed " + removed + " map_color tint entr" + (removed == 1 ? "y" : "ies")
+                    + " from " + file + "; the tint source was removed in format 95 and an unknown tint type "
+                    + "rejects the whole item definition");
         }
     }
 

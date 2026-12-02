@@ -94,12 +94,12 @@ final class EntitySheetUpgrades {
         int major = entered.major();
         int minor = entered.minor();
         if (major == 86 && minor == 1) {
-            warnRemovedAtlas(workspace, "86.1", "beds");
+            removeRemovedAtlas(workspace, "86.1", "beds");
         } else if (major == 86 && minor == 0) {
             new Migration(workspace, "86.0").beds();
         } else if (major == 87 && minor == 0) {
-            warnRemovedAtlas(workspace, "87.0", "signs");
             new Migration(workspace, "87.0").signs();
+            removeRemovedAtlas(workspace, "87.0", "signs");
         }
     }
 
@@ -107,12 +107,15 @@ final class EntitySheetUpgrades {
         return VANILLA + "atlases/" + id + ".json";
     }
 
-    private static void warnRemovedAtlas(UpgradeWorkspace workspace, String edge, String id) throws IOException {
+    /** 原版已不再注册该图集：图集定义文件不会被解析，留着只会误导作者以为还在生效。 */
+    private static void removeRemovedAtlas(UpgradeWorkspace workspace, String edge, String id) throws IOException {
         String path = atlas(id);
-        if (workspace.hasFile(path)) {
-            workspace.warn(edge + ": retained " + path + "; vanilla no longer loads this atlas. "
-                    + "Adapt custom sources to the new block model textures manually.");
+        if (!workspace.hasFile(path)) {
+            return;
         }
+        workspace.deleteFile(path);
+        workspace.warn(edge + ": removed " + path + "; vanilla no longer registers this atlas, so the definition "
+                + "can never be consumed. Block models now sample the per-block textures instead.");
     }
 
     private static Output bed(String face, Tile... tiles) {

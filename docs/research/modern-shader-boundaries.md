@@ -1,6 +1,6 @@
 # 现代 core 着色器：85 的文本合并、93 的编译契约
 
-ViaResourcePack 2.0 只向上迁移，本文目标为 26.3 正式版（97.1）。**保留自定义 GLSL，不按旧名搬到新入口，也不自动改写 import 或分配 location**：这两处都不只是语法或文件名变化。本文仅讨论 shader 源与 pipeline；旧后处理 JSON 见 [后处理资源的有限迁移](<../../docs/research/post-effect-upgrades.md>)。
+ViaResourcePack 2.0 只向上迁移，本文目标为 26.3 正式版（97.1）。**不按旧名搬到新入口，也不自动改写 import 或分配 location**：这两处都不只是语法或文件名变化。迁移不了且目标版本已无入口的旧 stage 按「无法消费即删」从工作副本删除并警告，由原版程序接管；这里论证的是「为什么不能搬到新入口」，不是「要保留旧文件」。本文仅讨论 shader 源与 pipeline；旧后处理 JSON 见 [后处理资源的有限迁移](<../../docs/research/post-effect-upgrades.md>)。
 
 证据基线：本地 Minecraft Git 根为 `<minecraft-reference>`，以下各提交的 `version.json` 核实了 26.1（84.0，`097c9cc6f`）、26.2 Snapshot 1（85.0，`1d3d3caa1`）、26.3 Snapshot 4（92.0，`e79868855`）、Snapshot 5（93.0，`3a325c395`）和 26.3（97.1，`634debadb`）。Git 引用以 `提交:路径:行号` 标记；可用 `git show <提交>:<路径>` 复核。主要证据为 Mojang 发布说明和这些提交的加载器、编译器与 pipeline；未启动客户端或编译 GLSL，不把 pipeline 注册当作用户包实际渲染成功的证据。
 
@@ -38,11 +38,11 @@ ViaResourcePack 2.0 只向上迁移，本文目标为 26.3 正式版（97.1）�
 
 ## 97.1 的受限自动迁移与诊断
 
-跨越 93.0 并最终到达 97.1 时，ViaResourcePack 对来源 88.0 至 93.0 之前的旧原版 `item.vsh` 接口提供独立的结构化迁移，只适配已识别的顶点颜色与光照逻辑；未识别路径或依赖不满足时仍保留并诊断。见[规则范围与实测](26.2-to-26.3-server-pack-shaders.md)。下列通用诊断不改素材。
+跨越 93.0 并最终到达 97.1 时，ViaResourcePack 对来源 88.0 至 93.0 之前的旧原版 `item.vsh` 接口提供独立的结构化迁移，只适配已识别的顶点颜色与光照逻辑；未识别路径或依赖不满足时仍保留并诊断。见[规则范围与实测](26.2-to-26.3-server-pack-shaders.md)。下列边界处理按「能自动化的自动化，不能自动化且无消费者的删除并警告，仍有消费者或语义未知的保留并提示」。
 
-- **越过 85.0**（源声明上界 < 85.0 ≤ 目标）：按表中六个精确旧原版 stage 路径匹配，不用宽泛前缀，也不把别的 namespace 同名文件判为已失效。报实际路径、共享入口的变体冲突；97.1 的背景报独立入口已移除。保护显式新文件；不新增、改名或删除旧文件。若源声明已跨过 85、但仍有废旧路径，不把它误报为此次跨界。
-- **越过 93.0**（同样按源声明上界与目标判定）：仅把非注释的 `#moj_import` 指令（包括 stage 与可能被引入的 `.glsl`）报为可定位的迁移线索，列文件与行号、必要时带引用路径。单文件里“没看见 `location`”不是编译失败证据：宏、include、条件分支、内建接口，以及用户只覆写一阶段都影响判断。通用提示仅说核对目标 pipeline 的顶点输入名、双阶段 locations／类型／插值和绑定；也不要把盘上文件存在当成已被原版或 mod 引用。
-- **到 97.1 的额外背景线索**：若单独增加 96.0 边界诊断，源声明上界 < 96.0 且出现 `assets/minecraft/shaders/core/text_background.{vsh,fsh}` 时，提示原版背景消费者已更换；不能因为源已经 ≥ 85.0 就推断该覆盖会继续生效，也不能删除仍可能被 mod 引用的资源。
-- **验证边界**：若另行设计静态测试，至少覆盖仅一份旧变体、显式新文件、其他命名空间、旧相对/根导入、注释、宏声明 location 和只覆盖一阶段，并断言文件字节保持。没有实际目标客户端的变体编译与绘制验证前，不承诺能编译或等效。
+- **越过 85.0**：`ShaderBoundaryDiagnostics` 对 `assets/minecraft/shaders/core/` 下六个精确旧原版 stage（`rendertype_text`、`_intensity`、`_see_through`、`_intensity_see_through`、`_background`、`_background_see_through`）的 `.vsh`/`.fsh` 删除并警告：85.0 起它们全部由 `core/text` 与宏承载，旧 stage 不可达。按精确路径匹配、不用宽泛前缀，也不碰其他命名空间同名文件。
+- **越过 93.0**：`ShaderBoundaryDiagnostics` 扫描 `assets/*/shaders/**` 下非注释的 `#moj_import` 指令（stage 与 `.glsl` 都算），命中即删除该文件并警告首个行号——ShaderC 下这是非法指令，被必选管线引用会让整次重载失败。单文件里“没看见 `location`”不作为编译失败证据（宏、include、条件分支、内建接口、只覆写一阶段都影响判断），因此不对缺 `location` 做处理。
+- **越过 96.0**：`assets/minecraft/shaders/core/text_background.{vsh,fsh}` 同样按死文件删除并警告——97.1 的背景由字形效果绘制，没有对应管线入口。
+- **验证边界**：`ModernDeadResourceCleanupTest` 覆盖旧文本变体、单份旧变体、自定义命名空间、带 `#moj_import` 的 stage 与 include、`tints` 里的 `map_color`、退役图集；断言删除发生、无关文件逐字节保持。没有实际目标客户端的变体编译与绘制验证前，不承诺能编译或等效。
 
-实现只定位单行字面旧导入，忽略行、块注释；不评估条件宏或引用图。每包最多读 512 个候选、总计 32 MiB，每文件最多报告 4 条具体行号，超出仍保留文件并提示未全面扫描。
+实现只定位单行字面旧导入，忽略行、块注释；不评估条件宏或引用图。每包最多读 512 个候选、总计 32 MiB；超出预算不再检查也不再删除，并追加一条未全面扫描的警告。

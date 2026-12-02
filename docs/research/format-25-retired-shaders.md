@@ -13,9 +13,9 @@
 
 ## 自动清理的边界
 
-- 仅在跨入 25 的迁移节点上考虑，且只操作转换工作副本中六条精确路径：`assets/minecraft/shaders/core/{position_tex_lightmap_color,position_color_normal}.{json,vsh,fsh}`。不要按名称词序、通配前缀、顶点格式、其他命名空间或 `shaders/program` 同名文件推断，也不改原包、不合成替代品。本次证据仅到 24w05a，不覆盖之后的目标版本。
-- 以目标实际可见资源依赖为准：应用 overlay、包优先级与过滤后，检查保留核心 program JSON 的 `vertex`/`fragment`、阶段递归 `#moj_import`（含相对导入）、以及任何已知的额外加载入口。只有待删 JSON 指向同组阶段的内部边不应阻止成组删除；任何外部入边都保留其依赖。原版后处理按 `shaders/program/` 解析，不能仅凭同名就当作对 `core/` 的边。
-- 只看单包无法排除另一叠加包中的核心 JSON/导入、更高优先级的资源、更改加载方式的模组，或解析/可见性不完整。不能证明目标可见依赖完整且无引用时，保留文件（可提示退役），不做默认硬删。在 24w05a 的纯原版栈里，即使保留，这两组文件也不会被加载；删除不会恢复画面。参见[现有格式 25 迁移验证](format-25-shader-automation.md#已落地的最小规则)的观测范围。
+- 仅在跨入 25 的迁移节点上考虑，且只操作转换工作副本中九条精确路径：`assets/minecraft/shaders/core/{position_tex_lightmap_color,position_color_normal,position_tex_color_normal}.{json,vsh,fsh}`（[`deleteRetiredVanillaStages`](../../src/main/java/top/syshub/viarp/convert/intermediate/Shader25Upgrades.java#L486-L507)）。不要按名称词序、通配前缀、顶点格式、其他命名空间或 `shaders/program` 同名文件推断，也不改原包、不合成替代品。本次证据仅到 24w05a，不覆盖之后的目标版本。`position_tex_color_normal` 的云绘制在 25 改走 `rendertype_clouds`，同样无消费者。
+- 以目标实际可见资源依赖为准：应用 overlay、包优先级与过滤后，检查保留核心 program JSON 的 `vertex`/`fragment`、阶段递归 `#moj_import`（含相对导入）、以及任何已知的额外加载入口。只有待删 JSON 指向同组阶段的内部边不应阻止成组删除；任何外部入边都保留其依赖。原版后处理按 `shaders/program/` 解析，不能仅凭同名就当作对 `core/` 的边。指向退役阶段的活跃核心 `.json` 由 [`validateActiveProgramJsonsAgainstRetiredStages`](../../src/main/java/top/syshub/viarp/convert/intermediate/Shader25Upgrades.java#L204-L222) 一并删除，级联的活跃 `.vsh`/`.fsh` 同样删除并告警。
+- 只看单包无法排除另一叠加包中的核心 JSON/导入、更高优先级的资源、更改加载方式的模组，或解析/可见性不完整。这是转换器不提供「猜测性改名」的原因，不是保留死文件的理由：这三套程序在 25 的原版管线里已无任何入口，留在工作副本里既不会被加载，也不会恢复画面，只会让作者误以为自己仍在生效，因此统一删除并逐条警告。仍可能被其他叠加包引用的场景不在单包转换器的可观测范围，由作者按警告自行处理。参见[现有格式 25 迁移验证](format-25-shader-automation.md#已落地的最小规则)的观测范围。
 
 ## 证据与复核
 

@@ -150,7 +150,10 @@ final class Shader25Upgrades {
         // 5. 自动移植独立的原版旧云片元着色器到 rendertype_clouds.fsh。
         handleCloudFragment(workspace, corePrograms, hasFilter, warnedOrRemoved);
 
-        // 6. 对其余不能自动化的受影响原生命名空间着色器发出警告并保留原文件。
+        // 6. 目标版本已没有任何原版程序引用的旧核心阶段属于死文件，删除后让原版同名资源接管。
+        deleteRetiredVanillaStages(workspace, warnedOrRemoved);
+
+        // 7. 对其余仍会被原版消费、但语义已变的着色器保留原文件并警告。
         warnRetainedShaders(workspace, corePrograms, cleanedNormalFsh, warnedOrRemoved);
     }
 
@@ -329,8 +332,8 @@ final class Shader25Upgrades {
                 continue;
             }
             String pairedVertex = resolveActiveVertexForFragment(workspace, corePrograms, stem);
-            if (pairedVertex != null && workspace.hasFile(pairedVertex)) {
-                // 包内仍有自定义顶点阶段留存，保留该片元与顶点阶段的原有配对，不删 normal。
+            if (stillPairedWithAuthorVertex(workspace, pairedVertex, deletedActiveVsh)) {
+                // 作者自带的顶点阶段仍在包内成对生效，保留该片元与顶点阶段的原有配对，不删 normal。
                 warnedOrRemoved.add(fshPath);
                 workspace.warnFormat(FORMAT, fshPath,
                         "paired vertex shader " + pairedVertex + " is retained in pack; preserving fragment shader unmodified");
@@ -348,9 +351,12 @@ final class Shader25Upgrades {
             String reason = adapted.status == AdaptStatus.READS_NORMAL
                     ? "reads normal varying that vanilla vertex stage no longer outputs in format 25"
                     : adapted.reason;
+            // 读取已消失的输入变量在新版无法等价呈现，留着只会形成编译失败的影子覆写。
+            workspace.deleteFile(fshPath);
+            deletedFsh.add(fshPath);
             warnedOrRemoved.add(fshPath);
             workspace.warnFormat(FORMAT, fshPath,
-                    reason + "; could not auto-migrate fragment shader, retaining original file");
+                    reason + "; removed unmigratable fragment shader so the vanilla program applies");
         }
 
         // 被删 VSH 连带留下的活跃片元若声明非原版 in 变量，在格式 25 下仅日志告警而不中止加载，保留原件并提示。
@@ -376,16 +382,29 @@ final class Shader25Upgrades {
             String text = workspace.readText(fshPath, "Format 25");
             String masked = text == null ? null : stripCommentsPreserveLines(text);
             if (masked != null && hasNonVanillaStageInput(masked)) {
+                workspace.deleteFile(fshPath);
+                deletedFsh.add(fshPath);
                 warnedOrRemoved.add(fshPath);
                 workspace.warnFormat(FORMAT, fshPath,
                         "declares custom stage inputs whose paired incompatible vertex shader was removed"
-                                + "; retaining original file (shader linking may fail against vanilla vertex stage)");
+                                + "; removed orphaned fragment shader so the vanilla program applies");
             }
         }
 
         if (!deletedFsh.isEmpty()) {
             cascadeDeleteBrokenProgramJsons(workspace, corePrograms, deletedFsh, false, null, warnedOrRemoved);
         }
+    }
+
+    private static boolean stillPairedWithAuthorVertex(UpgradeWorkspace workspace, String pairedVertex,
+            Set<String> deletedActiveVsh) throws IOException {
+        if (pairedVertex == null || !pairedVertex.startsWith(CORE) || !workspace.hasFile(pairedVertex)
+                || deletedActiveVsh.contains(pairedVertex)) {
+            return false;
+        }
+        // 退役的原版阶段会被删除，不能再算作该片元的配对顶点阶段。
+        String stem = coreStem(pairedVertex);
+        return stem != null && !RETIRED_VANILLA_STEMS.contains(stem);
     }
 
     private static boolean hasNonVanillaStageInput(String masked) {
@@ -460,6 +479,42 @@ final class Shader25Upgrades {
                 : "not a recognized vanilla cloud fragment template (interface, directives or varying usage differ)");
     }
 
+    /**
+     * 三个退役 stem 的原版程序在格式 25 已整体消失：包内同名的 .json/.vsh/.fsh 不会再被任何程序取用，
+     * 留着只是影子覆写。删掉后按原版 rendition 回退；云片元已在前面迁到 rendertype_clouds.fsh。
+     */
+    private static void deleteRetiredVanillaStages(UpgradeWorkspace workspace, Set<String> warnedOrRemoved)
+            throws IOException {
+        for (String file : new ArrayList<String>(workspace.files())) {
+            if (!file.startsWith(CORE) || !workspace.hasFile(file)) {
+                continue;
+            }
+            String stem = coreStem(file);
+            if (stem == null || !RETIRED_VANILLA_STEMS.contains(stem)) {
+                continue;
+            }
+            boolean explained = warnedOrRemoved.contains(file);
+            workspace.deleteFile(file);
+            if (explained) {
+                continue;
+            }
+            workspace.warnFormat(FORMAT, file, "position_tex_color_normal".equals(stem)
+                    ? "vanilla clouds moved to rendertype_clouds and removed this stage in format 25; "
+                            + "removed unreachable legacy stage so the vanilla cloud program applies"
+                    : "vanilla removed this unused core shader program in format 25; "
+                            + "removed unreachable legacy stage so the vanilla program applies");
+        }
+    }
+
+    private static String coreStem(String file) {
+        for (String suffix : new String[] {".json", ".vsh", ".fsh"}) {
+            if (file.endsWith(suffix)) {
+                return file.substring(CORE.length(), file.length() - suffix.length());
+            }
+        }
+        return null;
+    }
+
     private static void warnRetainedShaders(UpgradeWorkspace workspace, Map<String, CoreProgramJson> corePrograms,
             Set<String> cleanedNormalFsh, Set<String> warnedOrRemoved) throws IOException {
         for (String file : workspace.files()) {
@@ -473,47 +528,17 @@ final class Shader25Upgrades {
                                 + "retaining original file");
                 continue;
             }
-            if (!file.startsWith(CORE)) {
+            if (!file.startsWith(CORE) || !file.endsWith(".vsh")) {
                 continue;
             }
-            if (file.endsWith(".json")) {
-                String stem = file.substring(CORE.length(), file.length() - ".json".length());
-                if (RETIRED_VANILLA_STEMS.contains(stem)) {
-                    warnedOrRemoved.add(file);
-                    workspace.warnFormat(FORMAT, file, retiredMessage(stem));
-                }
-                continue;
-            }
-            if (file.endsWith(".fsh")) {
-                String stem = file.substring(CORE.length(), file.length() - ".fsh".length());
-                if (RETIRED_VANILLA_STEMS.contains(stem)) {
-                    warnedOrRemoved.add(file);
-                    workspace.warnFormat(FORMAT, file, retiredMessage(stem));
-                }
-                continue;
-            }
-            if (file.endsWith(".vsh")) {
-                String stem = file.substring(CORE.length(), file.length() - ".vsh".length());
-                if (RETIRED_VANILLA_STEMS.contains(stem)) {
-                    warnedOrRemoved.add(file);
-                    workspace.warnFormat(FORMAT, file, retiredMessage(stem));
-                    continue;
-                }
-                if (isRetainedAffectedVertexShader(workspace, corePrograms, file, stem)) {
-                    warnedOrRemoved.add(file);
-                    workspace.warnFormat(FORMAT, file,
-                            "vanilla removed IViewRotMat / out normal and changed world-space Position, fog_distance, and lighting contracts; "
-                                    + "could not safely auto-migrate vertex shader, retaining original file");
-                }
+            String stem = file.substring(CORE.length(), file.length() - ".vsh".length());
+            if (isRetainedAffectedVertexShader(workspace, corePrograms, file, stem)) {
+                warnedOrRemoved.add(file);
+                workspace.warnFormat(FORMAT, file,
+                        "vanilla removed IViewRotMat / out normal and changed world-space Position, fog_distance, and lighting contracts; "
+                                + "could not safely auto-migrate vertex shader, retaining original file");
             }
         }
-    }
-
-    private static String retiredMessage(String stem) {
-        if ("position_tex_color_normal".equals(stem)) {
-            return "vanilla clouds moved to rendertype_clouds; only standalone legacy cloud fragments can be migrated, retaining original file";
-        }
-        return "vanilla removed this unused core shader program in format 25; retaining original file";
     }
 
     private static boolean isRetainedAffectedVertexShader(UpgradeWorkspace workspace,
@@ -987,7 +1012,8 @@ final class Shader25Upgrades {
 
     private static void retainCloud(UpgradeWorkspace workspace, String reason) {
         workspace.warnFormat(FORMAT, OLD_CLOUD_FRAGMENT,
-                "legacy vanilla cloud fragment not migrated: " + reason + "; retaining original file");
+                "legacy vanilla cloud fragment not migrated: " + reason + "; removed the retired stage so the "
+                        + "vanilla cloud program applies");
     }
 
     private static Set<String> unmodifiableSet(String... values) {

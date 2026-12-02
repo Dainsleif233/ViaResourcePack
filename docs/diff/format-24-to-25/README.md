@@ -78,16 +78,18 @@
 | 差异项 | 格式 24 (`24w04a`) | 格式 25 (`24w05a`) | ViaResourcePack 当前实现 | 评估 |
 | :--- | :--- | :--- | :--- | :--- |
 | **格式路由节点** | 节点 `24` | 节点 `25` | [`PackFormatHistory.FORMATS`](../../../src/main/java/top/syshub/viarp/convert/PackFormatHistory.java#L19-L20) 已收录 `25`，按节点进入 `case 25` | **已覆盖** |
-| **原版云着色器入口** | `position_tex_color_normal` | `rendertype_clouds`；原版云不再请求旧路径 | [`Shader25Upgrades.handleCloudFragment`](../../../src/main/java/top/syshub/viarp/convert/intermediate/Shader25Upgrades.java#L412-L461) 新增目标 `.fsh`，删除未使用的 `in vec4 normal;`；保留旧文件 | **自动迁移（仅 `24 → 25`）**：仅要求白名单接口、未读 `normal` 且无伴随文件/过滤器/引用冲突 |
+| **原版云着色器入口** | `position_tex_color_normal` | `rendertype_clouds`；原版云不再请求旧路径 | [`Shader25Upgrades.handleCloudFragment`](../../../src/main/java/top/syshub/viarp/convert/intermediate/Shader25Upgrades.java#L412-L461) 新增目标 `.fsh`，删除未使用的 `in vec4 normal;`；旧阶段由 `deleteRetiredVanillaStages` 删除 | **自动迁移（仅 `24 → 25`）**：仅要求白名单接口、未读 `normal` 且无伴随文件/过滤器/引用冲突；不满足则删旧阶段并告警 |
 | **20 套活跃核心 `.fsh` 去掉 `normal`** | 配对 VSH 输出 `normal` | 配对 VSH 删除 `out vec4 normal;` | [`Shader25Upgrades.handleActiveCoreFragments`](../../../src/main/java/top/syshub/viarp/convert/intermediate/Shader25Upgrades.java#L283-L389) 在确认不读 `normal`、无过滤器和自定义 VSH 配对时自动剥离 `in vec4 normal;` | **已自动适配**：无法剥离或读取 `normal`/自定义输入的保留并警告 |
 | **`fog.glsl` 与 3 参数 `fog_distance` 阻断** | 3 参数 `fog_distance(mat4, vec3, int)` | 2 参数 `fog_distance(vec3, int)` | [`Shader25Upgrades`](../../../src/main/java/top/syshub/viarp/convert/intermediate/Shader25Upgrades.java#L157-L281) 删除缺 2 参数签名的 `fog.glsl`、含直接/本地导入 3 参数调用或损坏的活跃 `.vsh`/`.fsh` 及失效/级联 `.json` | **已防加载失败并告警**：消除 `GameRenderer.reloadShaders` 中止，让安全片元继续回退到原版顶点/雾实现 |
-| **其余 `.vsh` / `light.glsl` / `IViewRotMat`** | `IViewRotMat`、归一化光照方向与旧世界空间 `Position` | 移除该 uniform 与预乘变换，位置改为相机相对世界空间 | 不机械重写坐标或光照数学，保留原文件并由 [`warnRetainedShaders`](../../../src/main/java/top/syshub/viarp/convert/intermediate/Shader25Upgrades.java#L463-L542) 诊断警告 | **未自动迁移（保留+警告）**：避免破坏无法推导的自定义顶点与光照变换 |
+| **其余 `.vsh` / `light.glsl` / `IViewRotMat`** | `IViewRotMat`、归一化光照方向与旧世界空间 `Position` | 移除该 uniform 与预乘变换，位置改为相机相对世界空间 | 不机械重写坐标或光照数学，保留原文件并由 [`warnRetainedShaders`](../../../src/main/java/top/syshub/viarp/convert/intermediate/Shader25Upgrades.java#L518-L542) 诊断警告 | **未自动迁移（保留+警告）**：两类文件仍有原版消费者（`light.glsl` 被活跃程序导入、`.vsh` 是作者自己的活跃程序），删掉会让原版实现接管却改变画面，只能提示作者按新坐标契约重写 |
 | **核心程序 JSON `"attributes"`** | 读取数组；字段存在时才按 `VertexFormat` 绑定 | 不再读取，直接按 `VertexFormat` 绑定 | 保留旧 JSON 字段（若引用被删阶段或退役无源码阶段则删除失效 `.json`） | **无须仅为删除字段而迁移** |
-| **无原版替代入口的程序** | `position_color_normal`、`position_tex_lightmap_color` | 原版移除这两套资源 | 保留并输出提示警告 | **不复活已无原版调用的程序**；避免破坏自定义/模组消费者 |
+| **无原版替代入口的程序** | `position_color_normal`、`position_tex_lightmap_color` | 原版移除这两套资源 | [`deleteRetiredVanillaStages`](../../../src/main/java/top/syshub/viarp/convert/intermediate/Shader25Upgrades.java#L486-L507) 删除 `.json`/`.vsh`/`.fsh` 并警告 | **已按「无法消费即删」处理**：25 起没有管线入口，留着既不会被加载、也不会恢复画面 |
 | **宝库方块与 `vault_connection` 粒子** | 不存在 | `VaultRenderer`、`Blocks.VAULT`、`ParticleTypes.VAULT_CONNECTION` | 不干预，交由原版默认资源兜底 | **完整（遵从红线 12）** |
 | **盔甲材料层 / `MapId` / `Hotbar` / `Matrix4fStack` / 调试图表** | 旧实现 | `ArmorMaterial.layers()`（路径不变）、`MapId`、`Hotbar.CODEC`、`Matrix4fStack`、`DebugSampleSubscriber` | 无资产路径、JSON 或语言键格式变更 | **完整（零定义变更）** |
 
 ### 已覆盖与剩余验证
 
-- [整包迁移回归](../../../src/test/java/top/syshub/viarp/convert/IntermediateFormat25UpgradeTest.java)（19 项单测）覆盖云片元迁移（含 tint/alpha/CRLF/overlay 保留与跨节点调用）、20 套核心 `.fsh` 的 `normal` 剥离、`fog.glsl`/`.vsh`（含 `rendertype_entity_glint.vsh`）/本地 `#moj_import`/退役阶段 `.json`/级联 `.json` 的防加载失败删除、读 `normal` 及自定义输入片元保留告警、冲突拒绝及命名空间隔离。
+- [整包迁移回归](../../../src/test/java/top/syshub/viarp/convert/IntermediateFormat25UpgradeTest.java)（19 项单测）覆盖云片元迁移（含 tint/alpha/CRLF/overlay 保留与跨节点调用）、20 套核心 `.fsh` 的 `normal` 剥离、`fog.glsl`/`.vsh`（含 `rendertype_entity_glint.vsh`）/本地 `#moj_import`/级联 `.json` 的防加载失败删除、三套退役阶段 `.json`/`.vsh`/`.fsh` 的删除、读 `normal` 及自定义输入片元的删除告警、`light.glsl` 与受影响 `.vsh` 的保留告警、冲突拒绝及命名空间隔离。
+- [`ModernDeadResourceCleanupTest`](../../../src/test/java/top/syshub/viarp/convert/ModernDeadResourceCleanupTest.java)（5 项单测）覆盖 85.0 旧文本变体、93.0 `#moj_import`、95.0 `map_color` tint、96.0 `text_background` 与 86.1/87.0/89.0 退役图集的删除行为，并断言无关文件与自定义命名空间不被误删。
+
 - 运行时仍需用精确源快照与目标正式版对照普通云、精细云及精细云深度预通道，以及被删不兼容 `.vsh` 回退到原版顶点后的实机画面；转换器只检查当前包，无法验证客户端整个加载栈的资源依赖。

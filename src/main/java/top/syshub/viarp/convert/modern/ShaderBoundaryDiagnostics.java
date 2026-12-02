@@ -10,7 +10,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.regex.Pattern;
 
-/** 只报告可定位的原版着色器接口变化，不改写或编译用户 GLSL。 */
+/** 报告并清理目标格式已无消费者的着色器：不可消费的旧阶段直接删除，保留只会留下影子覆写。 */
 final class ShaderBoundaryDiagnostics {
     private static final String CORE = "assets/minecraft/shaders/core/";
     private static final String[] OLD_TEXT = {
@@ -28,63 +28,85 @@ final class ShaderBoundaryDiagnostics {
 
     static void inspect(int boundary, UpgradeWorkspace workspace, String migratedStage) throws IOException {
         if (boundary == 85 || boundary == 96) {
-            String[] names = boundary == 85 ? OLD_TEXT : new String[] {"text_background"};
-            String message = boundary == 85
-                    ? "vanilla text shader variants consolidated; vertex format and bindings differ. Retaining legacy file; renaming is insufficient."
-                    : "vanilla background shader entrypoint removed and drawn via glyph effects; retaining legacy file";
-            List<String> files = workspace.files();
-            for (String name : names) {
-                for (String suffix : new String[] {".vsh", ".fsh"}) {
-                    String file = CORE + name + suffix;
-                    if (files.contains(file)) {
-                        workspace.warn("Format " + boundary + " [" + file + "] " + message);
-                    }
-                }
-            }
+            removeDeadCoreStages(boundary, workspace);
         } else if (boundary == 93) {
-            boolean stages = false;
-            boolean limited = false;
-            int remainingFiles = SCAN_FILES;
-            long remainingBytes = SCAN_BYTES;
-            for (String file : workspace.files()) {
-                if (file.equals(migratedStage) || !file.startsWith("assets/")) {
-                    continue;
+            removeUncompilableImports(workspace, migratedStage);
+        }
+    }
+
+    /**
+     * 85.0 的六个文本变体与 96.0 的 text_background 在目标版本已没有对应的原版管线：
+     * 包内同名阶段不会被任何程序取用，只会遮蔽新程序的作者预期。删掉让原版 core/text 接管。
+     */
+    private static void removeDeadCoreStages(int boundary, UpgradeWorkspace workspace) throws IOException {
+        String[] names = boundary == 85 ? OLD_TEXT : new String[] {"text_background"};
+        String message = boundary == 85
+                ? "vanilla replaced the text shader variants with core/text (IS_GUI / IS_SEE_THROUGH / IS_GRAYSCALE); "
+                        + "removed unreachable legacy stage so the vanilla program applies"
+                : "vanilla removed this background shader stage and draws text backgrounds through glyph effects; "
+                        + "removed unreachable legacy stage so the vanilla program applies";
+        List<String> files = workspace.files();
+        for (String name : names) {
+            for (String suffix : new String[] {".vsh", ".fsh"}) {
+                String file = CORE + name + suffix;
+                if (files.contains(file)) {
+                    workspace.deleteFile(file);
+                    workspace.warn("Format " + boundary + " [" + file + "] " + message);
                 }
-                int slash = file.indexOf('/', "assets/".length());
-                if (slash < 0 || !file.startsWith("/shaders/", slash)) {
-                    continue;
-                }
-                boolean stage = file.endsWith(".vsh") || file.endsWith(".fsh");
-                stages |= stage;
-                if (stage || file.endsWith(".glsl")) {
-                    long bytes = remainingFiles > 0 ? Files.size(workspace.path(file)) : Long.MAX_VALUE;
-                    if (remainingFiles == 0 || bytes > remainingBytes) {
-                        limited = true;
-                        continue;
-                    }
-                    remainingFiles--;
-                    remainingBytes -= bytes;
-                    inspectImports(workspace, file);
-                }
-            }
-            if (limited) {
-                workspace.warn("Format 93: shader import scan budget exceeded; some unmigrated files skipped, retained unmodified.");
-            }
-            if (stages) {
-                workspace.warn("Format 93: retaining custom shaders. Both render backends now use ShaderC; "
-                        + "verify vertex input names, inter-stage locations, types, interpolation, and pipeline bindings.");
             }
         }
     }
 
-    private static void inspectImports(UpgradeWorkspace workspace, String file) throws IOException {
+    /**
+     * 93.0 起所有后端都用 ShaderC 编译，#moj_import 是非法指令。
+     * 这样的阶段若被必选管线引用会让整次重载失败，无法修好位置声明前只能删除让原版回退。
+     */
+    private static void removeUncompilableImports(UpgradeWorkspace workspace, String migratedStage) throws IOException {
+        boolean stages = false;
+        boolean limited = false;
+        int removed = 0;
+        int remainingFiles = SCAN_FILES;
+        long remainingBytes = SCAN_BYTES;
+        for (String file : workspace.files()) {
+            if (file.equals(migratedStage) || !file.startsWith("assets/")) {
+                continue;
+            }
+            int slash = file.indexOf('/', "assets/".length());
+            if (slash < 0 || !file.startsWith("/shaders/", slash)) {
+                continue;
+            }
+            boolean stage = file.endsWith(".vsh") || file.endsWith(".fsh");
+            stages |= stage;
+            if (!stage && !file.endsWith(".glsl")) {
+                continue;
+            }
+            long bytes = remainingFiles > 0 ? Files.size(workspace.path(file)) : Long.MAX_VALUE;
+            if (remainingFiles == 0 || bytes > remainingBytes) {
+                limited = true;
+                continue;
+            }
+            remainingFiles--;
+            remainingBytes -= bytes;
+            removed += removeImports(workspace, file);
+        }
+        if (limited) {
+            workspace.warn("Format 93: shader import scan budget exceeded; some legacy #moj_import files were not checked.");
+        }
+        if (stages && removed == 0) {
+            workspace.warn("Format 93: custom shaders retained. Both render backends now use ShaderC; "
+                    + "vertex inputs and inter-stage locations must be declared in source.");
+        }
+    }
+
+    private static int removeImports(UpgradeWorkspace workspace, String file) throws IOException {
         String source = workspace.readText(file, "Format 93 shader imports");
         if (source == null || !source.contains("moj_import")) {
-            return;
+            return 0;
         }
         boolean block = false;
         int number = 0;
         int found = 0;
+        String first = null;
         try (BufferedReader lines = new BufferedReader(new StringReader(source))) {
             String line;
             while ((line = lines.readLine()) != null) {
@@ -114,14 +136,21 @@ final class ShaderBoundaryDiagnostics {
                     }
                 }
                 if (IMPORT.matcher(new String(visible)).matches()) {
-                    if (found++ == IMPORT_PREVIEW) {
-                        workspace.warn("Format 93 [" + file + "] additional legacy imports omitted; retaining original file");
+                    if (first == null) {
+                        first = "line " + number;
+                    }
+                    if (++found > IMPORT_PREVIEW) {
                         break;
                     }
-                    workspace.warn("Format 93 [" + file + ":" + number + "] retaining #moj_import; "
-                            + "new #include resolves by resource ID from shaders/include/, not relative to referencing file.");
                 }
             }
         }
+        if (found == 0) {
+            return 0;
+        }
+        workspace.deleteFile(file);
+        workspace.warn("Format 93 [" + file + "] " + first + ": #moj_import is an invalid directive once ShaderC compiles "
+                + "every backend; removed the shader that cannot compile so the pack still loads with vanilla fallback");
+        return 1;
     }
 }

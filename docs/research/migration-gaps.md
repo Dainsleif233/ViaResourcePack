@@ -14,22 +14,23 @@
 ## B 类：着色器与后处理管线
 
 旧包里的 `shaders/core/**`、`shaders/post/**` 不会因为格式号升高而失效——它们只在被原版同名入口引用时才生效。所以这里的缺口不是「加载失败」，而是「作者的着色器覆盖了已改名/已移除的程序，于是静默不生效」。
-唯一会硬失败的是 93.0 起的接口 ABI（`#moj_import` 与缺 `location`），历史曾由 `LegacyItemShaderUpgrade` 实验处理（已归档至 [archive-legacy-item-shader-upgrade.md](archive-legacy-item-shader-upgrade.md)）；其余条目一律只诊断。
+
+处置口径是「无法消费即删」：目标版本已经没有对应管线入口、或残留会让资源包加载失败的旧文件，一律从工作副本删除并逐条警告，由原版程序接管；仍有原版消费者、只是语义需要重写的（如 `light.glsl` 的光照方向约定、写 `IViewRotMat` 的自定义 `.vsh`）保留并提示作者人工处理。93.0 的接口 ABI（`#moj_import` 与缺 `location`）是唯一会硬失败的一类，历史曾由 `LegacyItemShaderUpgrade` 实验处理（已归档至 [archive-legacy-item-shader-upgrade.md](archive-legacy-item-shader-upgrade.md)），现在按「无法编译即删」处理。
 
 | 格式号 | 首发版本 | 变更 | 现状 |
 | --- | --- | --- | --- |
-| 29 | 24w11a | 后处理程序 `blur` 改名 `box_blur`；新增 `use_linear_filter` | 缺 |
+| 29 | 24w11a | 后处理程序 `blur` 改名 `box_blur`；新增 `use_linear_filter`；移除 20 套 `EFFECTS` 后处理 | 已实现死文件清理（[`PostEffect29Upgrades`](../../src/main/java/top/syshub/viarp/convert/intermediate/PostEffect29Upgrades.java) 删除引用已删原版程序的失效激活 `post/*.json`，并删除退役 `EFFECTS` 与无人引用的退役 `program/*` 及其阶段文件，逐条警告；自洽的自定义程序保留） |
 | 34 | 24w21a | 移除 `armor_glint`、`position_color_tex`、`glint_direct`；以 `position_tex_color`、`glint` 替代 | 缺 |
 | 35 | 24w33a | 新增 `lightmap` 核心着色器；后处理配置 `intarget`/`auxtargets` 合并为 `inputs`；`ChunkOffset`→`ModelOffset` | 部分（`PostEffectUpgrades` 只覆盖 52/57 的 `program`→`vertex_shader`/`fragment_shader`） |
 | 58 | 25w17a | `Fog` uniform 块移除 `FOG_IS_SKY` | 缺 |
-| 68.0 | 25w36a | 移除 `position_color_lightmap`、`position_color_tex_lightmap` 两套；`terrain.vsh` 的 lightmap UV 计算改动 | 缺 |
+| 68.0 | 25w36a | 移除 `position_color_lightmap`、`position_color_tex_lightmap` 两套；`terrain.vsh` 的 lightmap UV 计算改动 | 部分（`IntermediatePackUpgrades` `case 25` 的 `Shader25Upgrades` 一并删除 25 就已退役的 `position_color_normal`/`position_tex_color_normal`/`position_tex_lightmap_color` 旧阶段；68.0 独有的两套与 `terrain.vsh` 仍未覆盖） |
 | 76.0 | 26.1-snapshot-1 | `lightmap.fsh` 大改：`AmbientLightFactor` 并入 `AmbientColor`，`DarkenWorldFactor`→`BossOverlayWorldDarkeningFactor` | 缺 |
 | 80.0 | 26.1-snapshot-6 | `rendertype_item_entity_translucent_cull`→`core/entity`；`rendertype_entity_alpha`/`rendertype_entity_decal` 改为 `DISSOLVE` 宏；物品渲染拆出 `core/item` | 缺 |
 | 90.0 | 26.3-snapshot-2 | `rendertype_clouds`→`clouds`、`rendertype_world_border`→`world_border`；引入 `OIT`、`B3D_IS_ZERO_TO_ONE` 等定义 | 缺（97.1 的 `OIT_*` 变体曾由 `LegacyItemShaderUpgrade` 覆盖（已下线归档）） |
 | 92.0 | 26.3-snapshot-4 | 新增 `oit_depth_bounds_cull.fsh`、`OIT_ALWAYS_WRITE_DEPTH` | 缺 |
 
 核实方式：26.2 与 26.3 客户端 jar 中 `assets/minecraft/shaders/core/` 与 `shaders/post/` 的条目集合直接对比可确认改名与移除，例如 26.3 已无 `rendertype_clouds.vsh`、`rendertype_world_border.vsh`，只剩 `clouds.*` 与 `world_border.*`。
-**为什么不自动改名**：程序名只是入口，顶点格式、uniform 块（`DynamicTransforms`/`ChunkSection`/`Fog`/`LightmapInfo` 的字段集）与管线绑定同时变了；改名后仍会链接失败或读到全零 uniform。这类只能保留原文件并提示作者按目标版本重写。
+**为什么不自动改名**：程序名只是入口，顶点格式、uniform 块（`DynamicTransforms`/`ChunkSection`/`Fog`/`LightmapInfo` 的字段集）与管线绑定同时变了；改名后仍会链接失败或读到全零 uniform。改不了名的旧文件不留：目标版本已无该入口，留着只是影子覆写，`85`/`93`/`96` 三个节点已按此删除并警告。
 
 ### B 类：物品模型映射
 
@@ -90,18 +91,23 @@
 | 8 | `:104-106` | **A 类空 case**，注释写明「inventory.png 新增窄布局药效底板，属 A 类单纯新增贴图；旧包缺失时自然回退，无需迁移」。已移除旧警告 |
 | 9 | `:107-109` | **A 类空 case**，注释写明「filter 是可选新增的元数据，属 A 类单纯新增；没有旧资源需要据此移动」 |
 | 14 | `:121-124` → `ClassicLogoUpgrade` | **已实现迁移**：主菜单 Logo 与副标题按原版中心对齐规则实现 1:1 无重采样对称自动裁切（左右各取一半宽度 128s）与高清倍率自适应，联动生成 Minceraft 彩蛋与 edition.png 居中；`assets/realms/textures/gui/realms/invite_icon.png` 旧 31×25 布局已失效，迁移时删除（含边车）并警告 |
-| 25 | [核心着色器迁移与安全边界](../../src/main/java/top/syshub/viarp/convert/intermediate/Shader25Upgrades.java) | **仅处理 `24 → 25` 的三类分层**：自动移植独立原版云 `.fsh`（迁往 `rendertype_clouds.fsh`）并为 `20` 个未读 `normal` 的活跃原版核心 `.fsh` 剥离无用 `in vec4 normal;`；无法自动化的 `.vsh`/`light.glsl`/已退场程序/读 `normal` 或自定义输入片元保留并警告；会导致格式 `25` 编译或查找阶段失败的 `fog.glsl`、激活核心 `.vsh`/`.fsh` 与失效 `.json` 删除并警告。见[目标 ABI 证据](format-25-shader-automation.md) |
+| 25 | [核心着色器迁移与安全边界](../../src/main/java/top/syshub/viarp/convert/intermediate/Shader25Upgrades.java) | **仅处理 `24 → 25` 的三类分层**：自动移植独立原版云 `.fsh`（迁往 `rendertype_clouds.fsh`）并为 `20` 个未读 `normal` 的活跃原版核心 `.fsh` 剥离无用 `in vec4 normal;`；**仍有原版消费者、只是语义约定变了的 `.vsh` 与 `light.glsl` 保留并警告**；**25 起已无任何入口的 `position_color_normal`/`position_tex_color_normal`/`position_tex_lightmap_color` 三套退役阶段、读 `normal` 或带自定义 stage 输入的片元、会导致编译或查找阶段失败的 `fog.glsl`/活跃核心 `.vsh`/`.fsh`/失效 `.json` 一律删除并警告**。见[目标 ABI 证据](format-25-shader-automation.md) |
+| 29 | `IntermediatePackUpgrades.java` `case 29` → [`PostEffect29Upgrades`](../../src/main/java/top/syshub/viarp/convert/intermediate/PostEffect29Upgrades.java) | **已实现 C 类拆分 + B 类死文件清理**：无损 1 对 2 非覆盖复制 `vignette → credits_vignette`（含 `.mcmeta`）与 4 组 `inworld_*` GUI 纹理；删除引用已删原版程序（如 `blur`）且包内未自带该程序的失效激活 `shaders/post/*.json` 并警告；退役 `EFFECTS` 的 20 套 `post/*.json`、21 项退役 `program/*.json` 与无引用的退役 `.vsh`/`.fsh` 一并删除并警告（`sobel.vsh` 等被存活程序复用者保留，自定义命名空间不动） |
 | 65 | `ModernPackUpgrades.java:113-117` | 除 `warnUnsupportedExtensions` 外**没有任何迁移**。包内有 `shaders/`、`post_effect/` 就警告「Retained custom shaders/post effects…」；有 `optifine/`、`mcpatcher/`、`citresewn/` 就警告「Retained OptiFine/MCPatcher/CIT Resewn assets…」 |
 | 69 | 同上 | 同上（该节点本身无资源包可见变更，纯挂警告） |
 | 73 | `:78-82` | 包内自带 `atlases/blocks.json` 时警告「retained custom blocks atlas; review item sprite sources for the separate items atlas」，再跑 `ItemAtlasSplitDiagnostics.inspect`：只报告能从包内推断的直接生成物品模型，上限 32 条，不改资源 |
 | 75 | `:113-117` | 同 65 |
 | 84 | `:113-117` | 同 65 |
-| 85 | `:108-112` → `ShaderBoundaryDiagnostics.java:31-58` | 只查 6 个旧文本变体（`rendertype_text`、`_intensity`、`_see_through`、`_intensity_see_through`、`_background`、`_background_see_through`）的 `.vsh`/`.fsh`，存在即警告「原版文本变体已合并，顶点格式和绑定不同；保留旧文件，不能直接改名」 |
-| 95 | `:100-101` → `:434-455` | 遍历 `items/*.json` 的 model 节点，`tints` 里出现 `map_color` 就警告「retained removed map_color tint; dynamic map tints cannot be replaced by a constant without changing behavior」 |
-| 96 | `:102-106` + `:108-112` | 真实迁移是 `migrateExplorerMaps(MAP_RENAMES_96)`；诊断部分只查 `shaders/core/text_background.vsh/.fsh`，警告「原版背景着色器入口已移除，改由字形效果绘制」 |
+| 85 | `ModernPackUpgrades` `minor == 0` → [`ShaderBoundaryDiagnostics`](../../src/main/java/top/syshub/viarp/convert/modern/ShaderBoundaryDiagnostics.java) `removeDeadCoreStages` | **已实现删除**：6 个旧文本变体（`rendertype_text`、`_intensity`、`_see_through`、`_intensity_see_through`、`_background`、`_background_see_through`）的 `.vsh`/`.fsh` 在 `assets/minecraft/` 下存在即删除并警告「原版文本变体已合并为 `core/text`，旧阶段不可达」；自定义命名空间不动 |
+| 86.1 / 87.0 | [`EntitySheetUpgrades`](../../src/main/java/top/syshub/viarp/convert/modern/EntitySheetUpgrades.java) `removeRemovedAtlas` | **已实现删除**：原版不再注册 `beds`/`signs` 图集，包内 `atlases/beds.json`、`atlases/signs.json` 删除并警告；`atlases/blocks.json` 等仍在注册表的图集不受影响 |
+| 89.0 | `ModernPackUpgrades.migrateTrimPalettes` | **已实现删除**：`atlases/armor_trims.json` 不再注册，删除并警告；`textures/trims/entity/**` 仍被装备纹饰定义消费，改为补 `palette.base_palette` 边车 |
+| 93 | `ShaderBoundaryDiagnostics.removeUncompilableImports` | **已实现删除**：`assets/*/shaders/**` 下带 `#moj_import` 的 `.vsh`/`.fsh`/`.glsl` 在 ShaderC 下无法编译，删除并警告（首行号）；预算 `SCAN_FILES = 512`、`SCAN_BYTES = 32MiB`，超预算追加「部分未检查」警告 |
+| 95 | `ModernPackUpgrades.removeLegacyMapTints` | **已实现删除**：遍历 `items/*.json` 的 model 节点，从 `tints` 数组移除 `type: minecraft:map_color` 条目并警告；未知 tint 类型会让整份物品定义解码失败，其余 tint 与原版回退继续生效 |
+| 96 | `ShaderBoundaryDiagnostics.removeDeadCoreStages` + `migrateExplorerMaps(MAP_RENAMES_96)` | 真实迁移是 `migrateExplorerMaps`；`shaders/core/text_background.vsh/.fsh` 已无入口（背景改由字形效果绘制），删除并警告 |
 
-补充：`warnUnsupportedExtensions` 是**全局**判断，不是逐节点区分——同一个包在 65/69/75/84/88/97.1 六个节点上会各报一次同样的警告。
-`93.0` 的 `ShaderBoundaryDiagnostics` 另有一套扫描：预算 `SCAN_FILES = 512`、`SCAN_BYTES = 32MiB`，超预算再追加一条「部分未迁移文件未检查」的警告。
+补充：`warnUnsupportedExtensions` 是**全局**判断，不是逐节点区分——同一个包在 65/69/75/84/88/97.1 六个节点上会各报一次同样的警告。这条保留：OptiFine/MCPatcher 资产由第三方模组消费，原版与模组都无法判断其是否失效。
+
+「无法消费即删」只针对**定义文件**：图集 JSON、程序/阶段源码、物品定义里非法字段这类「由原版注册表或解码器直接决定要不要读」的文件，目标版本没有入口就一定不会被读，删掉不改变任何画面，留着只会骗人。**贴图不在此列**：`textures/entity/bed/*`、`textures/entity/signs/*`、`textures/environment/moon_phases.png` 虽然在目标版本里原版自己不再引用，但作者的模型、自定义图集或第三方模组仍可能按路径引用它们，删掉会真的坏画面，所以这些只切片、不删源图。
 
 ---
 
