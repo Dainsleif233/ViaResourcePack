@@ -27,6 +27,7 @@
 | `21 → 22` | `refer/diff/21-22.patch` | [format-21-to-22/README.md](format-21-to-22/README.md) | 已建立 |
 | `22 → 24` | `refer/diff/22-24.patch` | [format-22-to-24/README.md](format-22-to-24/README.md) | 已建立 |
 | `24 → 25` | `refer/diff/24-25.patch` | [format-24-to-25/README.md](format-24-to-25/README.md) | 已建立 |
+| `25 → 26` | `refer/diff/25-26.patch` | [format-25-to-26/README.md](format-25-to-26/README.md) | 已建立 |
 
 ## 阅读约定
 
