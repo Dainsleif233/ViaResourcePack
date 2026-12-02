@@ -9,7 +9,7 @@
 2. 全补丁中**唯一涉及已有资产键消费变更**的是 [`CommonButtons.accessibility`](../../../refer/diff/20-21.patch#L277-L291)：当按钮不是仅图标模式（`bl == false`，用于 `AccessibilityOnboardingScreen`）时，读取的翻译键由 `options.accessibility` 改为新增键 **`accessibility.onboarding.accessibility.button`**；而 `bl == true`（`TitleScreen` 快捷按钮）与 `OptionsScreen` 仍保留读取 `options.accessibility`（**与格式 18 `options.language → options.language.title` 同属拆键派生：旧键仍存活不可删**）。
 3. **迁移实现对比**：`PackFormatHistory.FORMATS` 已包含节点 `21`，`IntermediatePackUpgrades.apply` 的 `case 21` 现已实现拆键派生迁移：
    - 对全部新增生物/方块/粒子/着色器与引擎内部重构，**完整（遵从红线 12 无需处理）**；
-   - 对 `CommonButtons.accessibility` 的 `options.accessibility` → `accessibility.onboarding.accessibility.button` 拆键，`case 21` 已对齐格式 18 `options.language`（`c3e05f4`）语义：**保留旧键 + 无冲突派生新键**（复用 `editLanguageJsons` 全命名空间语言扫描，`IntermediateFormat21UpgradeTest` 覆盖派生/并存/自定义命名空间三类用例）。
+   - 对 `CommonButtons.accessibility` 的 `options.accessibility` → `accessibility.onboarding.accessibility.button` 拆键，`case 21` 已对齐格式 18 `options.language`（`c3e05f4`）语义：**保留旧键 + 无冲突派生新键**（复用 `editLanguageJsons` 全命名空间语言扫描，`IntermediateFormat21UpgradeTest` 覆盖派生/并存/自定义命名空间三类用例）。注意此处与格式 22/24 的**死键迁值删除**（仅原版命名空间）语义不同：拆键派生的旧键仍被消费不可删，故全命名空间派生生效。
 
 ---
 
