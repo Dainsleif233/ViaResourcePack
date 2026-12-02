@@ -35,6 +35,19 @@
 | `program/entity_outline_box_blur.json` / `.fsh` | 实体轮廓共用 `blur`（`Radius = 2.0`） | 拆出专用程序，保留 `blurred.a` 并按 2 步进采样 `sampleStep` | 不可与 `blur` 互相替代 |
 | `post/blur.json` & `post/entity_outline.json` | 引用 `"name": "blur"` | `blur.json` 改用 6-Pass `box_blur`（乘数 `1.0 / 0.5 / 0.25`）+ `use_linear_filter: true`；`entity_outline.json` 改用 2-Pass `entity_outline_box_blur` + `use_linear_filter: true` | 旧包仅覆写 `post/{blur,entity_outline}.json` 而未自带 `program/blur.*` 时，在 29+ 加载会报缺少 `program/blur.json` 警告并置空 |
 
+### 1.4 死文件处置口径：`EFFECTS` 退役资产一律删除
+
+格式 29 起，上述 20 套 `post/*.json`、21 项退役 `program/*.json` 及其无人复用的 `.vsh` / `.fsh` 在客户端已**没有任何消费方**——继续留在包里既不会被加载，也永远不会产生效果。[`PostEffect29Upgrades`](../../../src/main/java/top/syshub/viarp/convert/intermediate/PostEffect29Upgrades.java) 按「下一版本无消费即删除」处理：
+
+| 情形 | 处理 | 警告留痕 |
+| :--- | :--- | :--- |
+| 激活后处理（`ACTIVE_POST_EFFECTS` 6 套）引用已被原版删除的程序/阶段，且包内无自带程序 | 删除该 `post/*.json`，恢复原版回退（否则 `loadEffect` 失败后 `effectActive` 未置空，后续 `setUniform` 走 use-after-free） | 含程序名与「removed in format 29 … fails to load」 |
+| 退役 `post/*.json`（`RETIRED_POST_EFFECTS` 20 套）不再被 `GameRenderer.EFFECTS` 加载 | 直接删除 | 含「vanilla stopped loading GameRenderer.EFFECTS post shader 'X' in format 29」 |
+| 退役 `program/*.json`（`RETIRED_PROGRAMS` 21 项）且无存活后处理链引用 | 删除；`blur` 单独说明被 `box_blur` / `entity_outline_box_blur` 取代 | 含「removed dead file so vanilla fallback applies」 |
+| 退役 `program/*.vsh` / `.fsh` 且不被存活程序引用 | 删除（`sobel.vsh` 因被 `bits` / `color_convolve` / `entity_outline` 复用而保留） | 含「vertex stage」/「fragment stage」 |
+| 包内自带程序被存活后处理链引用（自洽覆写） | 保留，不改写 GLSL（红线 12） | 无 |
+| 非 `minecraft` 命名空间下的 `shaders/post|program` | 不读不改 | 无 |
+
 ---
 
 ## 2. 粒子合流与模型版本锚点清理（4 文件）

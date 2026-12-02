@@ -44,6 +44,14 @@ public final class IntermediatePackUpgrades {
     private static final String SHORT_GRASS_BLOCK_KEY_22 = "block.minecraft.short_grass";
     private static final String SCUTE_KEY_24 = "item.minecraft.scute";
     private static final String TURTLE_SCUTE_KEY_24 = "item.minecraft.turtle_scute";
+    /** 1.20.5(29) 终末之诗暗角与世界内 GUI 纹理 1 对 2 等价拆分（仅原版命名空间）。 */
+    private static final String[][] SPLIT_TEXTURES_29 = {
+            { "misc/vignette", "misc/credits_vignette" },
+            { "gui/menu_background", "gui/inworld_menu_background" },
+            { "gui/menu_list_background", "gui/inworld_menu_list_background" },
+            { "gui/header_separator", "gui/inworld_header_separator" },
+            { "gui/footer_separator", "gui/inworld_footer_separator" }
+    };
 
     private IntermediatePackUpgrades() {
     }
@@ -78,6 +86,11 @@ public final class IntermediatePackUpgrades {
             case 25:
                 // 24w05a：自动移植独立云片元与未读 normal 的核心片元，删除致加载失败的旧着色器，其余保留并警告。
                 Shader25Upgrades.apply(workspace);
+                break;
+            case 29:
+                // 24w11a：终末之诗暗角与世界内 GUI 纹理 1 对 2 等价拆分；后处理 blur/EFFECTS 清理与诊断。
+                splitCreditsVignetteAndInworldGui29(workspace);
+                PostEffect29Upgrades.apply(workspace);
                 break;
             case 30:
                 splitMapIcons(workspace);
@@ -731,6 +744,49 @@ public final class IntermediatePackUpgrades {
         if (metaHit != null) {
             workspace.deleteFile(metaHit);
         }
+    }
+
+    /** 1.20.5(24w11a) 将终末之诗暗角与世界内 GUI 背景/分隔线从原路径 1 对 2 拆分；原路径仍有 HUD/世界外消费者，非覆盖复制且保留原件。 */
+    private static void splitCreditsVignetteAndInworldGui29(UpgradeWorkspace workspace) throws IOException {
+        copyVanillaTextureSplits(workspace, 29, SPLIT_TEXTURES_29);
+    }
+
+    private static void copyVanillaTextureSplits(UpgradeWorkspace workspace, int format, String[][] pairs)
+            throws IOException {
+        Set<String> occupied = occupiedFiles(workspace);
+        for (String[] pair : pairs) {
+            String from = VANILLA + "textures/" + pair[0] + ".png";
+            String fromMeta = from + ".mcmeta";
+            String to = VANILLA + "textures/" + pair[1] + ".png";
+            String toMeta = to + ".mcmeta";
+            boolean png = workspace.hasFile(from);
+            boolean meta = workspace.hasFile(fromMeta);
+            if (!png && !meta) {
+                continue;
+            }
+            if (isTargetPathBlocked(workspace, occupied, to) || isTargetPathBlocked(workspace, occupied, toMeta)) {
+                warn(workspace, format, png ? from : fromMeta,
+                        "target texture path " + to + " is blocked by directory or parent file; preserving original without overwriting");
+                continue;
+            }
+            if (workspace.isPresent(occupied, to) || workspace.isPresent(occupied, toMeta)) {
+                continue;
+            }
+            if (png) {
+                workspace.copyFile(from, to);
+                occupied.add(UpgradeWorkspace.fold(to));
+            }
+            if (meta) {
+                workspace.copyFile(fromMeta, toMeta);
+                occupied.add(UpgradeWorkspace.fold(toMeta));
+            }
+        }
+    }
+
+    private static boolean isTargetPathBlocked(UpgradeWorkspace workspace, Set<String> occupied, String target)
+            throws IOException {
+        return workspace.hasBlockedParent(occupied, target)
+                || Files.isDirectory(workspace.path(target), LinkOption.NOFOLLOW_LINKS);
     }
 
     private static void warn(UpgradeWorkspace workspace, int format, String file, String message) {
