@@ -45,7 +45,7 @@
 
 ### 3. UI 图标与探险家地图（官方 bump 18 的触发源）
 * **背景**：1.20.2-pre1 加入了制图师新出售的 7 种群系探险家地图（沼泽、丛林、热带草原等村庄与神庙地图），并在 `textures/map/map_icons.png` 中添加了对应的图钉标记。
-* **现状分析**：由于 pre1 漏改了资源包格式号，pre2 补升到 18。但此时（1.20.2 阶段）`map_icons.png` 依然作为单张大图集存在，并未拆分成单独的 Sprite 文件（直至 24w11a / Format 30 引入 `splitMapIcons` 时才正式解耦至 `textures/map/decorations/`）。
+* **现状分析**：由于 pre1 漏改了资源包格式号，pre2 补升到 18。但此时（1.20.2 阶段）`map_icons.png` 依然作为单张大图集存在，并未拆分成单独的 Sprite 文件（直至 24w12a / Format 30 引入 `splitMapIcons` 时才正式解耦至 `textures/map/decorations/`）。
 
 ---
 

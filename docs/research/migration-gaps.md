@@ -63,6 +63,7 @@
 | --- | --- | --- | --- | --- |
 | 18.0 | 1.20.2-pre2 | 选项界面语言键重构 `options.accessibility.title`、`options.chat.title`、`options.language` | **已实现** | 源码对比 17→18 发现，选项主屏/欢迎界面的无障碍与聊天改用基础名，语言选择屏幕规范为 `.title`。已在 `IntermediatePackUpgrades.case 18` 实现无用旧键清理与新键重构；详见 [format-17-to-18-diff.md](format-17-to-18-diff.md) |
 | 20.0 | 23w43a | 通用音乐文件名 `calm1..3`、`hal1..3`、`nuance1..2` 等改为曲名 | 缺 | 26.3 的 `sounds.json`（asset 对象 `e045ac22…`）`music.game` 只列曲名；旧包覆盖 `sounds.json` 后仍指向已不存在的 `music/game/calm1.ogg`，结果是无声 |
+| 30 | 24w12a | 地图装饰图标由 `textures/map/map_icons.png` 单张大图拆为 `textures/map/decorations/<name>.png` 34 张独立精灵，本 patch 唯一资源包语义变化 | **已实现（有缺口）** | `IntermediatePackUpgrades.case 30` → `splitMapIcons` 按 16 列 8×8 切出 34 张精灵，坐标表与 Mojang Slicer 1.20.5 逐条一致、经 1.20.3→1.20.5 JAR 逐像素验证 34/34 完全一致。缺口见下方诊断表 30 行 |
 | 33 | 24w18a | 不祥试炼刷怪笼的激活/环境音效事件改名 | 缺 | 26.3 现存名为 `block.trial_spawner.ambient_ominous`、`block.trial_spawner.ominous_activate`；旧名未从现有索引复原，需查 24w18a 前后的 `sounds.json` 才能补表 |
 | 50 | 25w05a | 温带猪/牛 `pig`→`pig_temperate`、`cow`→`cow_temperate`，尺寸 64×32→64×64 | 缺 | 实测 1.20.1 的 `pig.png` 与 26.3 的 `pig_temperate.png`：重叠区 1274 个不透明像素中 241 个颜色不同；牛 1637 中 604 不同。**只改名会错位**，需要 UV 适配，不宜自动处理 |
 | 51 | 25w06a | 鸡 `entity/chicken.png`→`entity/chicken/chicken_temperate.png` | **可做** | 两者都是 64×32，实测重叠区 0 像素差异，纯路径改名 |
@@ -93,6 +94,7 @@
 | 14 | `:121-124` → `ClassicLogoUpgrade` | **已实现迁移**：主菜单 Logo 与副标题按原版中心对齐规则实现 1:1 无重采样对称自动裁切（左右各取一半宽度 128s）与高清倍率自适应，联动生成 Minceraft 彩蛋与 edition.png 居中；`assets/realms/textures/gui/realms/invite_icon.png` 旧 31×25 布局已失效，迁移时删除（含边车）并警告 |
 | 25 | [核心着色器迁移与安全边界](../../src/main/java/top/syshub/viarp/convert/intermediate/Shader25Upgrades.java) | **仅处理 `24 → 25` 的三类分层**：自动移植独立原版云 `.fsh`（迁往 `rendertype_clouds.fsh`）并为 `20` 个未读 `normal` 的活跃原版核心 `.fsh` 剥离无用 `in vec4 normal;`；**仍有原版消费者、只是语义约定变了的 `.vsh` 与 `light.glsl` 保留并警告**；**25 起已无任何入口的 `position_color_normal`/`position_tex_color_normal`/`position_tex_lightmap_color` 三套退役阶段、读 `normal` 或带自定义 stage 输入的片元、会导致编译或查找阶段失败的 `fog.glsl`/活跃核心 `.vsh`/`.fsh`/失效 `.json` 一律删除并警告**。见[目标 ABI 证据](format-25-shader-automation.md) |
 | 29 | `IntermediatePackUpgrades.java` `case 29` → [`PostEffect29Upgrades`](../../src/main/java/top/syshub/viarp/convert/intermediate/PostEffect29Upgrades.java) | **已实现 C 类拆分 + B 类死文件清理**：无损 1 对 2 非覆盖复制 `vignette → credits_vignette`（含 `.mcmeta`）与 4 组 `inworld_*` GUI 纹理；删除引用已删原版程序（如 `blur`）且包内未自带该程序的失效激活 `shaders/post/*.json` 并警告；退役 `EFFECTS` 的 20 套 `post/*.json`、21 项退役 `program/*.json` 与无引用的退役 `.vsh`/`.fsh` 一并删除并警告（`sobel.vsh` 等被存活程序复用者保留，自定义命名空间不动） |
+| 30 | `IntermediatePackUpgrades.java` `case 30` → `splitMapIcons`（[:150-164](../../src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java#L150-L164)） | **切图正确，但源图不删**：`GuiAtlasUpgrade.writeSprites` 契约写明「返回 true 即调用方可删源图」，classic 侧 `case 16` 据此调 `deleteMigratedGuiSheets`，`case 30` 却丢弃返回值且从不 `deleteFile`，旧 `textures/map/map_icons.png` 与 `.mcmeta` 留在包里（26.4 全树 `map_icons` 零命中，1.20.5 JAR 已无该文件）。另：源图带 `.mcmeta` 时 `writeSprites` 直接返回 false 且一张精灵都不切，配合不删源图，等于作者的地图图标彻底消失；警告文案「retaining legacy PNG and sidecar」也暗示旧图仍在服役，与目标版本不读它的事实矛盾（详见 [format-29-to-30/README.md](../diff/format-29-to-30/README.md#42-缺口源图带-mcmeta-时双重丢失)） |
 | 65 | `ModernPackUpgrades.java:113-117` | 除 `warnUnsupportedExtensions` 外**没有任何迁移**。包内有 `shaders/`、`post_effect/` 就警告「Retained custom shaders/post effects…」；有 `optifine/`、`mcpatcher/`、`citresewn/` 就警告「Retained OptiFine/MCPatcher/CIT Resewn assets…」 |
 | 69 | 同上 | 同上（该节点本身无资源包可见变更，纯挂警告） |
 | 73 | `:78-82` | 包内自带 `atlases/blocks.json` 时警告「retained custom blocks atlas; review item sprite sources for the separate items atlas」，再跑 `ItemAtlasSplitDiagnostics.inspect`：只报告能从包内推断的直接生成物品模型，上限 32 条，不改资源 |
@@ -104,6 +106,8 @@
 | 93 | `ShaderBoundaryDiagnostics.removeUncompilableImports` | **已实现删除**：`assets/*/shaders/**` 下带 `#moj_import` 的 `.vsh`/`.fsh`/`.glsl` 在 ShaderC 下无法编译，删除并警告（首行号）；预算 `SCAN_FILES = 512`、`SCAN_BYTES = 32MiB`，超预算追加「部分未检查」警告 |
 | 95 | `ModernPackUpgrades.removeLegacyMapTints` | **已实现删除**：遍历 `items/*.json` 的 model 节点，从 `tints` 数组移除 `type: minecraft:map_color` 条目并警告；未知 tint 类型会让整份物品定义解码失败，其余 tint 与原版回退继续生效 |
 | 96 | `ShaderBoundaryDiagnostics.removeDeadCoreStages` + `migrateExplorerMaps(MAP_RENAMES_96)` | 真实迁移是 `migrateExplorerMaps`；`shaders/core/text_background.vsh/.fsh` 已无入口（背景改由字形效果绘制），删除并警告 |
+
+格式 30 的 `.mcmeta` 分支值得单独记一笔：`GuiAtlasUpgrade.writeSprites` 一旦发现源图带 `.mcmeta` 就整体放弃切图（图集级动画/`clamp`/`blur` 无法无损分配到 34 张独立精灵上——拒绝本身正确），但配合「不删源图」，结果是**两头落空**：目标版本不再读旧大图，34 张精灵一张也没生成，作者的地图图标彻底消失。并列的另一个后果是警告文案「retaining legacy PNG and sidecar」会让作者误以为旧图仍在服役。
 
 补充：`warnUnsupportedExtensions` 是**全局**判断，不是逐节点区分——同一个包在 65/69/75/84/88/97.1 六个节点上会各报一次同样的警告。这条保留：OptiFine/MCPatcher 资产由第三方模组消费，原版与模组都无法判断其是否失效。
 
