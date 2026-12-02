@@ -64,6 +64,52 @@ class IntermediateFormat24UpgradeTest {
                 .containsEntry("layer0", "minecraft:item/turtle_scute");
     }
 
+    @Test
+    void migratesVanillaScuteLanguageKey() throws IOException {
+        writeMcmeta(22);
+        writeText("assets/minecraft/lang/zh_cn.json",
+                "{\"item.minecraft.scute\":\"龟壳\",\"item.minecraft.emerald\":\"绿宝石\"}");
+
+        List<String> warnings = upgrade(24);
+
+        // 原版命名空间：物品读 item.minecraft.turtle_scute，死键迁值删除，无关键保留。
+        assertThat(warnings).isEmpty();
+        Map<String, Object> lang = readJson("assets/minecraft/lang/zh_cn.json");
+        assertThat(lang).containsEntry("item.minecraft.turtle_scute", "龟壳");
+        assertThat(lang).doesNotContainKey("item.minecraft.scute");
+        assertThat(lang).containsEntry("item.minecraft.emerald", "绿宝石");
+    }
+
+    @Test
+    void deletesVanillaOldKeyWhenModernKeyExists() throws IOException {
+        writeMcmeta(22);
+        writeText("assets/minecraft/lang/en_us.json",
+                "{\"item.minecraft.scute\":\"stale\",\"item.minecraft.turtle_scute\":\"modern\"}");
+
+        List<String> warnings = upgrade(24);
+
+        // 新键已由作者补齐：只删死键，不动新键现值。
+        assertThat(warnings).isEmpty();
+        Map<String, Object> lang = readJson("assets/minecraft/lang/en_us.json");
+        assertThat(lang).containsEntry("item.minecraft.turtle_scute", "modern");
+        assertThat(lang).doesNotContainKey("item.minecraft.scute");
+    }
+
+    @Test
+    void retainsCustomNamespaceScuteKeyWithWarning() throws IOException {
+        writeMcmeta(22);
+        writeText("assets/custom_pack/lang/en_us.json", "{\"item.minecraft.scute\":\"自定义龟壳\"}");
+        writeText("assets/custom_pack/lang/zh_cn.json", "{\"item.minecraft.emerald\":\"绿宝石\"}");
+
+        List<String> warnings = upgrade(24);
+
+        // 自定义命名空间不属于本次原版物品改名：文件原样保留，旧键不动，仅警告留痕。
+        assertThat(readJson("assets/custom_pack/lang/en_us.json"))
+                .containsEntry("item.minecraft.scute", "自定义龟壳");
+        assertThat(warnings).hasSize(1);
+        assertThat(warnings.get(0)).contains("custom_pack/lang/en_us.json").contains("item.minecraft.scute");
+    }
+
     private void writeText(String relative, String text) throws IOException {
         Path target = temp.resolve(relative);
         Files.createDirectories(target.getParent());

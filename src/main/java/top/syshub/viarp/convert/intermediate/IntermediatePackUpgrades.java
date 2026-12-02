@@ -42,6 +42,8 @@ public final class IntermediatePackUpgrades {
      *  按死键迁值删除，自定义显示名转投新键继续生效。 */
     private static final String GRASS_BLOCK_KEY_22 = "block.minecraft.grass";
     private static final String SHORT_GRASS_BLOCK_KEY_22 = "block.minecraft.short_grass";
+    private static final String SCUTE_KEY_24 = "item.minecraft.scute";
+    private static final String TURTLE_SCUTE_KEY_24 = "item.minecraft.turtle_scute";
 
     private IntermediatePackUpgrades() {
     }
@@ -70,6 +72,7 @@ public final class IntermediatePackUpgrades {
             case 24:
                 // 24w03a (07a9fef3a)：旧海龟鳞甲改 ID；与新增的 armadillo_scute 无关。
                 renameVanillaResource(workspace, 24, "scute", "turtle_scute", false);
+                migrateScuteLanguageKey24(workspace);
                 inspectTrueTypeProviders(workspace);
                 break;
             case 25:
@@ -697,6 +700,33 @@ public final class IntermediatePackUpgrades {
             }
             return true;
         });
+    }
+
+    /** 1.20.5(24) 海龟鳞甲拆键：注册 ID 改为 turtle_scute 后物品读 item.minecraft.turtle_scute，
+     *  旧键无消费方（原版 lang 残留保留不构成读取）。原版命名空间语言文件按死键迁值删除，
+     *  目标键已存在则只删旧键；自定义命名空间的语言文件不属于本次原版物品改名的定义变更，
+     *  保留原样并警告留痕（其旧键覆写可能服务于模组或跨包场景，无法确认无用，交作者取舍）。 */
+    private static void migrateScuteLanguageKey24(UpgradeWorkspace workspace) throws IOException {
+        String vanillaLangPrefix = UpgradeWorkspace.fold(VANILLA + "lang/");
+        for (String file : workspace.files()) {
+            if (!file.startsWith("assets/") || !file.contains("/lang/") || !file.endsWith(".json")) {
+                continue;
+            }
+            Map<String, Object> root = workspace.readObject(file, "Format 24");
+            if (root == null || !root.containsKey(SCUTE_KEY_24)) {
+                continue;
+            }
+            if (!UpgradeWorkspace.fold(file).startsWith(vanillaLangPrefix)) {
+                warn(workspace, 24, file, "item.minecraft.scute renamed to item.minecraft.turtle_scute in vanilla namespace; "
+                        + "custom namespace language file is outside this rename, key retained for manual review");
+                continue;
+            }
+            Object value = root.remove(SCUTE_KEY_24);
+            if (!root.containsKey(TURTLE_SCUTE_KEY_24)) {
+                root.put(TURTLE_SCUTE_KEY_24, value);
+            }
+            workspace.writeText(file, Json.write(root));
+        }
     }
 
     /** 遍历语言 JSON（lang 合并是跨命名空间的聚合解析，须扫描全部命名空间的 lang 目录）；
