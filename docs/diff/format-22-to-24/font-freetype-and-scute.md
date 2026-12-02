@@ -29,13 +29,12 @@
 
 同时核实 `1.20.5` `GlyphProviderType`（`fki`）使用 `StringRepresentable.fromEnum` 编码枚举字面量 `"bitmap"`、`"ttf"`、`"space"`、`"unihex"`、`"reference"`（不带 `minecraft:` 前缀，因此代码精确匹配 `"ttf"` 完全正确）。关于 TTF 度量公式及反例推导详见 [truetype-font-boundary.md](../../research/truetype-font-boundary.md)。
 
-### 1.3 `ViaResourcePack` 当前实现核查（`inspectTrueTypeProviders`）
+### 1.3 `ViaResourcePack` 实现核查（C 类静默保留）
 
-[`IntermediatePackUpgrades.inspectTrueTypeProviders`](../../../src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java#L591-L635) 在 `case 24` 执行：
-- 遍历全命名空间下所有 `assets/<ns>/font/*.json`（含 `font/include/*.json` 等子路径）；
-- 遇 `"type": "ttf"` 的 provider 时发出诊断警告，包含 JSON 路径与 `providers[i]` 索引、规范化后的 `file` 资源 ID（或 `invalid resource ID`）、`size`（缺省 `11`）、`oversample`（缺省 `1`）与 `shift`（缺省 `[0,0]`）；
-- 遵循 [truetype-font-boundary.md](../../research/truetype-font-boundary.md) 决策：**不改写 JSON 字段、不修改字库、不删除或重排 provider**；
-- **待补充项**：[`IntermediateFormat24UpgradeTest`](../../../src/test/java/top/syshub/viarp/convert/IntermediateFormat24UpgradeTest.java) 目前尚未为 `inspectTrueTypeProviders` 编写单元测试。
+`case 24` 对 TTF 的处理为**不迁移、不诊断**：
+- `font/*.json` 定义字段（`file`/`size`/`oversample`/`shift`）在格式 24 仍合法解析，文件字节零变化，原样保留；
+- 早期实现的 `inspectTrueTypeProviders`（对 `"type": "ttf"` provider 逐文件告警，含 `providers[i]` 索引、`size` 缺省 `11`、`oversample` 缺省 `1`、`shift` 缺省 `[0,0]` 回显）已裁决删除——文件没有变化，告警对象不存在；光栅化差异（`shift` 单次应用、`EM` 缩放、基线 `7`）发生在引擎内部，静态侧无信息可补充，详见 [truetype-font-boundary.md](../../research/truetype-font-boundary.md)；
+- 遵循 [truetype-font-boundary.md](../../research/truetype-font-boundary.md) 决策：**不改写 JSON 字段、不修改字库、不删除或重排 provider**。
 
 ---
 
@@ -65,4 +64,4 @@
 2. **缺失部分（C 类静默失效）**：
    - **未迁移语言键 `item.minecraft.scute` → `item.minecraft.turtle_scute`**：对比相邻的 `case 22`（`renameVanillaResource(workspace, 22, "grass", "short_grass", true); migrateShortGrassLanguageKey22(workspace);`），`case 24` 漏掉了对应的语言键迁移；
    - **影响**：格式 `<= 22` 的资源包若在 `lang/*.json` 中自定义了 `"item.minecraft.scute"`（如自定义汉化、材质包专属命名），升到 `24+` 后游戏读取 `item.minecraft.turtle_scute`，作者翻译将静默失效并回退原版默认值；
-   - **建议修复口径**：与 `case 22` 完全对齐——通过 `editLanguageJsons` 遍历全包 `assets/*/lang/*.json`，若存在 `item.minecraft.scute` 则删除该死键并在 `item.minecraft.turtle_scute` 缺失时写入原值（新键已存在则仅删旧键）。
+   - **修复口径**（已实现）：与 `case 22` 共用 `migrateVanillaDeadLanguageKey`——遍历原版命名空间 `assets/minecraft/lang/*.json`（大小写折叠比对前缀），若存在 `item.minecraft.scute` 则删除该死键并在 `item.minecraft.turtle_scute` 缺失时写入原值（新键已存在则仅删旧键）；自定义命名空间语言文件保留原样，含旧键时警告留痕。

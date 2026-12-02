@@ -109,13 +109,16 @@ class IntermediateFormat22UpgradeTest {
 
         // B 类文件边界：原版命名空间的重命名不触碰自定义命名空间文件。
         assertThat(readBytes("assets/custom_pack/textures/block/grass.png")).containsExactly(OLD_PNG);
-        // 指向原版资源的引用改写与语言键迁移是跨命名空间的聚合解析，自定义文件同样生效。
+        // 指向原版资源的引用改写是跨命名空间的聚合解析，自定义文件同样生效；
+        // 语言键迁移只作用于原版命名空间：自定义语言文件保留旧键并警告留痕
+        // （vanilla 侧正常改名无冲突不产生警告）。
         assertThat(JsonAccess.object(readJson("assets/custom_pack/models/block/grass.json").get("textures")))
                 .containsEntry("x", "minecraft:block/short_grass");
         Map<String, Object> lang = readJson("assets/custom_pack/lang/en_us.json");
-        assertThat(lang).containsEntry("block.minecraft.short_grass", "自定义草");
-        assertThat(lang).doesNotContainKey("block.minecraft.grass");
-        assertThat(warnings).isEmpty();
+        assertThat(lang).containsEntry("block.minecraft.grass", "自定义草");
+        assertThat(lang).doesNotContainKey("block.minecraft.short_grass");
+        assertThat(warnings).hasSize(1);
+        assertThat(warnings.get(0)).contains("custom_pack/lang/en_us.json").contains("block.minecraft.grass");
     }
 
     private void writeText(String relative, String text) throws IOException {

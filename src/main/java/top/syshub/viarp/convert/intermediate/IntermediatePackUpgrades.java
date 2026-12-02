@@ -73,7 +73,7 @@ public final class IntermediatePackUpgrades {
                 // 24w03a (07a9fef3a)：旧海龟鳞甲改 ID；与新增的 armadillo_scute 无关。
                 renameVanillaResource(workspace, 24, "scute", "turtle_scute", false);
                 migrateScuteLanguageKey24(workspace);
-                inspectTrueTypeProviders(workspace);
+                // TTF 字体 STB→FreeType 是引擎内部变更，定义字段在新版仍合法解析，保留原样不告警。
                 break;
             case 25:
                 // 24w04a 移除 IViewRotMat，不能按名字替代坐标空间。
@@ -591,52 +591,6 @@ public final class IntermediatePackUpgrades {
         return workspace.isPresent(files, name);
     }
 
-    /** 24 改为 FreeType。file 是资源 ID，字库可能在其他包内，也不一定以 .ttf 结尾。 */
-    private static void inspectTrueTypeProviders(UpgradeWorkspace workspace) throws IOException {
-        for (String file : workspace.files()) {
-            String path = MigrationTables.assetPath(file);
-            if (path == null || !path.startsWith("font/") || !path.endsWith(".json")) {
-                continue;
-            }
-            Map<String, Object> definition = readObject(workspace, 24, file);
-            Object rawProviders = definition == null ? null : definition.get("providers");
-            if (!(rawProviders instanceof List)) {
-                continue;
-            }
-            List<?> providers = (List<?>) rawProviders;
-            for (int i = 0; i < providers.size(); i++) {
-                Map<String, Object> provider = JsonAccess.object(providers.get(i));
-                if (provider == null || !"ttf".equals(provider.get("type"))) {
-                    continue;
-                }
-                Object font = provider.get("file");
-                warn(workspace, 24, file + " providers[" + i + "]", "TTF engine migrated from STB to FreeType; advance widths, baselines, and shifts may differ. "
-                        + "Definition preserved, please verify in target client (file="
-                        + (MigrationTables.resourceId(font) ? font : "invalid resource ID")
-                        + ", size=" + fontNumber(provider.getOrDefault("size", 11))
-                        + ", oversample=" + fontNumber(provider.getOrDefault("oversample", 1))
-                        + ", shift=" + fontShift(provider.get("shift"), provider.containsKey("shift")) + ")");
-            }
-        }
-    }
-
-    private static String fontNumber(Object value) {
-        return value instanceof Number && Float.isFinite(((Number) value).floatValue()) ? value.toString() : "invalid";
-    }
-
-    private static String fontShift(Object value, boolean specified) {
-        if (!specified) {
-            return "[0,0]";
-        }
-        if (value instanceof List) {
-            List<?> pair = (List<?>) value;
-            if (pair.size() == 2) {
-                return "[" + fontNumber(pair.get(0)) + "," + fontNumber(pair.get(1)) + "]";
-            }
-        }
-        return "invalid";
-    }
-
     private static void warnAssets(UpgradeWorkspace workspace, int format, String message, String... patterns)
             throws IOException {
         for (String file : workspace.files()) {
@@ -690,43 +644,40 @@ public final class IntermediatePackUpgrades {
     /** 1.20.3(22) 草丛拆键：注册 ID 改为 short_grass 后方块与物品读 block.minecraft.short_grass，
      *  旧键无消费方（原版 lang 残留保留不构成读取），按死键迁值删除；目标键已存在则只删旧键。 */
     private static void migrateShortGrassLanguageKey22(UpgradeWorkspace workspace) throws IOException {
-        editLanguageJsons(workspace, "Format 22", root -> {
-            if (!root.containsKey(GRASS_BLOCK_KEY_22)) {
-                return false;
-            }
-            Object value = root.remove(GRASS_BLOCK_KEY_22);
-            if (!root.containsKey(SHORT_GRASS_BLOCK_KEY_22)) {
-                root.put(SHORT_GRASS_BLOCK_KEY_22, value);
-            }
-            return true;
-        });
+        migrateVanillaDeadLanguageKey(workspace, 22, GRASS_BLOCK_KEY_22, SHORT_GRASS_BLOCK_KEY_22);
     }
 
-    /** 1.20.5(24) 海龟鳞甲拆键：注册 ID 改为 turtle_scute 后物品读 item.minecraft.turtle_scute，
-     *  旧键无消费方（原版 lang 残留保留不构成读取）。原版命名空间语言文件按死键迁值删除，
-     *  目标键已存在则只删旧键；自定义命名空间的语言文件不属于本次原版物品改名的定义变更，
-     *  保留原样并警告留痕（其旧键覆写可能服务于模组或跨包场景，无法确认无用，交作者取舍）。 */
-    private static void migrateScuteLanguageKey24(UpgradeWorkspace workspace) throws IOException {
+    /** 原版注册 ID 改名的配套语言键处理：原版命名空间语言文件（assets/minecraft/lang/*.json，
+     *  大小写折叠比对前缀）按死键迁值删除，目标键已存在则只删旧键；自定义命名空间不属于本次
+     *  原版改名的定义变更，文件保留原样，含旧键时警告留痕（覆写自该格式起失效，交作者取舍）。 */
+    private static void migrateVanillaDeadLanguageKey(UpgradeWorkspace workspace, int format,
+            String oldKey, String newKey) throws IOException {
         String vanillaLangPrefix = UpgradeWorkspace.fold(VANILLA + "lang/");
         for (String file : workspace.files()) {
             if (!file.startsWith("assets/") || !file.contains("/lang/") || !file.endsWith(".json")) {
                 continue;
             }
-            Map<String, Object> root = workspace.readObject(file, "Format 24");
-            if (root == null || !root.containsKey(SCUTE_KEY_24)) {
+            Map<String, Object> root = workspace.readObject(file, "Format " + format);
+            if (root == null || !root.containsKey(oldKey)) {
                 continue;
             }
             if (!UpgradeWorkspace.fold(file).startsWith(vanillaLangPrefix)) {
-                warn(workspace, 24, file, "item.minecraft.scute renamed to item.minecraft.turtle_scute in vanilla namespace; "
+                warn(workspace, format, file, oldKey + " renamed to " + newKey + " in vanilla namespace; "
                         + "custom namespace language file is outside this rename, key retained for manual review");
                 continue;
             }
-            Object value = root.remove(SCUTE_KEY_24);
-            if (!root.containsKey(TURTLE_SCUTE_KEY_24)) {
-                root.put(TURTLE_SCUTE_KEY_24, value);
+            Object value = root.remove(oldKey);
+            if (!root.containsKey(newKey)) {
+                root.put(newKey, value);
             }
             workspace.writeText(file, Json.write(root));
         }
+    }
+
+    /** 1.20.5(24) 海龟鳞甲拆键：注册 ID 改为 turtle_scute 后物品读 item.minecraft.turtle_scute，
+     *  旧键无消费方（原版 lang 残留保留不构成读取），按死键迁值删除；目标键已存在则只删旧键。 */
+    private static void migrateScuteLanguageKey24(UpgradeWorkspace workspace) throws IOException {
+        migrateVanillaDeadLanguageKey(workspace, 24, SCUTE_KEY_24, TURTLE_SCUTE_KEY_24);
     }
 
     /** 遍历语言 JSON（lang 合并是跨命名空间的聚合解析，须扫描全部命名空间的 lang 目录）；

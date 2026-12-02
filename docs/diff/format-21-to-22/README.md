@@ -41,7 +41,7 @@
 - **语言键实证**（`1.20.2` / `1.20.3` / `26.1` `en_us.json`）：
   - `block.minecraft.grass`（`"Grass"`）：在 `1.20.2`、`1.20.3` 乃至 `26.1` 中均**依然保留**（注意：这只是原版语言文件的历史残留，注册名变更后已无任何代码读取该键）；
   - `block.minecraft.short_grass`（`"Short Grass"`）：`1.20.2` 不存在，自 `1.20.3` 起新增并作为 `Blocks.SHORT_GRASS` 的显示名称键；
-  - 迁移口径：与格式 18 `options.language` 的既有行为一致，按**死键迁值删除**处理——旧键值迁入新键（新键已存在则只删旧键）。最初文档建议的「保留旧键 + 派生新键」已修正：保留一个无消费方的死键对呈现毫无贡献，仅造成死键堆积。
+  - 迁移口径：与格式 18 `options.language` 的既有行为一致，按**死键迁值删除**处理——旧键值迁入新键（新键已存在则只删旧键），且只作用于**原版命名空间**语言文件（自定义命名空间不属于本次原版方块改名，原样保留 + 含旧键时警告留痕）。最初文档建议的「保留旧键 + 派生新键」已修正：保留一个无消费方的死键对呈现毫无贡献，仅造成死键堆积。
 
 ### 2.2 A/C 类：客户端下载缓存与内部重构（无需旧资源包资产迁移）
 
@@ -65,18 +65,18 @@
 | :--- | :--- | :--- | :--- | :--- |
 | **格式路由节点** | 节点 `21` | 节点 `22` | `PackFormatHistory.FORMATS` 已含 `22`，严格逐级进入 `case 22` | **已覆盖** |
 | **`grass` 资产路径与模型/状态引用** | `grass.json` / `grass.png` | `short_grass.json` / `short_grass.png` | `renameVanillaResource(workspace, 22, "grass", "short_grass", true)` 经 `planFile` / `planTexturePair` 规划移动四类文件与可选 `item/grass.png`（含 sidecar）并改写模型/状态引用；目标被占用时保新删旧 | **完整（含双兼容包处理，原缺陷 ② 已修复）** |
-| **`grass` 翻译键** | `block.minecraft.grass` | 保留 `block.minecraft.grass`，方块改读新增键 `block.minecraft.short_grass` | `migrateShortGrassLanguageKey22` 经 `editLanguageJsons` 将旧键值迁入新键并删除旧键（死键迁值删除） | **完整（原缺口 ① 已实现，口径与格式 18 一致）** |
+| **`grass` 翻译键** | `block.minecraft.grass` | 保留 `block.minecraft.grass`，方块改读新增键 `block.minecraft.short_grass` | `migrateShortGrassLanguageKey22` 经共享 `migrateVanillaDeadLanguageKey` 在原版命名空间语言文件内将旧键值迁入新键并删除旧键（死键迁值删除；自定义命名空间原样保留 + 含旧键时警告留痕） | **完整（原缺口 ① 已实现；范围已按原版/自定义命名空间分层收敛）** |
 | **服务器包 / 下载缓存重写** | 旧 `server-resource-packs/` | `downloads/` + `ServerPackManager` + `loadRequestedPacks(List<IdAndPath>)` | `1.20.3+` 适配器已切换为 `DownloadedPackSourceMixin` 拦截 `loadRequestedPacks`，无需资产转换 | **完整（适配层已对应重构）** |
 | **Toast / EditBox / EnergySwirlLayer** | 旧实现 | 类重构 / 代理对修复 / 签名回退 | 引擎内部，无资产影响 | **无需迁移** |
 
 ### 初版审出的 3 项待完善点（已全部闭环）
 
 1. **缺口 ① — 语言键迁移**（已实现，口径修正为死键迁值删除）：
-   - `case 22` 新增 [`migrateShortGrassLanguageKey22`](../../../src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java#L689-L702)：经 `editLanguageJsons` 遍历全部命名空间语言文件，`block.minecraft.grass` 存在则迁值到 `block.minecraft.short_grass`（新键已存在则只删旧键）。与初版建议的「保留旧键 + 派生」不同——原版保留旧键只是 `en_us.json` 残留，格式 22 起无任何消费方，迁值删除与保留派生对显示效果等价，且不会在包内堆积死键。
+   - `case 22` 新增 [`migrateShortGrassLanguageKey22`](../../../src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java#L690-L694)，经共享 [`migrateVanillaDeadLanguageKey`](../../../src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java#L696-L716) 在原版命名空间（`assets/minecraft/lang/*.json`，大小写折叠比对前缀）内做死键迁值删除：`block.minecraft.grass` 存在则迁值到 `block.minecraft.short_grass`（新键已存在则只删旧键）；自定义命名空间语言文件保留原样，含旧键时警告留痕。与初版建议的「保留旧键 + 派生」不同——原版保留旧键只是 `en_us.json` 残留，格式 22 起无任何消费方，迁值删除与保留派生对显示效果等价，且不会在包内堆积死键。
 2. **缺陷 ② — 双兼容包冲突中止整包转换**（已修复，保新删旧）：
    - [`renameVanillaResource`](../../../src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java#L151-L174) 重写为 `planFile` / `planTexturePair` 规划：目标空闲才进入 `moveFiles`；目标被包内同名现代资源占用（含大小写折叠）时删除无用旧文件并记录 warning，不再抛 `IOException` 中止升级；
    - 贴图 PNG 与 `.mcmeta` sidecar **成对同命运**：任一目标被占用则成对删除，不把旧 sidecar 移植到占位目标 PNG 上（动画/滤波规格无法确认一致）；引用改写不受删除影响，统一指向新资源 ID（命中包内现代文件或原版默认资源兜底）；
    - 共用 [`renameVanillaResource`](../../../src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java#L151-L174) 的 `case 24` `scute → turtle_scute` 同步受益。
 3. **空白 ③ — 单元测试**（已补齐）：
-   - [`IntermediateFormat22UpgradeTest`](../../../src/test/java/top/syshub/viarp/convert/IntermediateFormat22UpgradeTest.java)：3 用例覆盖「全量改名 + 引用改写 + 死键迁移」「双兼容包保新删旧 + 陈旧引用改写」「自定义命名空间不触碰但跨命名空间引用/语言迁移生效」；
+   - [`IntermediateFormat22UpgradeTest`](../../../src/test/java/top/syshub/viarp/convert/IntermediateFormat22UpgradeTest.java)：3 用例覆盖「全量改名 + 引用改写 + 死键迁移」「双兼容包保新删旧 + 陈旧引用改写」「自定义命名空间资产不触碰但跨命名空间引用改写生效（语言键迁移仅原版命名空间，自定义语言文件保留旧键并警告）」；
    - [`IntermediateFormat24UpgradeTest`](../../../src/test/java/top/syshub/viarp/convert/IntermediateFormat24UpgradeTest.java)：2 用例锁定共享路径——`scute` 双并存不冲突删旧保新、目标空闲正常改名。

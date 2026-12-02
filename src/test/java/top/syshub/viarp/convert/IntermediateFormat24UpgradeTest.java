@@ -16,7 +16,8 @@ import top.syshub.viarp.json.Json;
 import top.syshub.viarp.json.JsonAccess;
 import top.syshub.viarp.pack.PackFormat;
 
-/** 1.20.5(24) scute → turtle_scute 走共享 renameVanillaResource：锁定双兼容包不冲突的保新删旧行为。 */
+/** 1.20.5(24) scute → turtle_scute：资产走共享 renameVanillaResource 锁定双兼容包保新删旧；
+ *  语言键只迁原版命名空间（死键迁值删除，自定义命名空间保留原样并警告留痕）。 */
 class IntermediateFormat24UpgradeTest {
 
     private static final byte[] OLD_PNG = {5, 6, 7, 8};

@@ -55,11 +55,12 @@
 - **语言键实证**（`1.20.3` / `1.20.5` / `26.1` `en_us.json` 与 `26.1` `deprecated.json`）：
   - `1.20.3`：`item.minecraft.scute` = `"Scute"`；`item.minecraft.turtle_scute` 不存在；
   - `1.20.5` & `26.1`：`item.minecraft.turtle_scute` = `"Turtle Scute"`（`Items.TURTLE_SCUTE` 读取）；`item.minecraft.scute` 在 `en_us.json` 中仅作为历史残留保留，字节码全文检索确认 `1.20.5` 没有任何类读取 `item.minecraft.scute`（`DataFixers` 显式写明 `Rename scute item to turtle_scute`），且 `26.1` `deprecated.json` 的 `removed` 列表已将 `item.minecraft.scute` 与 `block.minecraft.grass` 并列标为废弃键；
-  - 按键语义与格式 22 `block.minecraft.grass → block.minecraft.short_grass` 同为死键，但迁移实现**不与 22 同构**：原版命名空间（`assets/minecraft/lang/*.json`，大小写折叠比对前缀）按 **死键迁值删除**（新键已存在只删旧键）；自定义命名空间语言文件**保留原样 + 逐文件警告**——其 `item.minecraft.scute` 覆写可能服务于模组或跨包场景，无法确认无用（`IntermediatePackUpgrades.migrateScuteLanguageKey24`）。
+  - 与格式 22 `block.minecraft.grass → block.minecraft.short_grass` 共用同一处理（共享 `IntermediatePackUpgrades.migrateVanillaDeadLanguageKey`）：原版命名空间（`assets/minecraft/lang/*.json`，大小写折叠比对前缀）按 **死键迁值删除**（新键已存在只删旧键）；自定义命名空间语言文件不属于本次原版改名的定义变更，**保留原样 + 含旧键时逐文件警告留痕**（其 `item.minecraft.scute` 覆写自 24 起失效，交作者取舍）。
 
-### 2.2 A 类（不分命名空间的字体解析引擎变更，只诊断不改写）：`TTF` (`STB` → `FreeType`)
+### 2.2 A 类（不分命名空间的字体解析引擎变更，不改写不诊断）：`TTF` (`STB` → `FreeType`)
 
 - **为什么不自动改写**：详见专项研究 [truetype-font-boundary.md](../../research/truetype-font-boundary.md)——字体资产与 JSON 跨包引用、`shift` 双倍与整数栅格取整、`EM` vs `hhea` 缩放、固定基线 `7` 以及无法用目标参数无损表示的字形反例决定不能靠静态公式自动改写 `ttf` provider；
+- **为什么不诊断（告警）**：`ttf` provider 的定义字段（`file`/`size`/`oversample`/`shift`）在格式 24 仍合法解析，文件字节零变化——没有定义变更就没有告警对象，光栅化差异发生在引擎内部，静态侧无信息可补充；早期 `case 24` 曾对 `ttf` provider 逐文件告警，已裁决删除（`inspectTrueTypeProviders` 移除），`font/*.json` 原样保留；
 - **为什么其他字体 Provider 无需迁移**：经 `1.20.3` / `1.20.5` 字节码核对，`BitmapProvider` 与 `UnihexProvider` 的纵向坐标在 `SheetGlyphInfo` + `BakedGlyph` 重构前后精确抵消（`10 - ascent - 3 == 7 - ascent`、`3 - 3 == 7 - 7 == 0`），无任何格式或显示变更。
 
 ### 2.3 A/C 类（纯新增协议 / 新键与内部代码重构，无需迁移）
@@ -84,8 +85,8 @@
 | :--- | :--- | :--- | :--- | :--- |
 | **格式路由节点** | 节点 `22` | 节点 `24`（跳过未发行 `23`） | [`PackFormatHistory.FORMATS`](../../../src/main/java/top/syshub/viarp/convert/PackFormatHistory.java#L19-L20) 已收录 `22 24` 并由 `PackFormatHistoryTest` 锁定跳过 `23` | **已覆盖** |
 | **`scute` 资产路径与模型引用** | `textures/item/scute.png`、`models/item/scute.json` | `turtle_scute.png`、`turtle_scute.json` | `case 24` 调用 `renameVanillaResource(workspace, 24, "scute", "turtle_scute", false)` 完成改名、引用改写与双兼容包保新删旧 | **完整（已有 2 项单测）** |
-| **`scute` 物品翻译键** | `item.minecraft.scute` | 死键残留 `item.minecraft.scute`，物品改读 `item.minecraft.turtle_scute` | `case 24` `migrateScuteLanguageKey24`：`assets/minecraft/lang/*.json` 死键迁值删除（新键已存在只删旧键）；自定义命名空间语言文件保留原样并警告留痕 | **已补齐（命名空间分层处理，新增 3 项单测）** |
-| **TrueType 字体换后端 (`FreeType`)** | `STB`（双 `shift`、`hhea` 缩放、非统一基线） | `FreeType`（单 `shift`、EM 缩放、基线 `7`、严格 TTF/Unicode 校验） | `case 24` `inspectTrueTypeProviders` 全命名空间扫描 `font/*.json` 对 `"type": "ttf"` 保留定义并详细告警 | **实现完整；缺少单元测试覆盖** |
+| **`scute` 物品翻译键** | `item.minecraft.scute` | 死键残留 `item.minecraft.scute`，物品改读 `item.minecraft.turtle_scute` | `case 24` `migrateScuteLanguageKey24`：经共享 `migrateVanillaDeadLanguageKey` 在 `assets/minecraft/lang/*.json` 死键迁值删除（新键已存在只删旧键）；自定义命名空间语言文件保留原样并警告留痕 | **已补齐（与格式 22 对齐为原版命名空间死键迁值删除，新增 3 项单测）** |
+| **TrueType 字体换后端 (`FreeType`)** | `STB`（双 `shift`、`hhea` 缩放、非统一基线） | `FreeType`（单 `shift`、EM 缩放、基线 `7`、严格 TTF/Unicode 校验） | 无迁移职责：定义字段在 24 仍合法解析，`font/*.json` 原样保留；引擎内部差异无法从定义逆推，不告警（早期 `inspectTrueTypeProviders` 诊断已裁决删除） | **完整（C 类静默保留）** |
 | **Bitmap / Unihex 字体坐标重构** | `getBearingY` + `BakedGlyph` `-3.0F` | `getBearingTop` + `7.0F - bearingTop` | 字节码确认数学等价，不介入 | **完整（零定义变更）** |
 | **服务器传输 / Cookie / `keepResourcePacks`** | 无跨服传输协议 | `TransferState` + 断连保留服务器包 | 无需内容迁移；`DownloadedPackSourceMixin` 保持兼容 | **完整（纯新增协议）** |
 | **UI 焦点 / Tooltip / `Gui` / 实体 `scale` / `Wolf*Layer`** | 旧实现 | 代码侧交互与渲染重构 | 无资产格式或路径变化 | **完整（零定义变更）** |
@@ -94,7 +95,7 @@
 
 1. **缺口 ①（已补齐） — `item.minecraft.scute` → `item.minecraft.turtle_scute` 语言键迁移**：
    - 格式 24 起原版物品注册 ID 从 `minecraft:scute` 改为 `minecraft:turtle_scute`，`Items.TURTLE_SCUTE` 改读 `item.minecraft.turtle_scute`；而格式 `<= 22` 资源包自定义的 `item.minecraft.scute` 在 `24+` 不会再生效，会静默回退原版默认值；
-   - 已实现 `migrateScuteLanguageKey24`（按原版/自定义命名空间分层，不与格式 22 的全命名空间语言迁移同构）：`assets/minecraft/lang/*.json`（大小写折叠比对前缀）按死键迁值删除，`item.minecraft.turtle_scute` 已存在则只删旧键；自定义命名空间语言文件**保留原样**并逐文件警告留痕（其旧键覆写可能服务于模组或跨包场景，无法确认无用）。
+   - 已实现 `migrateScuteLanguageKey24`，与格式 22 `migrateShortGrassLanguageKey22` 共用新的 `migrateVanillaDeadLanguageKey`：`assets/minecraft/lang/*.json`（大小写折叠比对前缀）按死键迁值删除，`item.minecraft.turtle_scute` 已存在则只删旧键；自定义命名空间语言文件保留原样，含旧键时逐文件警告留痕。
    - 单测覆盖：`migratesVanillaScuteLanguageKey`（迁值删除）/ `deletesVanillaOldKeyWhenModernKeyExists`（只删旧键）/ `retainsCustomNamespaceScuteKeyWithWarning`（保留 + 警告）。
-2. **测试空白 ② — `inspectTrueTypeProviders` 无单元测试**：
-   - `IntermediateFormat24UpgradeTest` 当前仅验证 `scute` 改名；建议补齐 `case 24` 字体诊断用例（包括默认缺省参数回显、显式 `size/oversample/shift`、非 `ttf` 提供器不误报、以及自定义命名空间 `font/*.json` 同样触发诊断并保留原文件）。
+2. **测试空白 ② — `inspectTrueTypeProviders` 单元测试（已随诊断删除而撤销）**：
+   - 初版建议为字体诊断补齐单测；后经裁决 `font/*.json` 零字节变化、无定义变更即无告警对象，`inspectTrueTypeProviders` 已从 `case 24` 移除，该项不再适用。
