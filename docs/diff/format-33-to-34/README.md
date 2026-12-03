@@ -12,7 +12,7 @@
 4. **`blit_screen` 是唯一「仍被消费但语义已变」的程序**：24w21a 的 `GameRenderer` 仍预加载它（字段 `blitShader`，预加载失败会抛异常），`PostPass` 仍读它做全屏 blit，但顶点输入从「**屏幕像素坐标 + 正交矩阵 + UV/Color 属性**」改成「**0..1 归一化坐标 + 无矩阵 + 只有 Position**」，引擎也不再灌 `ModelViewMat/ProjMat/ColorModulator`。旧覆写在新版会把全屏 blit 画错（不是崩溃），属「能加载、渲染错误」。
 5. **`ResourceLocation` 全量 API 改名是零资源语义变更**：补丁内 `new ResourceLocation(` 删除 **788** 处、`withDefaultNamespace` 出现 **780** 处；路径类字符串字面量**只有 1 条**被移除（`GUI_CREATIVE_TAB_PREFIX` 常量，改由页签枚举自带 `ResourceLocation`，实际路径一个字符都没变），**新增 0 条**。
 6. **资产侧目录结构零变化**：JAR 内 `assets/` 条目 **8457 → 8448**，新增 0 / 删除 9（全是上面那三个着色器程序）/ 变更 59（58 个 shader + `lang/en_us.json`）。`textures/`、`models/`、`blockstates/`、`font/`、`particles/`、`atlases/` **零增删**。
-7. **迁移实现对比：格式 34 目前是 pass-through，三条缺口都未覆盖**。节点 `34` 已收录在 [PackFormatHistory.FORMATS](../../../src/main/java/top/syshub/viarp/convert/PackFormatHistory.java#L19-L24)，但 [IntermediatePackUpgrades](../../../src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java#L60-L154) 的 `switch` 里**没有** `case 34`，落 `default: break`。逐项对照见 §4。
+7. **迁移实现对比：三条缺口已全部补齐**。节点 `34` 收录在 [PackFormatHistory.FORMATS](../../../src/main/java/top/syshub/viarp/convert/PackFormatHistory.java#L19-L24)，[IntermediatePackUpgrades](../../../src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java#L104-L107) 的 `case 34` 调用 [Shader34Upgrades.apply](../../../src/main/java/top/syshub/viarp/convert/intermediate/Shader34Upgrades.java#L26-L30)。逐项对照见 §4。
 8. **`shaders/program/*.json`（后处理）的 blend 仍在解析**：24w21a 里带 blend 解析的只剩 `EffectInstance`（`gej.class`），两条链在 24w21a 分道。**不能把 core 的结论推广到 program**——后处理程序 JSON 的 `blend` 依然是活的。
 
 ---
@@ -135,30 +135,32 @@
 
 | 变化 | 需要迁移？ | 项目实现 | 结论 |
 | :--- | :--- | :--- | :--- |
-| `core/*.json` 的 `blend` 不再解析 | 告知（**不删文件**） | 无 | **缺口 ①** |
-| `position_color_tex` 退役（3 文件） | 是（C 类死文件 ⇒ 删） | 无 | **缺口 ②** |
-| `rendertype_armor_glint` 退役（3 文件） | 是（同上） | 无 | **缺口 ②** |
-| `rendertype_glint_direct` 退役（3 文件） | 是（同上） | 无 | **缺口 ②** |
-| `blit_screen` 顶点契约重写（3 文件） | 是（能加载但渲染错误 ⇒ 删 + 告知新契约） | 无 | **缺口 ③** |
-| `program/*.json` 的 blend 仍解析 | 否 | — | 正确（两条链分道，不能一刀切） |
+| `core/*.json` 的 `blend` 不再解析 | 告知（**不删文件**） | `warnIgnoredBlend`：带 `blend` 且值≠原版默认才告警 | **已实现** |
+| `position_color_tex` 退役（3 文件） | 是（C 类死文件 ⇒ 删） | `deleteRetiredCorePrograms` 删 + 点名后继 `position_tex_color` | **已实现** |
+| `rendertype_armor_glint` 退役（3 文件） | 是（同上） | 同上，后继 `rendertype_armor_entity_glint` | **已实现** |
+| `rendertype_glint_direct` 退役（3 文件） | 是（同上） | 同上，后继 `rendertype_glint` | **已实现** |
+| `blit_screen` 顶点契约重写（3 文件） | 是（能加载但渲染错误 ⇒ 删 + 告知新契约） | `deleteRetiredBlitScreen` 删 + 警告新契约 | **已实现** |
+| `program/*.json` 的 blend 仍解析 | 否 | 不扫 `shaders/program/` | 正确（两条链分道，不能一刀切） |
 | `ResourceLocation` 全量 API 改名 | 否（路径字面量零变化） | — | pass-through 正确 |
 | 其余 328 个文件 / 50 个资产变更 | 否 | — | pass-through 正确 |
 
-实现入口现状：[IntermediatePackUpgrades](../../../src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java#L60-L154) 的 `switch(entered.major())` 有 `case 18/20/21/22/24/25/29/30/33/36/37/44/47/48/52/53/54/57/60`，**没有 `case 34`**，落 `default: break`；也就是说格式 34 目前**不做任何处置**，旧包的三个退役程序覆写与 `blit_screen` 覆写会原样留在工作副本里。
+实现入口：[IntermediatePackUpgrades](../../../src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java#L104-L107) 的 `case 34` 调 [Shader34Upgrades.apply](../../../src/main/java/top/syshub/viarp/convert/intermediate/Shader34Upgrades.java#L26-L30)，内部三步：`deleteRetiredCorePrograms` → `deleteRetiredBlitScreen` → `warnIgnoredBlend`。三处处置都只碰 `assets/minecraft/shaders/core/`（`UpgradeWorkspace.fold` 前缀比对，大小写不敏感），自定义命名空间不读、不改、不报。测试见 [IntermediateFormat34UpgradeTest](../../../src/test/java/top/syshub/viarp/convert/IntermediateFormat34UpgradeTest.java)。
 
-### 4.1 缺口 ①：`blend` 字段的失效告知
+### 4.1 ① `blend` 字段的失效告知（已实现）
 
-需要一个「扫包内 `assets/minecraft/shaders/core/*.json`，若带 `blend` 且值不等于原版默认值则警告」的检查：文件保留（多余字段不阻断加载），警告说明「混合状态自 24w21a 起由渲染类型决定，此处配置已不再生效」。**值恰好等于原版默认值的不告警**——原版 59 个程序用的都是同一个默认值，此外该默认值仍由标准渲染类型的透明度状态复现，观感不变，告警只会制造噪音。
+`warnIgnoredBlend` 扫 `assets/minecraft/shaders/core/*.json`，带 `blend` 时按 24w20a `parseBlendNode` 的语义还原**实际生效的组合**再与原版默认值比较：`func` 缺省等价 `add`，`srcalpha`/`dstalpha` 缺省时继承 RGB 通道，因此显式写出 `{"func":"add","srcrgb":"srcalpha","dstrgb":"1-srcalpha","srcalpha":"srcalpha","dstalpha":"1-srcalpha"}` 也判为默认——原版 59 个 core JSON 用的正是这一组，且该行为仍由标准渲染类型的透明度状态复现，告警只会制造噪音。
 
-### 4.2 缺口 ②：三个退役程序的死文件清理
+非默认值（含 `blend` 不是对象这类畸形值）才告警，**文件一律保留**：多余字段不阻断加载，这是「失效的字段」不是「失效的文件」，不能按「无法消费即删」处理。
 
-在 `assets/minecraft/shaders/core/` 下按 stem 精确比对，命中 `position_color_tex` / `rendertype_armor_glint` / `rendertype_glint_direct` 的 `.json` / `.vsh` / `.fsh` 逐个删除并留痕，警告里点名各自的归宿（`position_tex_color` / `rendertype_armor_entity_glint` / `rendertype_glint`），由作者决定是否手工搬运。
+### 4.2 ② 三个退役程序的死文件清理（已实现）
 
-**注意与格式 25 的边界**：这三个 stem 目前仍在 [Shader25Upgrades.ACTIVE_CORE_PROGRAMS](../../../src/main/java/top/syshub/viarp/convert/intermediate/Shader25Upgrades.java#L48-L66) 里，这在格式 25 是**正确的**（24w05a 时期它们是活程序，还要参与「活跃 .vsh 语义已变则保留并提示」的判定）。格式 34 必须自己独立判断，不能改 25 的常量表——同一次转换里 25 节点先跑、34 节点后跑，25 提示过的文件会被 34 删掉，警告历史仍完整。
+`RETIRED_PROGRAMS` 三对「退役 stem → 后继 stem」，命中 `assets/minecraft/shaders/core/<stem>.{json,vsh,fsh}` 的每个文件逐个 `deleteFile` 并单独留痕，警告说明「预加载入口已删、文件再也打不开」以及后继名。**不自动改名到后继**：后继在 24w21a 活着且有自己的消费方集合（`rendertype_armor_glint` 与 `rendertype_armor_entity_glint` 的 `.vsh`/`.fsh` 逐字节相同、`rendertype_glint_direct` 与 `rendertype_glint` 亦然），搬过去等同把这套定制扩到后继的全部消费方，属语义扩张。
 
-### 4.3 缺口 ③：`blit_screen` 的死契约清理
+**与格式 25 的边界**：这三个 stem 仍在 [Shader25Upgrades.ACTIVE_CORE_PROGRAMS](../../../src/main/java/top/syshub/viarp/convert/intermediate/Shader25Upgrades.java#L48-L66) 里，在格式 25 是**正确的**（24w05a 时期它们是活程序，还要参与「活跃 .vsh 语义已变则保留并提示」的判定）。格式 34 自己独立判断，不改 25 的常量表——同一次转换里 25 节点先跑、34 节点后跑，25 提示过的文件会被 34 删掉，警告历史仍完整。
 
-同样按 stem 删除 `blit_screen` 的 `.json`/`.vsh`/`.fsh` 并留痕，警告说明：顶点 Position 已是 0..1 归一化坐标、不再有 ModelViewMat/ProjMat/ColorModulator、也不再提供 UV 与 Color 属性；要定制必须按新契约重写，否则画面会被画坏。
+### 4.3 ③ `blit_screen` 的死契约清理（已实现）
+
+`deleteRetiredBlitScreen` 删 `blit_screen.{json,vsh,fsh}` 并留痕，警告写明新契约：顶点 Position 已是 0..1 归一化坐标、不再有 `ModelViewMat`/`ProjMat`，也不再提供 UV 与 Color 属性；要定制必须按新契约重写，否则画面会被画坏。**不自动改写**的理由见 [shader-blend-and-retired-programs.md](shader-blend-and-retired-programs.md) §4.4：作者 `.fsh` 的定制体普遍引用 `vertexColor`/`ColorModulator`，机械删会让 GLSL 编译失败，而 `blit_screen` 编译失败会连带整条后处理链。
 
 > 三处处置都不触碰非 `minecraft` 命名空间：原版的着色器入口全部走 `ResourceLocation.withDefaultNamespace("shaders/core/" + name + ".json")`（[补丁 :6589](../../../refer/diff/33-34.patch#L6589) / [:6616](../../../refer/diff/33-34.patch#L6616)），`assets/<其它命名空间>/shaders/**` 本来就没有任何装载入口，既不该被改、也不该被误报。
 

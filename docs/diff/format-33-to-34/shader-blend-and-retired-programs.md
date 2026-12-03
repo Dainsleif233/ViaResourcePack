@@ -147,12 +147,24 @@
 
 ## 6. 迁移判定汇总
 
-| 目标 | 判定 | 理由 |
-| :--- | :--- | :--- |
-| `core/*.json` 的 `blend` | **保留文件，仅当值非默认时警告** | 多余字段不阻断加载；原版默认值行为等价；非默认值才真的失去配置 |
-| `position_color_tex`（3 文件） | **删除 + 警告** | 24w21a 无装载入口；后继活着、不可等价搬迁 |
-| `rendertype_armor_glint`（3 文件） | **删除 + 警告** | 同上 |
-| `rendertype_glint_direct`（3 文件） | **删除 + 警告** | 同上 |
-| `blit_screen`（3 文件） | **删除 + 警告新契约** | 仍被预加载与 PostPass 消费，但旧契约在新版会画错；自动改写会导致编译失败 |
-| `program/*.json` 的 `blend` | **不动** | 两条解析链分道，program 的 blend 仍活 |
-| 非 `minecraft` 命名空间的 `shaders/**` | **不动不警告** | 原版装载入口全部走 `withDefaultNamespace`，自定义命名空间在那条链上本来就没有消费者 |
+| 目标 | 判定 | 理由 | 落地 |
+| :--- | :--- | :--- | :--- |
+| `core/*.json` 的 `blend` | **保留文件，仅当值非默认时警告** | 多余字段不阻断加载；原版默认值行为等价；非默认值才真的失去配置 | `warnIgnoredBlend` |
+| `position_color_tex`（3 文件） | **删除 + 警告** | 24w21a 无装载入口；后继活着、不可等价搬迁 | `deleteRetiredCorePrograms` |
+| `rendertype_armor_glint`（3 文件） | **删除 + 警告** | 同上 | 同上 |
+| `rendertype_glint_direct`（3 文件） | **删除 + 警告** | 同上 | 同上 |
+| `blit_screen`（3 文件） | **删除 + 警告新契约** | 仍被预加载与 PostPass 消费，但旧契约在新版会画错；自动改写会导致编译失败 | `deleteRetiredBlitScreen` |
+| `program/*.json` 的 `blend` | **不动** | 两条解析链分道，program 的 blend 仍活 | 不扫 `shaders/program/` |
+| 非 `minecraft` 命名空间的 `shaders/**` | **不动不警告** | 原版装载入口全部走 `withDefaultNamespace`，自定义命名空间在那条链上本来就没有消费者 | `fold` 前缀比对只放行 `assets/minecraft/shaders/core/` |
+
+## 7. 项目落地
+
+[Shader34Upgrades](../../../src/main/java/top/syshub/viarp/convert/intermediate/Shader34Upgrades.java) 是格式 34 的唯一入口，由 [IntermediatePackUpgrades 的 `case 34`](../../../src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java#L104-L107) 调用，`apply` 三步：
+
+1. `deleteRetiredCorePrograms`：`RETIRED_PROGRAMS` 三对「退役 stem → 后继 stem」，命中 `core/<stem>.{json,vsh,fsh}` 的每个文件**单独** `deleteFile` + 单独警告（警告里写清预加载入口已删、后继是谁、为什么不改名）。
+2. `deleteRetiredBlitScreen`：`blit_screen.{json,vsh,fsh}` 删除 + 警告新契约（0..1 归一化 + 无矩阵 + 无 UV/Color）。
+3. `warnIgnoredBlend`：只扫 `core/*.json`，`containsKey("blend")` 后按 `parseBlendNode` 语义还原生效组合（`func` 缺省 `add`；`srcalpha`/`dstalpha` 缺省继承 RGB），非默认值（含 `blend` 不是对象）才告警，**文件一律保留**。
+
+为什么按「生效组合」而不是按字面比较：原版 59 个 core JSON 写的是三键形式，若作者显式补上 `srcalpha`/`dstalpha` 且值相同，字面比较会误报；而这两个键缺省时本来就继承 RGB，实际混合状态完全一样。
+
+为什么 `blend` 不按「无法消费即删」处理：`ShaderInstance` 是按名取已知字段的 Gson 解析，多出来的 `blend` 键不参与反序列化、也不报错，文件照常加载编译——这是**失效的字段**，不是**失效的文件**。删掉它会让作者失去这段配置的原文（将来手动修也找不回来），而保留没有任何加载代价。

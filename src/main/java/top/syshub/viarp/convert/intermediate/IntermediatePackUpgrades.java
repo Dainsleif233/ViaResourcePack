@@ -101,6 +101,10 @@ public final class IntermediatePackUpgrades {
                 migrateOminousSounds33(workspace);
                 mergeBadOmen121(workspace);
                 break;
+            case 34:
+                // 24w21a：core 的 blend 字段停用（仅非默认值告知）；三个核心程序退役、blit_screen 契约重写，均为死文件。
+                Shader34Upgrades.apply(workspace);
+                break;
             case 36:
                 OldPostEffectUpgrades.apply(workspace);
                 warnAssets(workspace, 36, "shader program and include structure changed; remaining files preserved, manual review required",
