@@ -15,6 +15,7 @@ import java.util.Set;
 
 import top.syshub.viarp.convert.MigrationTables;
 import top.syshub.viarp.convert.UpgradeWorkspace;
+import top.syshub.viarp.convert.classic.ClassicSoundUpgrades;
 import top.syshub.viarp.convert.classic.GuiAtlasUpgrade;
 import top.syshub.viarp.json.Json;
 import top.syshub.viarp.json.JsonAccess;
@@ -95,6 +96,11 @@ public final class IntermediatePackUpgrades {
             case 30:
                 splitMapIcons(workspace);
                 break;
+            case 33:
+                // 24w18a：不祥试炼刷怪笼事件与音频改名、铜灯双音并为一个、bad_omen_121 精灵并入 bad_omen。
+                migrateOminousSounds33(workspace);
+                mergeBadOmen121(workspace);
+                break;
             case 36:
                 OldPostEffectUpgrades.apply(workspace);
                 warnAssets(workspace, 36, "shader program and include structure changed; remaining files preserved, manual review required",
@@ -145,6 +151,94 @@ public final class IntermediatePackUpgrades {
                 // 其余发布节点未确认本类能安全执行的迁移；不是完整的语义覆盖声明。
                 break;
         }
+    }
+
+    /** 32→33 的声音侧：事件键改名（仅原版命名空间）、7 对 OGG 纯改名、铜灯 turn_off 无对应目标而删除。
+     *  自定义命名空间只被动接受指向 minecraft 事件的引用改写，自己的键与文件不动。 */
+    private static void migrateOminousSounds33(UpgradeWorkspace workspace) throws IOException {
+        Map<String, String> moves = MigrationTables.readMappings(
+                "/viarp/migrations/classic/format-33-sound-files.tsv",
+                "sounds/[A-Za-z0-9_./-]+\\." + "ogg", "sounds/[A-Za-z0-9_./-]+\\." + "ogg");
+        String retired = VANILLA + "sounds/block/copper_bulb/turn_off.ogg";
+        boolean dropTurnOff = workspace.hasFile(retired);
+        Map<String, String> references = new LinkedHashMap<String, String>(moves);
+        if (dropTurnOff) {
+            // 文件本身没有等价目标（旧关闭音与 toggle 内容不同），但引用不能留给不存在的文件：
+            // 24w18a 的 turn_off 事件就是 toggle.ogg + pitch 0.75，引用改指 toggle 后由事件参数给出音高。
+            references.put(retired, VANILLA + "sounds/block/copper_bulb/toggle.ogg");
+        }
+        // OGG 改名与事件改名同时发生：sounds 数组里的元素就是 sounds/<path>.ogg 的资源路径，
+        // 只移文件不改引用等于把声音指向不存在的文件，所以同一次遍历里一起改写。
+        ClassicSoundUpgrades.migrateEvents(workspace, 33, references);
+        ClassicSoundUpgrades.migrateSoundFiles(workspace, 33, moves);
+        if (dropTurnOff) {
+            workspace.deleteFile(retired);
+            warn(workspace, 33, retired, "24w18a plays the copper bulb switch-off with toggle.ogg at pitch 0.75;"
+                    + " the legacy turn_off clip has no equivalent target and is no longer read, removed it and"
+                    + " pointed remaining references at toggle.ogg");
+        }
+    }
+
+    /** 32→33 精灵侧：24w18a 删除 bad_omen_121 并把它的像素搬进 bad_omen，MobEffectTextureManager 的特判也随之消失。
+     *  包内只覆盖 121 的包必须在 33 把图接到 bad_omen 才不会丢美术；两者都在时 121 是死文件。 */
+    private static void mergeBadOmen121(UpgradeWorkspace workspace) throws IOException {
+        String target = VANILLA + "textures/mob_effect/bad_omen.png";
+        String legacy = VANILLA + "textures/mob_effect/bad_omen_121.png";
+        String targetFold = UpgradeWorkspace.fold(target);
+        String legacyFold = UpgradeWorkspace.fold(legacy);
+        String targetHit = null;
+        String legacyHit = null;
+        for (String file : workspace.files()) {
+            // 与原版完整路径折叠精确比对：不扫自定义命名空间，也不误命中子目录同名文件。
+            String folded = UpgradeWorkspace.fold(file);
+            if (folded.equals(targetFold)) {
+                targetHit = file;
+            } else if (folded.equals(legacyFold)) {
+                legacyHit = file;
+            }
+        }
+        String legacyMeta = legacy + ".mcmeta";
+        String legacyMetaFold = UpgradeWorkspace.fold(legacyMeta);
+        String metaHit = null;
+        for (String file : workspace.files()) {
+            if (UpgradeWorkspace.fold(file).equals(legacyMetaFold)) {
+                metaHit = file;
+            }
+        }
+        if (legacyHit == null) {
+            // 只剩孤儿边车（PNG 已缺失）：挂载对象本就不存在，新版更不会有读取点。
+            if (metaHit != null) {
+                workspace.deleteFile(metaHit);
+                warn(workspace, 33, metaHit, "24w18a removed the experimental bad_omen_121 sprite; this sidecar has no"
+                        + " texture left to configure, removed it");
+            }
+            return;
+        }
+        if (targetHit == null) {
+            Map<String, String> moves = new LinkedHashMap<String, String>();
+            moves.put(legacyHit, target);
+            if (metaHit != null) {
+                if (workspace.hasFile(target + ".mcmeta")) {
+                    // 目标精灵已被作者自己的边车配置：旧边车的挂载对象即将改名过去，两份边车无法合并，
+                    // 旧的那份在 33 起再无读取点。
+                    workspace.deleteFile(metaHit);
+                    warn(workspace, 33, metaHit, "the target bad_omen.png.mcmeta already exists in the pack; the legacy"
+                            + " sprite sidecar cannot be merged onto it and is no longer read, removed it");
+                } else {
+                    moves.put(metaHit, target + ".mcmeta");
+                }
+            }
+            workspace.moveFiles(moves);
+            warn(workspace, 33, legacyHit, "24w18a removed the experimental bad_omen_121 sprite and moved its pixels into"
+                    + " bad_omen; the pack only overrode the legacy sprite, so it was renamed to bad_omen");
+            return;
+        }
+        workspace.deleteFile(legacyHit);
+        if (metaHit != null) {
+            workspace.deleteFile(metaHit);
+        }
+        warn(workspace, 33, legacyHit, "24w18a removed the experimental bad_omen_121 sprite; the pack also supplies"
+                + " bad_omen, so the now unread legacy sprite was removed");
     }
 
     private static void splitMapIcons(UpgradeWorkspace workspace) throws IOException {

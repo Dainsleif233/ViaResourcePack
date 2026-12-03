@@ -12,7 +12,7 @@
 4. **第三条：`bad_omen_121` 实验性精灵并入正式 `bad_omen`（B 类，改名）**。资产侧 `textures/mob_effect/bad_omen_121.png` 删除，`bad_omen.png` 换成它的字节；代码侧 `MobEffectTextureManager` 删掉整个 `FeatureFlags.UPDATE_1_21` 特判。旧包覆盖的 `bad_omen.png` 在新版是**唯一**的读取目标，不再有「实验性开关ON时读另一个文件」的分叉。
 5. **第四条：画（painting）变体改为数据驱动（B 类，data pack）**。`pack_format.data` 41 → 42，`data/minecraft/painting_variant/*.json` 由 0 个变成 50 个，每个带 `asset_id`；渲染器把 width/height 的单位从「16 像素方块数」改成「像素数」，**视觉等价**。`data/` 侧不在本模组处理范围（模组只处理 `assets/`），且 `assets/` 侧的旧 31 张画贴图字节一个都没变。
 6. **补丁其余 75 个文件全是纯 Java**：选项界面整包搬到 `gui/screens/options/`（46 个文件里 34 个是搬迁的增删对）、会话级搜索树重构（`SessionSearchTrees` 取代 `SearchRegistry`）、粒子绘制收敛、事件码增删、各类方法签名带 `Player` 参数。**零资源文件格式影响**。
-7. **迁移实现对比：格式 33 当前是 pass-through，不完整**。节点 `33` 已收录进 [PackFormatHistory.FORMATS](../../../src/main/java/top/syshub/viarp/convert/PackFormatHistory.java#L19-L24)，但 [IntermediatePackUpgrades](../../../src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java#L59-L63) 没有 `case 33`。上述第 2、3 条（声音事件改名 + OGG 改名）是**可自动化的**，第 4 条（painting asset_id 语义）落在 `data/` 侧不属于本模组职责。缺口与建议方案见 §4。
+7. **迁移实现对比：格式 33 的三条缺口已全部补齐**。节点 `33` 收录在 [PackFormatHistory.FORMATS](../../../src/main/java/top/syshub/viarp/convert/PackFormatHistory.java#L19-L24)，[IntermediatePackUpgrades](../../../src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java) 的 `case 33` 现在做两件事：`migrateOminousSounds33`（两条事件改名 + 7 对 OGG 改名 + `turn_off.ogg` 删除，并同步 `sounds.json` 的 `sounds` 数组引用）与 `mergeBadOmen121`（`bad_omen_121.png` 并入 `bad_omen.png`，四状态含 `.mcmeta` 成对）。第 5 条（painting asset_id 语义）落在 `data/` 侧不属于本模组职责。逐项对照见 §4。
 
 ---
 
@@ -25,10 +25,10 @@
 | 选项界面整包搬迁 | 46 | `gui/screens/*` → `gui/screens/options/*`（17 对增删）+ `SimpleOptionsSubScreen` 删除 + 引用方 `KeyboardHandler`/`PauseScreen`/`TitleScreen`/`OptionsList` 微调 | 无 |
 | 会话级搜索树重构 | 11 | 删 `SearchRegistry`/`PlainTextSearchTree`/`RefreshableSearchTree`；`SearchTree` 变函数式接口；新增 `SessionSearchTrees`；`Minecraft` −65 行；`ClientPacketListener`/`TagCollector`/`LanguageManager` 接线 | 无 |
 | 资源包语义 | 4 | `MobEffectTextureManager`、`PaintingTextureManager`、`PaintingRenderer`、`LevelRenderer` | **有**（见 §2） |
-
-> 注：§2 的四条迁移项中，声音与精灵两条来自 asset index 差分（补丁只提供「代码侧不再特判 `bad_omen_121`」这一半证据），painting 一条来自补丁 + 资产比对，`LevelRenderer` 的事件码增删零影响。
 | 粒子与渲染杂项 | 4 | `SingleQuadParticle`、`ShriekParticle`、`VibrationSignalParticle`、`ArrowLayer` | 无 |
 | 其余纯 Java | 14 | `LocalPlayer`(19 hunk)、`ItemProperties`、`ItemInHandRenderer`、`EnchantmentScreen`、`CreativeModeInventoryScreen`、`RecipeBookComponent`、`ReportEnvironment` 等 | 无 |
+
+> 注：§2 的四条迁移项中，声音与精灵两条来自 asset index 差分（补丁只提供「代码侧不再特判 `bad_omen_121`」这一半证据），painting 一条来自补丁 + 资产比对，`LevelRenderer` 的事件码增删零影响。
 
 ### 1.1 两个快照的资产与版本比对
 
@@ -95,7 +95,7 @@
 | 资产 | `bad_omen.png`(275 B) 与 `bad_omen_121.png`(220 B) 并存 | 只剩 `bad_omen.png`(220 B，**字节等于旧 bad_omen_121**) |
 | 代码 | `get(holder)` 里 `if (holder == MobEffects.BAD_OMEN && level.enabledFeatures().contains(FeatureFlags.UPDATE_1_21))` → `getSprite(new ResourceLocation("bad_omen_121"))` | 整个特判删除，只剩按注册表 key 取精灵 |
 
-**判定需要迁移（B 类，仅当旧包同时覆盖了两张图）**：格式 32 里「实验性开关开」时读 `bad_omen_121.png`，关时读 `bad_omen.png`；格式 33 只用 `bad_omen.png`。所以旧包里只要**存在** `bad_omen.png`，作者美术在新版继续生效（这条不需要动）；而 `bad_omen_121.png` 在新版**永不被读取** —— 它是死文件。若包里只有 `bad_omen_121.png` 而没有 `bad_omen.png`，则该美术在 33 完全消失，需要把 121 的内容搬成 `bad_omen.png` 才能保住。
+**判定需要迁移（B 类，仅当旧包只覆盖 `bad_omen_121.png`）**：格式 32 里「实验性开关开」时读 `bad_omen_121.png`，关时读 `bad_omen.png`；格式 33 只用 `bad_omen.png`。所以旧包里只要**存在** `bad_omen.png`，作者美术在新版继续生效（这条不需要动）；而 `bad_omen_121.png` 在新版**永不被读取** —— 它是死文件。若包里只有 `bad_omen_121.png` 而没有 `bad_omen.png`，则该美术在 33 完全消失，需要把 121 的内容搬成 `bad_omen.png` 才能保住。
 
 ### 2.4 B 类：画变体数据驱动（`data` 侧）
 
@@ -129,59 +129,52 @@
 
 ## 4. 迁移实现对比与结论
 
-| 变化 | 需要迁移？ | 项目现状 | 结论 |
+| 变化 | 需要迁移？ | 项目实现 | 结论 |
 | :--- | :--- | :--- | :--- |
-| `block.trial_spawner.ambient_charged` → `ambient_ominous` | 是（C 类死键） | 无 `case 33`，`grep trial_spawner src/main/java` = 0 | **缺口 ①** |
-| `block.trial_spawner.charge_activate` → `ominous_activate` | 是（C 类死键） | 同上 | **缺口 ①** |
-| 5+1 个 OGG 改名 | 是（C 类死文件，条件性） | 无 33 节点声音迁移 | **缺口 ②** |
-| `copper_bulb/turn_on.ogg` → `toggle.ogg` | 是（C 类，条件性） | 同上 | **缺口 ②** |
-| `copper_bulb/turn_off.ogg` 删除 | 是（无法等价替代 ⇒ 删） | 同上 | **缺口 ②** |
-| `bad_omen_121.png` 并入 `bad_omen.png` | 是（B 类，条件性） | `grep bad_omen src/main/java` = 0 | **缺口 ③** |
+| `block.trial_spawner.ambient_charged` → `ambient_ominous` | 是（C 类死键） | `case 33` → `ClassicSoundUpgrades.migrateEvents(workspace, 33, moves)` + `format-33-sound-events.tsv` | **已实现** |
+| `block.trial_spawner.charge_activate` → `ominous_activate` | 是（C 类死键） | 同上 | **已实现** |
+| 5+1 个 OGG 改名 | 是（C 类死文件，条件性） | `migrateSoundFiles(workspace, 33, moves)` + `format-33-sound-files.tsv`，并同步 `sounds.json` 的 `sounds` 数组引用 | **已实现** |
+| `copper_bulb/turn_on.ogg` → `toggle.ogg` | 是（C 类，条件性） | 同上 | **已实现** |
+| `copper_bulb/turn_off.ogg` 删除 | 是（无法等价替代 ⇒ 删） | `deleteFile` + 警告，遗留引用改指 `toggle.ogg` | **已实现** |
+| `bad_omen_121.png` 并入 `bad_omen.png` | 是（B 类，条件性） | `mergeBadOmen121` 四状态处理（含 `.mcmeta` 成对） | **已实现** |
 | `painting_variant/*.json` 数据驱动 | 否（`data` 侧，且资产零变化） | 不处理 `data/` | 正确（红线 12） |
 | 其余 75 文件 | 否 | — | pass-through 正确 |
 
-### 4.1 缺口 ①：声音事件改名（可直接补表）
+实现入口：[IntermediatePackUpgrades](../../../src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java) 的 `case 33: migrateOminousSounds33(workspace); mergeBadOmen121(workspace); break;`；声音件复用 [ClassicSoundUpgrades](../../../src/main/java/top/syshub/viarp/convert/classic/ClassicSoundUpgrades.java)（为跨包复用把 `ClassicSoundUpgrades` 与 `migrateEvents` / `migrateSoundFiles` 提升为 `public`，并按格式泛化路径表）。
 
-格式 2/4 已有成熟机制：[ClassicSoundUpgrades.migrateEvents](../../../src/main/java/top/syshub/viarp/convert/classic/ClassicSoundUpgrades.java) 读 `/viarp/migrations/classic/format-<edge>-sound-events.tsv`，对 `assets/minecraft/sounds.json` 做「旧键存在 → 值搬到新键 → 删旧键」（新键已存在则只删旧键），并对其它命名空间 `sounds.json` 里的 `type:event` 引用做跨命名空间改写。
+### 4.1 缺口 ①：声音事件改名（已实现）
 
-本边界的两条映射完全落在这个能力范围内，只需新增一张表（例如 `format-33-sound-events.tsv`）+ 在 `case 33` 调 `migrateEvents(workspace, 33)`：
+复用格式 2/4 的成熟机制，新增表 [format-33-sound-events.tsv](../../../src/main/resources/viarp/migrations/classic/format-33-sound-events.tsv)：
 
 ```
 block.trial_spawner.ambient_charged	block.trial_spawner.ambient_ominous
 block.trial_spawner.charge_activate	block.trial_spawner.ominous_activate
 ```
 
-注意 `MigrationTables.readMappings` 的 `targetPattern` 是 `[a-z0-9_.-]+`、`sourcePattern` 是 `[A-Za-z0-9_.-]+`，两条键都符合；表文件需要 `#` 头注释写明证据来源与「仅 minecraft 命名空间」口径。
+命名空间口径由既有实现保证：只有 `minecraft` 命名空间的 `sounds.json` 里「自己的键」会被改名（旧键存在 → 值搬到新键 → 删旧键；新键已存在则只删旧键，**不反向覆盖作者写的新键值**）；其它命名空间的同名键是它自己的资源，一律不动，只改写其中指向原版事件的 `type:event` 引用。
 
-另外 `subtitles.block.trial_spawner.ambient_charged` / `charge_activate` 这两条语言键在 24w18a 的 `en_us.json` 里**仍然存在**（新增键是另加的），因此语言文件**不需要**迁移——不要顺手加死键清理。
+`subtitles.block.trial_spawner.ambient_charged` / `charge_activate` 这两条语言键在 24w18a 的 `en_us.json` 里**仍然存在**，所以语言文件**不需要**迁移——不要顺手加死键清理。
 
-### 4.2 缺口 ②：声音 OGG 文件改名/删除
+### 4.2 缺口 ②：声音 OGG 文件改名/删除（已实现）
 
-同上机制：`ClassicSoundUpgrades.migrateLegacyFiles` 读 `format-2-sound-files.tsv` 做路径移动，目标被占用时删除旧文件（已有 `workspace.isOccupied` 检查）。但表格式当前**硬编码在格式 2**，且 `sourcePattern` 是 `(?:sound|records|music)/…`，33 的源路径是 `sounds/block/…`，需要按格式泛化（或新增一个平级方法）。
+新增表 [format-33-sound-files.tsv](../../../src/main/resources/viarp/migrations/classic/format-33-sound-files.tsv)（7 对逐字节相同的纯改名），把 `migrateLegacyFiles` 里硬编码格式 2 的路径表逻辑抽成 `migrateSoundFiles(workspace, edge, paths)`——只有格式 2 保留「无映射的 `sound/records/music` 前缀」警告，33 不误报。
 
-两条 OGG 映射：
+**引用侧必须跟改**（本边界新发现的实质缺陷）：26.4 的 `Sound` 里 `SOUND_LISTER = new FileToIdConverter("sounds", ".ogg")`、`getPath()` 返回 `idToFile(location)`，即 `sounds.json` 的 `sounds` 数组元素就是 `sounds/<path>.ogg` 的资源路径。只移文件不改引用，等于把声音指向不存在的文件（运行时静音 + "Missing sound for event"）。所以 `migrateEvents` 新增 `fileAliases` 参数，在 `reference` 里对原版命名空间的非事件路径一并改写；键值用 `stripSoundPath` 归一化成 `block/trial_spawner/ambient_ominous1` 这一形式（先 `MigrationTables.assetPath` 去 `assets/<ns>/`，再剥 `sounds/` 与 `.ogg`）。
 
-```
-sounds/block/copper_bulb/turn_on.ogg	sounds/block/copper_bulb/toggle.ogg
-sounds/block/trial_spawner/ambient_charged1.ogg	sounds/block/trial_spawner/ambient_ominous1.ogg
-…（2..5 同型）
-sounds/block/trial_spawner/charge_activate.ogg	sounds/block/trial_spawner/ominous_activate.ogg
-```
+`turn_off.ogg` 没有目标：按「无法消费即删」口径 `deleteFile` + 警告「24w18a 用 toggle.ogg + pitch 0.75 播放关闭音」，并把它在 `sounds` 数组里的引用改指 `toggle.ogg`。
 
-而 `turn_off.ogg` 没有目标：按 [migration-gaps.md](../../research/migration-gaps.md) 已确立的「无法消费即删」口径，应 `deleteFile` + 警告「原版改用 toggle.ogg + pitch 0.75，旧关闭音无法等价替代」。
+### 4.3 缺口 ③：`bad_omen_121` 精灵（已实现）
 
-### 4.3 缺口 ③：`bad_omen_121` 精灵
-
-条件性缺口：只有当旧包**只覆盖** `bad_omen_121.png`（没有 `bad_omen.png`）时，美术才会在 33 消失。判断与搬运都很直接：
+条件性缺口：只有当旧包**只覆盖** `bad_omen_121.png`（没有 `bad_omen.png`）时，美术才会在 33 消失。`mergeBadOmen121` 用 `UpgradeWorkspace.fold` 对两条全路径做精确比对（B 类口径：只认 `assets/minecraft/textures/mob_effect/` 下的这两个文件名）：
 
 | 包内状态 | 处理 |
 | :--- | :--- |
 | 只有 `bad_omen.png` | 不动（33 的唯一读取目标就是它） |
-| 只有 `bad_omen_121.png` | 复制/改名为 `bad_omen.png`（若目标已存在则删除 121 并警告） |
-| 两者都有 | 删除 `bad_omen_121.png`（死文件），保留 `bad_omen.png` |
+| 只有 `bad_omen_121.png` | 改名为 `bad_omen.png`（`.mcmeta` 一并改；目标边车已被作者占用则删旧边车并单独警告） |
+| 两者都有 | 删除 `bad_omen_121.png`（含边车）+ 警告 |
 | 都没有 | 不动 |
 
-这与 29/30 节点的「1 对 2 拆分 + 死文件删除」是同一形状，可复用手边已有的 `planTexturePair` / `moveTexturePairs` 逻辑（含 `.mcmeta` 成对处理）。
+这不是「1 对 2 拆分」，没有可复用的 `planTexturePair`：新图是旧图字节的直接改名，所以走 `moveFiles`。
 
 ---
 

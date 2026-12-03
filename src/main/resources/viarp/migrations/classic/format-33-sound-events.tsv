@@ -1,0 +1,6 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Dainsleif
+# 证据：docs/diff/format-32-to-33/sound-events-and-sprites.md。仅 minecraft 命名空间。
+# 1.20.6(32) → 24w18a(33)：不祥试炼刷怪笼的事件键改名为 ominous，值不变（sounds 引用改名后的 OGG）。
+block.trial_spawner.ambient_charged	block.trial_spawner.ambient_ominous
+block.trial_spawner.charge_activate	block.trial_spawner.ominous_activate

@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Dainsleif
+# 证据：docs/diff/format-32-to-33/sound-events-and-sprites.md。仅 minecraft 命名空间。
+# 1.20.6(32) → 24w18a(33)：不祥试炼刷怪笼与铜灯音频 7 对逐字节相同的纯改名（路径相对 assets/minecraft/）。
+sounds/block/copper_bulb/turn_on.ogg	sounds/block/copper_bulb/toggle.ogg
+sounds/block/trial_spawner/ambient_charged1.ogg	sounds/block/trial_spawner/ambient_ominous1.ogg
+sounds/block/trial_spawner/ambient_charged2.ogg	sounds/block/trial_spawner/ambient_ominous2.ogg
+sounds/block/trial_spawner/ambient_charged3.ogg	sounds/block/trial_spawner/ambient_ominous3.ogg
+sounds/block/trial_spawner/ambient_charged4.ogg	sounds/block/trial_spawner/ambient_ominous4.ogg
+sounds/block/trial_spawner/ambient_charged5.ogg	sounds/block/trial_spawner/ambient_ominous5.ogg
+sounds/block/trial_spawner/charge_activate.ogg	sounds/block/trial_spawner/ominous_activate.ogg

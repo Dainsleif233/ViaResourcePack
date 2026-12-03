@@ -158,14 +158,15 @@ return this.getSprite(holder.unwrapKey().map(ResourceKey::location).orElseGet(Mi
 
 ---
 
-## 7. 与项目现有能力的映射
+## 7. 项目落地方式（已实现）
 
-| 需求 | 现有能力 | 复用方式 |
+| 需求 | 落地位置 | 实际做法 |
 | :--- | :--- | :--- |
-| 事件键改名删除 | [ClassicSoundUpgrades.migrateEvents](../../../src/main/java/top/syshub/viarp/convert/classic/ClassicSoundUpgrades.java)（读 `/viarp/migrations/classic/format-<edge>-sound-events.tsv`） | 新增 `format-33-sound-events.tsv`；键名符合 `[A-Za-z0-9_.-]+` 模式 |
-| OGG 文件改名 | [ClassicSoundUpgrades.migrateLegacyFiles](../../../src/main/java/top/syshub/viarp/convert/classic/ClassicSoundUpgrades.java)（读表 + 目标占用则删） | 表的 `sourcePattern` 当前限定 `(?:sound|records|music)/…`，33 的源是 `sounds/block/…`，需泛化路径模式 |
-| 无目标死文件删除 | `workspace.deleteFile` + `warnFormat` | `turn_off.ogg`、`bad_omen_121.png` |
-| 精灵迁移 | `planTexturePair` / `moveTexturePairs`（[IntermediatePackUpgrades](../../../src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java)） | 已处理 PNG + `.mcmeta` 成对与目标占用 |
+| 事件键改名删除 | [format-33-sound-events.tsv](../../../src/main/resources/viarp/migrations/classic/format-33-sound-events.tsv) + `ClassicSoundUpgrades.migrateEvents(workspace, 33, moves)` | 新增两行映射；只有 `minecraft` 命名空间里自己的键被改名（旧键值搬到新键、删旧键；新键已存在则只删旧键，不覆盖作者写法） |
+| OGG 文件改名 | [format-33-sound-files.tsv](../../../src/main/resources/viarp/migrations/classic/format-33-sound-files.tsv) + `migrateSoundFiles(workspace, 33, moves)` | 7 对纯改名；`migrateLegacyFiles` 里硬编码格式 2 的路径表逻辑被抽成按格式泛化的 `migrateSoundFiles`，只有格式 2 保留 `sound/records/music` 前缀的「无映射」警告 |
+| 引用侧同步 | `migrateEvents` 的新 `fileAliases` 参数 + `stripSoundPath` | `sounds` 数组元素是 `sounds/<path>.ogg` 的资源路径（26.4 `Sound.SOUND_LISTER` / `getPath()`），只移文件不改引用会指向不存在的文件；只改写原版命名空间的非事件路径 |
+| 无目标死文件删除 | `workspace.deleteFile` + `warnFormat` | `turn_off.ogg` 删除并把它在 `sounds` 数组里的引用改指 `toggle.ogg`（24w18a 用 toggle + pitch 0.75） |
+| 精灵改名合并 | `IntermediatePackUpgrades.mergeBadOmen121` | `UpgradeWorkspace.fold` 精确比对两条原版全路径，四状态处理并带上 `.mcmeta`；不是「1 对 2 拆分」，所以走 `moveFiles` 而不是 `planTexturePair` |
 
 **两个口径提醒**（来自本仓库既有约定）：
 
