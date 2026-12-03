@@ -24,7 +24,7 @@
 - [`ItemFrameRenderer.java`](../../../refer/diff/26-28.patch#L7288-L7307)：`hasCustomHoverName()` → `has(DataComponents.CUSTOM_NAME)`，渲染展示名条件不变。
 - [`FogRenderer.java`](../../../refer/diff/26-28.patch#L6850-L6861)：`MobEffects.FIRE_RESISTANCE` 下的熔岩雾远边界由 `3.0F` 放宽至 `5.0F`（引擎参数，非资源文件）。
 - [`FireworkParticles.java`](../../../refer/diff/26-28.patch#L6314-L6626)：烟花爆炸粒子从 `CompoundTag` / `ListTag` 改收 `List<FireworkExplosion>`，内部字段 `flicker` 重命名为 `twinkle`（并配合 `ClientLevel.createFireworks` 空列表走 `POOF` 粒子），不改变粒子 JSON 或纹理定义。
-- [`SoundManager.java`](../../../refer/diff/26-28.patch#L7859-L7879)：`Component` 反序列化适配器补充 `RegistryAccess.EMPTY` 参数，`sounds.json` 格式不变。
+- [`SoundManager.java`](../../../refer/diff/26-28.patch#L7859-L7878)：`Component` 反序列化适配器补充 `RegistryAccess.EMPTY` 参数，`sounds.json` 格式不变。
 
 ---
 
