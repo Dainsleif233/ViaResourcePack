@@ -45,7 +45,7 @@
 | 格式号 | 首发版本 | 变更 | 现状 |
 | --- | --- | --- | --- |
 | 26 | 24w06a | 字形提供器新增可选 `filter` | 无需迁移（纯新增，旧包不受影响） |
-| 32 | 1.20.5-pre4 | TTF 的 `shift` 被限制在 `[-512, 512]` | 缺（`TrueTypeGlyphProviderDefinition` 用 `Codec.floatRange(-512F, 512F)` 硬校验；越界的提供器在 `FontManager.safeLoad` 处被 catch 跳过，表现为该字形集整段失效而非整份字体失效，可钳制但需标注已改变观感） |
+| 32 | 1.20.5-pre4 | TTF 的 `shift` 校验边界从 `[-100, 100]` 放宽到 `[-512, 512]` | **无需迁移**（单调放宽：格式 31 的合法集合是 32 的真子集，31 能加载的 `font/*.json` 在 32 仍合法；31 就不合法的包不属于「旧版合法需适配」。`26.4` 的 `TrueTypeGlyphProviderDefinition.java:100` 仍是 `Codec.floatRange(-512F, 512F)`，消费在 `com/mojang/blaze3d/font/TrueTypeGlyphProvider.java:59-64` 的 `transformX = shiftX * oversample` + `FT_Set_Transform`。**不可钳制**：旧包在 31 只是整份定义被 `FontManager.loadResourceStack` 跳过、回退原版，钳制会把作者字形位置永久改坏且不可逆。详见 [format-31-to-32](../diff/format-31-to-32/truetype-shift-range.md)） |
 | 59 | 25w18a | Unifont 16.0.03、新增 `include/unifont_pua`、`unihex.size_overrides` 可选 | 无需迁移（纯新增） |
 
 ### B 类：渲染行为（不可迁移）
@@ -117,7 +117,7 @@
 
 ## 不可达格式：98.0 – 104.0（26.4 开发期）
 
-当前最高资源包格式是 **104.0**（26.4-pre-1），但模组的上限写死在 `PackFormatHistory.java:32`：`static final PackFormat LAST_CLIENT_TARGET = PackFormat.of(97, 1);`，
+当前最高资源包格式是 **104.0**（26.4-pre-1），但模组的上限写死在 `PackFormatHistory.java:15`：`static final PackFormat LAST_CLIENT_TARGET = PackFormat.of(97, 1);`，
 `ResourcePackUpgrader.canUpgrade` 与 `PackFormatHistory.route` 都以它为止点。于是 98.0 之后的 9 个节点虽已登记在 `FORMATS`（:40-41 的 `98 99 100 100.1 100.2 101 102 103 104`）却不可达：
 在 26.4 客户端上，模组会对任何旧包直接走「不转换」分支——用户看到的是「包没升级」，而不是报错。
 
