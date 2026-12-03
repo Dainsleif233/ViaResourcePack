@@ -14,7 +14,7 @@
 6. **`lightmap` 是纯新增**（`core/lightmap.json` + `core/lightmap.fsh`）：光照贴图从 CPU 逐像素生成改为 GPU 着色器。旧包不可能有同名文件，属新特性，按红线 12 不补齐、不伪造。
 7. **bundle 与附魔光效有两处 B 类死文件**：`models/item/bundle_filled.json`、`textures/item/bundle_filled.png`、`textures/gui/sprites/container/bundle/{background,blocked_slot,slot}.png` 与 `background.png.mcmeta` 在 24w33a 全部失去消费者（字符串级 0 命中）；`textures/misc/enchanted_item_glint.png.mcmeta` 是**孤儿边车**（主图早在 1.20.x 就改名，24w33a 删掉它、给两张真图补边车）。
 8. **语言层零迁移**：新增 `lang/deprecated.json` 由**客户端 classpath 硬编码加载**（`DeprecatedTranslationsInfo.loadFromDefaultResource()`），不从资源包读取，旧包 lang 里的死键不阻断加载，`*.new` 后缀重命名也由客户端自己消化。
-9. **迁移实现对比：当前是 pass-through，缺口 5 项**。节点 `35` 收录在 [PackFormatHistory.FORMATS](../../../src/main/java/top/syshub/viarp/convert/PackFormatHistory.java#L19-L24)，但 [IntermediatePackUpgrades](../../../src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java#L104-L112) 的 `switch` 从 `case 34` 直接跳到 `case 36`，**没有 `case 35`**，落入 `default: break`。逐项对照见 §4。
+9. **迁移实现对比：5 项缺口已全部补齐**。节点 `35` 收录在 [PackFormatHistory.FORMATS](../../../src/main/java/top/syshub/viarp/convert/PackFormatHistory.java#L19-L24)，[IntermediatePackUpgrades](../../../src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java#L108-L112) 的 `case 35` 调用 [Shader35Upgrades](../../../src/main/java/top/syshub/viarp/convert/intermediate/Shader35Upgrades.java)（post 链删除 + program/core 改名 + 云程序删除）与 `removeRetiredBundleAndGlint35`（bundle 与光效死文件），11 个用例见 [IntermediateFormat35UpgradeTest](../../../src/test/java/top/syshub/viarp/convert/IntermediateFormat35UpgradeTest.java)。逐项对照见 §4。
 
 ---
 
@@ -152,39 +152,39 @@
 
 | 变化 | 需要迁移？ | 项目实现 | 结论 |
 | :--- | :--- | :--- | :--- |
-| `shaders/post/*.json` 旧 schema | 是（C 类死文件 ⇒ 删 + 回退原版新链） | 无 `case 35` | **缺口①** |
-| program `DiffuseSampler` → `InSampler` | 是（A 类 ⇒ 自动改名） | 无 | **缺口②** |
-| core `ChunkOffset` → `ModelOffset` | 是（A 类 ⇒ 自动改名） | 无 | **缺口③** |
-| `rendertype_clouds` 三件套重写 | 是（旧覆写编译失败/采样不到 ⇒ 删 + 告知） | 无 | **缺口④** |
+| `shaders/post/*.json` 旧 schema | 是（C 类死文件 ⇒ 删 + 回退原版新链） | `Shader35Upgrades.deleteLegacyPostChains` | **已实现①** |
+| program `DiffuseSampler` → `InSampler` | 是（A 类 ⇒ 自动改名） | `Shader35Upgrades.renameProgramSamplers` | **已实现②** |
+| core `ChunkOffset` → `ModelOffset` | 是（A 类 ⇒ 自动改名） | `Shader35Upgrades.renameChunkOffset` | **已实现③** |
+| `rendertype_clouds` 三件套重写 | 是（旧覆写编译失败/采样不到 ⇒ 删 + 告知） | `Shader35Upgrades.deleteRetiredCloudProgram` | **已实现④** |
 | `lightmap` 新增 | 否（新特性，红线 12） | — | 正确不处理 |
-| bundle 死文件（5 个） | 是（B 类 ⇒ 删） | 无 | **缺口⑤** |
-| `enchanted_item_glint.png.mcmeta` 孤儿边车 | 是（B 类 ⇒ 删） | 无 | **缺口⑤** |
+| bundle 死文件（6 条路径） | 是（B 类 ⇒ 删） | `IntermediatePackUpgrades.removeRetiredBundleAndGlint35` | **已实现⑤** |
+| `enchanted_item_glint.png.mcmeta` 孤儿边车 | 是（B 类 ⇒ 删） | 同上 | **已实现⑤** |
 | `lang/deprecated.json` | 否（classpath 加载） | — | pass-through 正确 |
 | 其余约 620 文件 / 64 个非着色器资产变更 | 否 | — | pass-through 正确 |
 
-当前实现入口：[IntermediatePackUpgrades](../../../src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java#L104-L112) 的 `case 34` 之后直接是 `case 36`，`case 35` 缺失，落 `default: break`。**格式 35 节点当前完全不做任何转换动作**，即 pass-through。
+当前实现入口：[IntermediatePackUpgrades](../../../src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java#L108-L112) 的 `case 35`，依次调用 [Shader35Upgrades](../../../src/main/java/top/syshub/viarp/convert/intermediate/Shader35Upgrades.java) 与 `removeRetiredBundleAndGlint35`。测试见 [IntermediateFormat35UpgradeTest](../../../src/test/java/top/syshub/viarp/convert/IntermediateFormat35UpgradeTest.java)（11 用例）。
 
-### 4.1 ① post 链 schema（未实现）
+全部处置只碰 `assets/minecraft/`：原版着色器入口一律走 `ResourceLocation.withDefaultNamespace(...)`，`assets/<其它命名空间>/shaders/**` 本来就没有装载入口，既不该被改、也不该被误报。
 
-需要新增一个格式 35 的规则类：扫 `assets/minecraft/shaders/post/*.json`，判定每份文件是否已是新 schema（`targets` 为对象、pass 带 `inputs`/`output`），不是则 `deleteFile` + 逐条警告「旧 schema 在新版解析必定失败，已删除以回退原版链」。**只碰 `assets/minecraft/`**（`UpgradeWorkspace.fold` 前缀比对），自定义命名空间不读不改不报。
+### 4.1 ① post 链 schema（已实现）
 
-判定不能只看 `targets` 类型：作者可能只写了 `{"passes": [...]}` 而省略 `targets`（新 Codec 对 `targets` 有 `optionalFieldOf` 缺省空 map，这是**合法的新 schema**）。稳妥的判据是「存在任一 pass 带 `intarget`/`outtarget`/`auxtargets`，或 `targets` 为数组」。
+`Shader35Upgrades.deleteLegacyPostChains` 扫 `assets/minecraft/shaders/post/*.json`，命中旧 schema 就 `deleteFile` + 逐条警告「旧键不再解析、该链再也加载不了，已删除以回退原版新链」。**只碰 `assets/minecraft/`**（`UpgradeWorkspace.fold` 前缀比对），自定义命名空间不读不改不报。
 
-### 4.2 ②③ program sampler 与 core uniform 改名（未实现）
+判据是 `isLegacyPostChain`：`targets` 为数组，或任一 pass 出现 `intarget`/`outtarget`/`auxtargets`。**不能只看 `targets` 类型**——作者省略 `targets`、只写 `{"passes": [...]}` 在新 Codec 下是合法形状（`optionalFieldOf` 缺省空 map），照删会误伤。
 
-两处都是白名单式精确改名，作用域必须钉死原版命名空间与原版文件名：
+### 4.2 ②③ program sampler 与 core uniform 改名（已实现）
 
-- program：仅 `shaders/program/{bits,blit,box_blur,color_convolve,entity_outline_box_blur,entity_sobel,invert,spiderclip}.fsh` 的 `DiffuseSampler` → `InSampler`；`transparency.fsh` 的两个旧名 → `MainSampler`/`MainDepthSampler`；同时改对应 `.json` 的 `samplers[].name`。
-- core：仅 `shaders/core/{rendertype_solid,rendertype_translucent,rendertype_cutout,rendertype_cutout_mipped,rendertype_tripwire}.{json,vsh}` 的 `ChunkOffset` → `ModelOffset`。
+两处都是白名单式精确改名，作用域钉死原版命名空间与原版文件名，改动用整词匹配（`(?<![A-Za-z0-9_])name(?![A-Za-z0-9_])`），`ChunkOffsetExtra` 这类相似标识符不受影响：
 
-不改的后果都是**静默错误而非加载失败**，所以不能靠「新版会报错」兜底。
+- program：`shaders/program/{bits,blit,box_blur,color_convolve,entity_outline,entity_outline_box_blur,entity_sobel,invert,spider,spiderclip}` 的 `.json` 与 `.fsh` 里 `DiffuseSampler` → `InSampler`；`transparency` 是 `DiffuseSampler`/`DiffuseDepthSampler` → `MainSampler`/`MainDepthSampler`（两条独立命名，不能统一改）。`InSize` 这类尺寸 uniform 由 `sampler_name` 派生，GLSL 不用动。
+- core：`shaders/core/{rendertype_solid,rendertype_translucent,rendertype_cutout,rendertype_cutout_mipped,rendertype_tripwire}` 的 `.json` 与 `.vsh` 里 `ChunkOffset` → `ModelOffset`。
 
-### 4.3 ④ `rendertype_clouds` 与 ⑤ 死文件清理（未实现）
+不改的后果都是**静默错误而非加载失败**，所以不能靠「新版会报错」兜底。实测印证：program 侧两版文件数与文件名完全一致，只有内容变了；JSON 里 `blend`/`attributes`/`uniforms` 一字未动，只有 `samplers[].name` 改。
 
-- `rendertype_clouds.{json,vsh,fsh}`：删 + 警告「云渲染已改为按格顶点色、不再采样 clouds.png，顶点格式降为 POSITION_COLOR」。
-- bundle 5 个文件 + `enchanted_item_glint.png.mcmeta`：删 + 逐条警告。
+### 4.3 ④ `rendertype_clouds` 与 ⑤ 死文件清理（已实现）
 
-> 全部处置都只碰 `assets/minecraft/`。原版着色器入口全部走 `ResourceLocation.withDefaultNamespace(...)`，`assets/<其它命名空间>/shaders/**` 本来就没有装载入口，既不该被改、也不该被误报。
+- `rendertype_clouds.{json,vsh,fsh}`：删 + 警告「顶点格式降为 `POSITION_COLOR`、云贴图不再绑定、片元只剩线性雾」。
+- bundle 的 6 条路径（`models/item/bundle_filled.json`、`textures/item/bundle_filled.png`、`container/bundle/` 下的 `background.png` 与边车、`blocked_slot.png`、`slot.png`）+ `textures/misc/enchanted_item_glint.png.mcmeta`：`IntermediatePackUpgrades.removeRetiredBundleAndGlint35` 按完整原版路径折叠精确比对逐个删除并留痕。
 
 ---
 

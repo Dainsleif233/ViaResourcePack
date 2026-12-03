@@ -117,3 +117,11 @@
 1. **旧 `auxtargets[].name` 是完整 sampler 名，新 `sampler_name` 只是前缀** —— 翻译要同时改 JSON 和 GLSL，而 GLSL 是作者的定制体，无法保证改名后仍编译。
 2. **旧 `use_linear_filter` 是链级开关，新 `bilinear` 是 input 级** —— 语义粒度不同，无法一一映射。
 3. **原版链自身也变了**（`transparency` 的 target 从 7 收到 1、`water` 消失、`entity_outline` 的 `final` 换成外部 target `minecraft:entity_outline`）—— 作者的旧链即使翻译成功，其结构也已不再对应新版渲染目标集合。
+
+## 9. 项目落地
+
+[Shader35Upgrades](../../../src/main/java/top/syshub/viarp/convert/intermediate/Shader35Upgrades.java) 的 `deleteLegacyPostChains` 只扫 `assets/minecraft/shaders/post/*.json`（`UpgradeWorkspace.fold` 前缀比对），判据是 `isLegacyPostChain`：「`targets` 是数组」或「任一 pass 带 `intarget`/`outtarget`/`auxtargets`」。命中即 `deleteFile` + 警告「旧键不再解析、该链再也加载不了，已删除以回退原版新链」。
+
+> 判据**不能只看 `targets` 类型**：`targets` 在新 Codec 里是 `optionalFieldOf("targets", Map.of())`，作者省略它、只写 `{"passes":[...]}` 是合法的新写法，照删会误伤。这条已由 `acceptsNewSchemaThatOmitsTheTargetsField` 用例固定。
+
+program 侧的 `DiffuseSampler`/`DiffuseDepthSampler` 改名同样落在 `Shader35Upgrades.renameProgramSamplers`，白名单钉死原版文件名的 `.json` 与 `.fsh` 两份，用整词匹配改，`InSize` 不动（它由 `sampler_name = "In"` 派生）。

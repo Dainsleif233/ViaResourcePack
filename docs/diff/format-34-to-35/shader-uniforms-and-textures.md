@@ -144,3 +144,19 @@
 | `enchanted_item_glint` | 0 命中 |
 
 换言之，本边界的四项处置（uniform 改名、云程序删除、post 链删除、死文件删除）到 26.4 都不会「复活」，删掉是安全的。
+
+## 9. 项目落地（已实现）
+
+五处处置全部落在 [IntermediatePackUpgrades](../../../src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java#L108-L112) 的 `case 35`：
+
+| 处置项 | 实现位置 | 做法 |
+| :--- | :--- | :--- |
+| post 链 schema 重写 | `Shader35Upgrades.deleteLegacyPostChains` | 只扫 `assets/minecraft/shaders/post/*.json`；`isLegacyPostChain` 命中「`targets` 是数组」或「pass 带 `intarget`/`outtarget`/`auxtargets`」即删 |
+| program sampler 改名 | `Shader35Upgrades.renameProgramSamplers` | 白名单 10 个原版 stem（bits/blit/box_blur/color_convolve/entity_outline/entity_outline_box_blur/entity_sobel/invert/spider/spiderclip）+ transparency 特例；`.json` 与 `.fsh` 两份都改，整词匹配 |
+| `ChunkOffset` → `ModelOffset` | `Shader35Upgrades.renameChunkOffset` | 白名单 5 个 core stem（solid/translucent/cutout/cutout_mipped/tripwire），`.json` 与 `.vsh` 两份 |
+| `rendertype_clouds` 整体重写 | `Shader35Upgrades.deleteRetiredCloudProgram` | 删 `.json`/`.vsh`/`.fsh`，警告点明新契约只吃 `POSITION_COLOR`、不再绑定 `clouds.png` |
+| bundle 与光效死文件 | `IntermediatePackUpgrades.removeRetiredBundleAndGlint35` | 7 条相对路径逐个 `deleteVanillaFile`（`fold` 折叠精确比对，只认 `assets/minecraft/` 原版路径） |
+
+命名空间纪律：`Shader35Upgrades` 所有入口都以 `UpgradeWorkspace.fold(CORE)` 前缀比对，自定义命名空间的 `shaders/**` 一个字节都不读、不改、不告警；`removeRetiredBundleAndGlint35` 走 `deleteVanillaFile` 的折叠精确匹配，自定义命名空间下同名相对路径不会被误删。
+
+`filled` 谓词按 §6.1 的提醒保留 —— 实现只删 `bundle_filled` 那两个原版文件，不碰 `items/*.json` 里引用 `filled` 的自定义定义。

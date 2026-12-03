@@ -105,6 +105,11 @@ public final class IntermediatePackUpgrades {
                 // 24w21a：core 的 blend 字段停用（仅非默认值告知）；三个核心程序退役、blit_screen 契约重写，均为死文件。
                 Shader34Upgrades.apply(workspace);
                 break;
+            case 35:
+                // 24w33a：后处理链 schema 整份换掉、program 采样器与核心 uniform 改名、云程序重写，外加 bundle 与光效死文件。
+                Shader35Upgrades.apply(workspace);
+                removeRetiredBundleAndGlint35(workspace);
+                break;
             case 36:
                 OldPostEffectUpgrades.apply(workspace);
                 warnAssets(workspace, 36, "shader program and include structure changed; remaining files preserved, manual review required",
@@ -912,6 +917,46 @@ public final class IntermediatePackUpgrades {
             throws IOException {
         return workspace.hasBlockedParent(occupied, target)
                 || Files.isDirectory(workspace.path(target), LinkOption.NOFOLLOW_LINKS);
+    }
+
+    /** 34→35 的 bundle 与附魔光效死文件：24w33a 拆掉了它们的消费方，包内同名文件再也读不到。
+     *  按完整原版路径折叠精确比对，自定义命名空间不读不改不报。 */
+    private static void removeRetiredBundleAndGlint35(UpgradeWorkspace workspace) throws IOException {
+        deleteVanillaFile(workspace, 35, "models/item/bundle_filled.json",
+                "vanilla dropped the filled-bundle item model override in format 35: bundle.json no longer declares the "
+                        + "filled predicate override, so this model can never be selected and was removed");
+        deleteVanillaFile(workspace, 35, "textures/item/bundle_filled.png",
+                "vanilla dropped the filled-bundle item texture in format 35 together with its model override; nothing "
+                        + "samples this texture any more, so it was removed");
+        deleteVanillaFile(workspace, 35, "textures/gui/sprites/container/bundle/background.png",
+                "vanilla replaced the bundle tooltip background sprite with a single progress-bar border in format 35; "
+                        + "the old sprite id is no longer referenced, so it was removed");
+        deleteVanillaFile(workspace, 35, "textures/gui/sprites/container/bundle/background.png.mcmeta",
+                "the bundle tooltip background sprite it belonged to was retired in format 35; the sidecar has no "
+                        + "remaining owner and was removed");
+        deleteVanillaFile(workspace, 35, "textures/gui/sprites/container/bundle/blocked_slot.png",
+                "vanilla removed the blocked-slot bundle sprite in format 35 (the tooltip now draws a progress bar "
+                        + "instead); the sprite id is gone from the code, so it was removed");
+        deleteVanillaFile(workspace, 35, "textures/gui/sprites/container/bundle/slot.png",
+                "vanilla removed the empty-slot bundle sprite in format 35 (the tooltip now draws a progress bar "
+                        + "instead); the sprite id is gone from the code, so it was removed");
+        deleteVanillaFile(workspace, 35, "textures/misc/enchanted_item_glint.png.mcmeta",
+                "this sidecar never had a main texture: the glint sheet was renamed to enchanted_glint_item/entity long "
+                        + "before format 35, so the sidecar was already orphaned and vanilla deleted it; removed the dead file");
+    }
+
+    /** 只删与给定原版路径折叠相同的那个文件；大小写不同的实际文件按真实名字删，不误伤同名子目录。 */
+    private static void deleteVanillaFile(UpgradeWorkspace workspace, int format, String relative, String message)
+            throws IOException {
+        String expected = UpgradeWorkspace.fold(VANILLA + relative);
+        for (String file : workspace.files()) {
+            if (!UpgradeWorkspace.fold(file).equals(expected)) {
+                continue;
+            }
+            workspace.deleteFile(file);
+            warn(workspace, format, file, message);
+            return;
+        }
     }
 
     private static void warn(UpgradeWorkspace workspace, int format, String file, String message) {

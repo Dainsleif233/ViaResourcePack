@@ -241,10 +241,26 @@ class IntermediateFormat25UpgradeTest {
         writePack(24);
         write(OLD_CLOUD, LEGACY_CLOUD);
 
-        assertThat(upgrade(35)).isEmpty();
+        // 跨到 34 为止：35 会整份重写云程序契约，届时这份迁移产物本身就该被淘汰（见下一个用例）。
+        assertThat(upgrade(34)).isEmpty();
 
         assertThat(read(NEW_CLOUD)).isEqualTo(CLOUD_INTERFACE + CLOUD_BODY);
         assertThat(temp.resolve(OLD_CLOUD)).doesNotExist();
+    }
+
+    @Test
+    void retiresTheMigratedCloudFragmentOnceFormat35RewritesTheContract() throws IOException {
+        writePack(24);
+        write(OLD_CLOUD, LEGACY_CLOUD);
+
+        List<String> warnings = upgrade(35);
+
+        // 25 迁出来的片元仍按旧契约采样 Sampler0、读 texCoord0；24w33a 只供 POSITION_COLOR 且不再绑云贴图，
+        // 它从「等价迁移产物」退化成无供给方的死文件，35 必须删掉并说明。
+        assertThat(temp.resolve(NEW_CLOUD)).doesNotExist();
+        assertThat(temp.resolve(OLD_CLOUD)).doesNotExist();
+        assertThat(warnings).anyMatch(s -> s.contains("Format 35 [" + NEW_CLOUD + "]")
+                && s.contains("POSITION_COLOR only"));
     }
 
     @Test
