@@ -53,6 +53,12 @@ public final class IntermediatePackUpgrades {
             { "gui/header_separator", "gui/inworld_header_separator" },
             { "gui/footer_separator", "gui/inworld_footer_separator" }
     };
+    /** 1.20.5(37) 设备贴图重组：马甲 4 张与羊驼装饰 17 张随 EquipmentModel 分层搬到 entity/equipment/。 */
+    private static final String[] HORSE_ARMOR_37 = { "leather", "iron", "gold", "diamond" };
+    private static final String[] LLAMA_DECOR_37 = {
+            "black", "blue", "brown", "cyan", "gray", "green", "light_blue", "light_gray", "lime",
+            "magenta", "orange", "pink", "purple", "red", "trader_llama", "white", "yellow"
+    };
 
     private IntermediatePackUpgrades() {
     }
@@ -358,11 +364,21 @@ public final class IntermediatePackUpgrades {
     }
 
     private static void moveTexturePairs(UpgradeWorkspace workspace, int format, String[][] pairs) throws IOException {
+        moveTexturePairs(workspace, format, pairs, false);
+    }
+
+    /** discardOnCollision：目标处已有作者贴图（含 sidecar）时按「挪」的原则删除旧文件，而不是中止整包升级。 */
+    private static void moveTexturePairs(UpgradeWorkspace workspace, int format, String[][] pairs,
+                                         boolean discardOnCollision) throws IOException {
         Set<String> occupied = occupiedFiles(workspace);
         Map<String, String> files = new LinkedHashMap<String, String>();
         Map<String, String> names = new LinkedHashMap<String, String>();
         for (String[] pair : pairs) {
-            addTexturePair(workspace, occupied, files, pair[0], pair[1]);
+            if (discardOnCollision) {
+                planTexturePair(workspace, occupied, files, format, pair[0], pair[1]);
+            } else {
+                addTexturePair(workspace, occupied, files, pair[0], pair[1]);
+            }
             names.put(pair[0], pair[1]);
         }
         workspace.moveFiles(files);
@@ -391,7 +407,9 @@ public final class IntermediatePackUpgrades {
         // 24w36a EquipmentModel.Layer 与原版设备资产：仅已知原版材质，含皮革 overlay。
         List<String[]> pairs = new ArrayList<String[]>();
         for (String material : Arrays.asList("leather", "chainmail", "iron", "gold", "diamond", "netherite", "turtle")) {
-            pairs.add(new String[] { "models/armor/" + material + "_layer_1", "entity/equipment/humanoid/" + material });
+            // 海龟鳞甲在 24w36a 的 EquipmentModel 里叫 turtle_scute（humanoid/turtle_scute.png），不是 turtle。
+            String body = "turtle".equals(material) ? "turtle_scute" : material;
+            pairs.add(new String[] { "models/armor/" + material + "_layer_1", "entity/equipment/humanoid/" + body });
             if (!"turtle".equals(material)) {
                 pairs.add(new String[] { "models/armor/" + material + "_layer_2",
                         "entity/equipment/humanoid_leggings/" + material });
@@ -402,8 +420,16 @@ public final class IntermediatePackUpgrades {
         pairs.add(new String[] { "entity/elytra", "entity/equipment/wings/elytra" });
         pairs.add(new String[] { "entity/wolf/wolf_armor", "entity/equipment/wolf_body/armadillo_scute" });
         pairs.add(new String[] { "entity/wolf/wolf_armor_overlay", "entity/equipment/wolf_body/armadillo_scute_overlay" });
-        moveTexturePairs(workspace, 37, pairs.toArray(new String[0][]));
+        for (String material : HORSE_ARMOR_37) {
+            pairs.add(new String[] { "entity/horse/armor/horse_armor_" + material,
+                    "entity/equipment/horse_body/" + material });
+        }
+        for (String decor : LLAMA_DECOR_37) {
+            pairs.add(new String[] { "entity/llama/decor/" + decor, "entity/equipment/llama_body/" + decor });
+        }
+        moveTexturePairs(workspace, 37, pairs.toArray(new String[0][]), true);
         moveTrimTextures(workspace);
+        rewriteArmorTrimsAtlas(workspace);
         warnAssets(workspace, 37, "unknown equipment texture path does not infer layers, materials, or dye definitions; original preserved", "/textures/models/armor/");
     }
 
@@ -444,8 +470,15 @@ public final class IntermediatePackUpgrades {
             String foldedPng = UpgradeWorkspace.fold(newPng);
             String foldedMeta = UpgradeWorkspace.fold(newPng + ".mcmeta");
             if (occupied.contains(foldedPng) || occupied.contains(foldedMeta) || !plannedTargets.add(foldedPng)) {
+                // 目标处已有作者文件说明其已自行适配：旧文件按「挪」的原则删除，不得覆盖目标。
                 warn(workspace, 37, hasPng ? oldPng : oldPng + ".mcmeta",
-                        "target trim texture or sidecar already exists; preserving original");
+                        "target trim texture or sidecar already exists in the pack; obsolete source trim texture removed");
+                if (hasPng) {
+                    workspace.deleteFile(oldPng);
+                }
+                if (hasMeta) {
+                    workspace.deleteFile(oldPng + ".mcmeta");
+                }
                 continue;
             }
             if (hasPng) {
@@ -456,6 +489,84 @@ public final class IntermediatePackUpgrades {
             }
         }
         workspace.moveFiles(moves);
+    }
+
+    /** 24w36a 的 armor_trims 图集把 trims/models/armor/<name>[_leggings] 改指 trims/entity/humanoid[_leggings]/<name>；
+     *  包覆写该图集时逐条改写，命名空间前缀原样保留（贴图文件本身也已按同一规则搬走）。 */
+    private static void rewriteArmorTrimsAtlas(UpgradeWorkspace workspace) throws IOException {
+        String expected = UpgradeWorkspace.fold(VANILLA + "atlases/armor_trims.json");
+        String file = null;
+        for (String candidate : workspace.files()) {
+            if (UpgradeWorkspace.fold(candidate).equals(expected)) {
+                file = candidate;
+                break;
+            }
+        }
+        if (file == null) {
+            return;
+        }
+        Map<String, Object> root = readObject(workspace, 37, file);
+        if (root == null) {
+            return;
+        }
+        int rewritten = rewriteTrimAtlas(root);
+        if (rewritten == 0) {
+            return;
+        }
+        workspace.writeText(file, Json.write(root));
+        warn(workspace, 37, file, "armor trim atlas entries moved under trims/entity/humanoid[_leggings] to match the"
+                + " relocated trim textures; " + rewritten + " entr" + (rewritten == 1 ? "y" : "ies") + " rewritten");
+    }
+
+    @SuppressWarnings("unchecked")
+    private static int rewriteTrimAtlas(Map<String, Object> root) {
+        Object sources = root.get("sources");
+        if (!(sources instanceof List)) {
+            return 0;
+        }
+        int rewritten = 0;
+        for (Object source : (List<Object>) sources) {
+            if (!(source instanceof Map)) {
+                continue;
+            }
+            Object textures = ((Map<String, Object>) source).get("textures");
+            if (!(textures instanceof List)) {
+                continue;
+            }
+            List<Object> entries = (List<Object>) textures;
+            for (int i = 0; i < entries.size(); i++) {
+                Object entry = entries.get(i);
+                if (!(entry instanceof String)) {
+                    continue;
+                }
+                String target = rewriteTrimPath((String) entry);
+                if (target != null) {
+                    entries.set(i, target);
+                    rewritten++;
+                }
+            }
+        }
+        return rewritten;
+    }
+
+    private static String rewriteTrimPath(String value) {
+        String namespace = "";
+        String path = value;
+        int colon = value.indexOf(':');
+        if (colon >= 0) {
+            namespace = value.substring(0, colon + 1);
+            path = value.substring(colon + 1);
+        }
+        String prefix = "trims/models/armor/";
+        if (!path.startsWith(prefix)) {
+            return null;
+        }
+        String name = path.substring(prefix.length());
+        if (name.endsWith("_leggings")) {
+            return namespace + "trims/entity/humanoid_leggings/"
+                    + name.substring(0, name.length() - "_leggings".length());
+        }
+        return namespace + "trims/entity/humanoid/" + name;
     }
 
     private static void moveEquipmentDefinitions(UpgradeWorkspace workspace) throws IOException {

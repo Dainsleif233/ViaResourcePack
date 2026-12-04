@@ -56,7 +56,7 @@ class IntermediateFormat37UpgradeTest {
     }
 
     @Test
-    void preservesSourceTrimTextureWithWarningWhenTargetAlreadyExists() throws IOException {
+    void removesSourceTrimTextureWhenTargetAlreadyExists() throws IOException {
         writeMcmeta(36);
         byte[] oldBytes = new byte[]{1, 1};
         byte[] newBytes = new byte[]{2, 2};
@@ -66,8 +66,87 @@ class IntermediateFormat37UpgradeTest {
         List<String> warnings = upgrade(37);
 
         assertThat(warnings).anyMatch(w -> w.contains("dune.png") && w.contains("already exists"));
-        assertThat(temp.resolve("assets/minecraft/textures/trims/models/armor/dune.png")).hasBinaryContent(oldBytes);
+        assertThat(temp.resolve("assets/minecraft/textures/trims/models/armor/dune.png")).doesNotExist();
         assertThat(temp.resolve("assets/minecraft/textures/trims/entity/humanoid/dune.png")).hasBinaryContent(newBytes);
+    }
+
+    @Test
+    void renamesTheTurtleArmorLayerToTurtleScute() throws IOException {
+        writeMcmeta(36);
+        writeBytes("assets/minecraft/textures/models/armor/turtle_layer_1.png", new byte[]{1});
+
+        upgrade(37);
+
+        assertThat(temp.resolve("assets/minecraft/textures/entity/equipment/humanoid/turtle_scute.png")).exists();
+        assertThat(temp.resolve("assets/minecraft/textures/entity/equipment/humanoid/turtle.png")).doesNotExist();
+        assertThat(temp.resolve("assets/minecraft/textures/models/armor/turtle_layer_1.png")).doesNotExist();
+    }
+
+    @Test
+    void movesHorseArmorAndLlamaDecorIntoEquipmentFolders() throws IOException {
+        writeMcmeta(36);
+        writeBytes("assets/minecraft/textures/entity/horse/armor/horse_armor_iron.png", new byte[]{1});
+        writeBytes("assets/minecraft/textures/entity/llama/decor/trader_llama.png", new byte[]{2});
+        writeBytes("assets/minecraft/textures/entity/llama/decor/red.png", new byte[]{3});
+
+        upgrade(37);
+
+        assertThat(temp.resolve("assets/minecraft/textures/entity/equipment/horse_body/iron.png")).exists();
+        assertThat(temp.resolve("assets/minecraft/textures/entity/equipment/llama_body/trader_llama.png")).exists();
+        assertThat(temp.resolve("assets/minecraft/textures/entity/equipment/llama_body/red.png")).exists();
+        assertThat(temp.resolve("assets/minecraft/textures/entity/horse/armor/horse_armor_iron.png")).doesNotExist();
+        assertThat(temp.resolve("assets/minecraft/textures/entity/llama/decor/red.png")).doesNotExist();
+    }
+
+    @Test
+    void removesSourceEquipmentTextureWhenTargetAlreadyExists() throws IOException {
+        writeMcmeta(36);
+        writeBytes("assets/minecraft/textures/models/armor/iron_layer_1.png", new byte[]{1});
+        writeBytes("assets/minecraft/textures/entity/equipment/humanoid/iron.png", new byte[]{2});
+
+        List<String> warnings = upgrade(37);
+
+        assertThat(warnings).anyMatch(w -> w.contains("iron_layer_1.png") && w.contains("already exists"));
+        assertThat(temp.resolve("assets/minecraft/textures/models/armor/iron_layer_1.png")).doesNotExist();
+        assertThat(temp.resolve("assets/minecraft/textures/entity/equipment/humanoid/iron.png"))
+                .hasBinaryContent(new byte[]{2});
+    }
+
+    @Test
+    void rewritesArmorTrimsAtlasEntriesToTheEntityFolders() throws IOException {
+        writeMcmeta(36);
+        writeText("assets/minecraft/atlases/armor_trims.json",
+                "{\"sources\":[{\"type\":\"paletted_permutations\",\"textures\":["
+                        + "\"trims/models/armor/coast\","
+                        + "\"minecraft:trims/models/armor/coast_leggings\","
+                        + "\"mypack:trims/models/armor/royal\","
+                        + "\"trims/models/armor/sentry\"],"
+                        + "\"palette_key\":\"trims/color_palettes/trim_palette\","
+                        + "\"permutations\":{\"quartz\":\"trims/color_palettes/quartz\"}}]}");
+
+        List<String> warnings = upgrade(37);
+
+        assertThat(warnings).anyMatch(w -> w.contains("armor_trims.json") && w.contains("4 entries rewritten"));
+        String atlas = Files.readString(temp.resolve("assets/minecraft/atlases/armor_trims.json"));
+        assertThat(atlas).contains("trims/entity/humanoid/coast");
+        assertThat(atlas).contains("minecraft:trims/entity/humanoid_leggings/coast");
+        assertThat(atlas).contains("mypack:trims/entity/humanoid/royal");
+        assertThat(atlas).contains("trims/entity/humanoid/sentry");
+        assertThat(atlas).contains("trims/color_palettes/trim_palette");
+        assertThat(atlas).contains("trims/color_palettes/quartz");
+        assertThat(atlas).doesNotContain("trims/models/armor/");
+    }
+
+    @Test
+    void leavesArmorTrimsAtlasAloneWhenItHasNoLegacyEntries() throws IOException {
+        writeMcmeta(36);
+        String atlas = "{\"sources\":[{\"type\":\"single\",\"resource\":\"minecraft:trims/entity/humanoid/coast\",\"sprite\":\"minecraft:trims/entity/humanoid/coast\"}]}";
+        writeText("assets/minecraft/atlases/armor_trims.json", atlas);
+
+        List<String> warnings = upgrade(37);
+
+        assertThat(warnings).noneMatch(w -> w.contains("armor_trims.json"));
+        assertThat(temp.resolve("assets/minecraft/atlases/armor_trims.json")).hasContent(atlas);
     }
 
     private void writeBytes(String relative, byte[] bytes) throws IOException {
