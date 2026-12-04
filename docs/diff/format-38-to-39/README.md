@@ -10,7 +10,7 @@
 3. **唯一有旧包可观察语义差异的「改」是红石火把的 lit/unlit 模板拆分**：`redstone_torch_off.json` 与 `redstone_wall_torch_off.json` 的 `parent` 从 `template_redstone_torch(_wall)` 改指新的 `template_torch_unlit` / `template_torch_wall_unlit`。旧 parent 仍存在，不会加载失败；差异只是 `shade:false`（全亮）与受光照着色。
 4. **中继器/比较器的发光面重构是几何等价的**：把 `from`/`to` 按轴归一化后逐面比对，13 个含发光几何的模型的平面坐标全部相同；差异只有 UV（旧版六面共用同一 1×1 纹素 `[6,5,7,6]`，新版每面取展开立方体网的不同 1×1 纹素）与面标签的相对平面交换。
 5. **没有任何文件被删除**，也没有任何旧引用变成死引用：`template_redstone_torch` 在 39 仍被 lit 模型 `redstone_torch.json` / `redstone_wall_torch.json` 引用。
-6. **项目当前对 39 是 pass-through**（`IntermediatePackUpgrades` 的 switch 无 `case 39`，落 `default: break`），按红线 12–14 判定为完整实现；唯一可选的「改」见 §4。
+6. **项目对 39 只需一处「改」**：`case 39` 把两个未点亮红石火把模型的 `parent` 指向新的 unlit 模板；其余变化按红线 12–14 无需迁移（`pack.mcmeta` 格式号本身由通用逻辑处理）。
 
 ## 1. 版本与格式跃迁事实
 
@@ -97,19 +97,19 @@
 
 ## 4. 迁移实现对比
 
-项目当前状态：`PackFormatHistory.FORMATS` 含 39；`IntermediatePackUpgrades.apply` 的 switch 有 `case 18/20/21/22/24/25/29/30/33/35/36/37/38`（及更高节点），**无 `case 39`**，落 `default: break`。
+项目当前状态：`PackFormatHistory.FORMATS` 含 39；`IntermediatePackUpgrades.apply` 的 switch 有 `case 18/20/21/22/24/25/29/30/33/35/36/37/38/39`（及更高节点）。`case 39` 调用 `migrateUnlitRedstoneTorchParents`。
 
 | 变更 | 类别 | 红线 12–14 判定 | 项目实现 |
 |---|---|---|---|
 | 48 个收纳袋模型 + 48 张贴图 + 20 个语言键 | 增 | 不处理 | 无需实现（pass-through） |
 | `template_torch_unlit` / `template_torch_wall_unlit` | 增 | 不处理 | 无需实现 |
-| `redstone_torch_off` / `redstone_wall_torch_off` 的 `parent` 改写 | 改（B 类） | 可迁移 | **未实现**：旧 parent 仍存在，不导致加载失败；旧包在 39 的呈现与它在 38 一致（不回归），若要贴合 39 语义可一行改写 parent |
+| `redstone_torch_off` / `redstone_wall_torch_off` 的 `parent` 改写 | 改（B 类） | 可迁移 | **已实现**：`case 39` → `migrateUnlitRedstoneTorchParents` 只改原版命名空间的这两个精确路径，`parent` 仍是旧模板才写回并告警；作者已改写或自定义命名空间一律不动 |
 | `template_redstone_torch(_wall)` 的发光面拆分 | 改 | 等价重构 | 无需实现 |
 | 中继器/比较器发光面 | 改 | 等价重构 | 无需实现 |
 | `lang/en_us.json` 增键、`deprecated.json` 清单 | 改 | 不迁移 | 无需实现 |
 | 20 个 Java 文件 | 无资源语义 | 不适用 | 无需实现 |
 
-**结论**：本边界的迁移实现是完整的（pass-through）。没有任何资源失去消费者、没有任何引用变死、没有任何文件因不可迁移而需要删除。唯一可选的迁移是上面的 `parent` 改写，属视觉细节而非加载问题。
+**结论**：本边界没有删除对象（没有任何资源失去消费者、没有引用变死、没有不可迁移的文件），唯一的「改」是上面的 `parent` 改写，已由 `case 39` 实现。灭红石火把不迁移也能加载且不回归，迁移后才会贴合 39 的受光照语义。
 
 ## 5. 观察项
 

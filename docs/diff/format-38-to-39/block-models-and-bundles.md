@@ -42,7 +42,7 @@
 
 - 不迁移也安全：没有死引用、没有加载失败，且旧包行为与 38 相同。
 - 迁移的收益是让旧包与 39 的原版语义对齐。
-- 当前项目未实现（pass-through）。
+- 已实现：`IntermediatePackUpgrades.case 39` → `migrateUnlitRedstoneTorchParents`，用折叠路径精确比对原版命名空间的这两个文件，仅在 `parent` 仍等于旧模板时写回新模板并告警；作者已改写、parent 不同、自定义命名空间、坏 JSON 都保持原样。
 
 ## 2. 中继器与比较器：发光面重写
 

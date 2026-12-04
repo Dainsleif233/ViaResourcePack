@@ -127,6 +127,10 @@ public final class IntermediatePackUpgrades {
                 // 24w37a：7 个 core 程序定义补齐雾 uniform（FogColor/FogShape），缺声明会静默丢失雾效。
                 Shader38Upgrades.apply(workspace);
                 break;
+            case 39:
+                // 24w38a：未点亮的红石火把改用受光照的 unlit 模板。
+                migrateUnlitRedstoneTorchParents(workspace);
+                break;
             case 44:
                 moveEquipmentDefinitions(workspace);
                 ItemEntrypointUpgrade.apply(workspace);
@@ -1057,6 +1061,38 @@ public final class IntermediatePackUpgrades {
         deleteVanillaFile(workspace, 35, "textures/misc/enchanted_item_glint.png.mcmeta",
                 "this sidecar never had a main texture: the glint sheet was renamed to enchanted_glint_item/entity long "
                         + "before format 35, so the sidecar was already orphaned and vanilla deleted it; removed the dead file");
+    }
+
+    /**
+     * 24w38a 把未点亮的红石火把从亮模板拆到 template_torch_unlit(_wall)：旧 parent 仍然存在，
+     * 所以不迁移不会加载失败，但会保留 shade:false 的全亮外观。只碰原版命名空间的这两个精确路径；
+     * 作者已改写 parent 或自定义命名空间一律不动。
+     */
+    private static void migrateUnlitRedstoneTorchParents(UpgradeWorkspace workspace) throws IOException {
+        rewriteModelParent(workspace, 39, "models/block/redstone_torch_off.json",
+                "minecraft:block/template_redstone_torch", "minecraft:block/template_torch_unlit");
+        rewriteModelParent(workspace, 39, "models/block/redstone_wall_torch_off.json",
+                "minecraft:block/template_redstone_torch_wall", "minecraft:block/template_torch_wall_unlit");
+    }
+
+    /** 只改写与给定原版路径折叠相同、且 parent 仍是旧模板的模型；其余情况原样保留。 */
+    private static void rewriteModelParent(UpgradeWorkspace workspace, int format, String relative,
+            String oldParent, String newParent) throws IOException {
+        String expected = UpgradeWorkspace.fold(VANILLA + relative);
+        for (String file : workspace.files()) {
+            if (!UpgradeWorkspace.fold(file).equals(expected)) {
+                continue;
+            }
+            Map<String, Object> root = workspace.readObject(file, "Format " + format);
+            if (root == null || !oldParent.equals(root.get("parent"))) {
+                return;
+            }
+            root.put("parent", newParent);
+            workspace.writeText(file, Json.write(root));
+            warn(workspace, format, file, "the unlit torch now inherits " + newParent
+                    + "; the old template is only used by the lit model and still renders unshaded");
+            return;
+        }
     }
 
     /** 只删与给定原版路径折叠相同的那个文件；大小写不同的实际文件按真实名字删，不误伤同名子目录。 */
