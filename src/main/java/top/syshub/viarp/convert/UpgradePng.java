@@ -40,6 +40,11 @@ public final class UpgradePng {
         return read(path, (width, height) -> width % baseWidth == 0 && height == width / baseWidth * baseHeight).image;
     }
 
+    /** 读取整张图（任意尺寸），仍走统一的 PNG 结构、边数与像素上限校验。 */
+    public static BufferedImage image(Path path) throws IOException {
+        return read(path, (width, height) -> true).image;
+    }
+
     /** ImageReader 只读第零帧；先验证 PNG 文件大小、两个边长与像素乘积，再准许像素解压。 */
     private static Png read(Path path, PixelLayout layout) throws IOException {
         long length = Files.size(path);

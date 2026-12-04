@@ -36,9 +36,19 @@
 | 项 | 判定 | 理由 |
 | --- | --- | --- |
 | 19 张同字节图标 | 挪 | 目标已存在时删旧（红线 13「挪」） |
-| 3 张 horse 槽底 | 部分 | 旧文件等价于 `container/slot.png`；43 已有 `container/slot.png`（两版相同），挪过去可保住外观，但影响所有槽位；只删旧则 horse 界面少一层底纹 |
+| 3 张 horse 槽底 | 删（无可迁像素） | 旧文件与 `container/slot.png` 逐像素相同、不含图标；43 的 `HorseInventoryScreen` 自己用 `container/slot` 以 18×18 画底纹，所以删旧不丢外观 |
 | 3 张 loom 合并图 | 拆后挪 | 提取图标像素写入新路径；槽底由原版 `slot.png` 负责 |
 | `.mcmeta` 伴生 | 一并处置 | 目标已有边车则删旧边车 |
+
+### 1.4 项目落地（已实现）
+
+`case 43` 先调 `moveTexturePairs(workspace, 43, SLOT_SPRITE_MOVES_43, true)` 搬运 19 张同字节图标（含 `.mcmeta`，目标已存在则删旧），再由 `GuiSlotSpriteUpgrades.apply` 处理 6 张合并图：
+
+- 只接受 16×16 或 18×18；18×18 时取 `(1,1)` 起的 16×16 区域。
+- 槽底参照优先取包内 `container/slot.png` 的同一区域，没有才退回 `(139,139,139,255)` 纯色。
+- 与槽底逐像素相同 ⇒ 删旧图 + 告警（只有槽底，没有图标）。
+- 目标已存在 ⇒ 删旧图 + 告警（作者提前适配）。
+- 否则把与槽底不同的像素写成目标图标 + 告警（标注 best effort）。
 
 ## 2. 四个 GUI 精灵新增 `nine_slice` 边车
 
@@ -54,3 +64,5 @@
 旧包若只覆盖 PNG、不带 `.mcmeta`，会继承原版边车：九宫格按新图的尺寸/边框切，而作者的图可能是旧的 160×32 布局 ⇒ 错位，但不报错。若作者自带 `.mcmeta`，其 `gui.scaling` 字段被原样解析。
 
 **迁移判定**：部分。能在作者覆盖了 PNG 且没有边车时补 `{"gui":{"scaling":{"type":"stretch"}}}` 恢复 42 的拉伸；但 `toast/system` 在 42 是代码里的三段拼贴，stretch 只能近似，无法完全复现。
+
+**项目落地（已实现）**：`GuiSlotSpriteUpgrades.restoreStretchScaling` 对 `advancements/box_obtained`、`advancements/box_unobtained`、`toast/system`、`toast/tutorial` 四张精灵，在「包里有 PNG 且没有 `.mcmeta`」时写 `{"gui":{"scaling":{"type":"stretch"}}}` 并告警；`toast/system` 的告警额外说明 42 是三段拼贴、stretch 只是近似。作者自带 `.mcmeta` 时不覆盖。

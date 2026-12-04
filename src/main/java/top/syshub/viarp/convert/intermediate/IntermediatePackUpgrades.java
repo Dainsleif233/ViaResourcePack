@@ -1,6 +1,7 @@
 package top.syshub.viarp.convert.intermediate;
 
 import java.io.IOException;
+import java.math.BigDecimal;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.util.ArrayList;
@@ -58,6 +59,40 @@ public final class IntermediatePackUpgrades {
     private static final String[] LLAMA_DECOR_37 = {
             "black", "blue", "brown", "cyan", "gray", "green", "light_blue", "light_gray", "lime",
             "magenta", "orange", "pink", "purple", "red", "trader_llama", "white", "yellow"
+    };
+
+    /** 1.21.3(43) GUI 槽位图标统一挪到 container/slot/：旧 item/empty_* 与新图逐字节相同。 */
+    private static final String[][] SLOT_SPRITE_MOVES_43 = {
+            { "item/empty_armor_slot_boots", "gui/sprites/container/slot/boots" },
+            { "item/empty_armor_slot_chestplate", "gui/sprites/container/slot/chestplate" },
+            { "item/empty_armor_slot_helmet", "gui/sprites/container/slot/helmet" },
+            { "item/empty_armor_slot_leggings", "gui/sprites/container/slot/leggings" },
+            { "item/empty_armor_slot_shield", "gui/sprites/container/slot/shield" },
+            { "item/empty_slot_amethyst_shard", "gui/sprites/container/slot/amethyst_shard" },
+            { "item/empty_slot_axe", "gui/sprites/container/slot/axe" },
+            { "item/empty_slot_diamond", "gui/sprites/container/slot/diamond" },
+            { "item/empty_slot_emerald", "gui/sprites/container/slot/emerald" },
+            { "item/empty_slot_hoe", "gui/sprites/container/slot/hoe" },
+            { "item/empty_slot_ingot", "gui/sprites/container/slot/ingot" },
+            { "item/empty_slot_lapis_lazuli", "gui/sprites/container/slot/lapis_lazuli" },
+            { "item/empty_slot_pickaxe", "gui/sprites/container/slot/pickaxe" },
+            { "item/empty_slot_quartz", "gui/sprites/container/slot/quartz" },
+            { "item/empty_slot_redstone_dust", "gui/sprites/container/slot/redstone_dust" },
+            { "item/empty_slot_shovel", "gui/sprites/container/slot/shovel" },
+            { "item/empty_slot_smithing_template_armor_trim", "gui/sprites/container/slot/smithing_template_armor_trim" },
+            { "item/empty_slot_smithing_template_netherite_upgrade", "gui/sprites/container/slot/smithing_template_netherite_upgrade" },
+            { "item/empty_slot_sword", "gui/sprites/container/slot/sword" }
+    };
+    /** 1.21.3(43) 纹饰材质 item_model_index 整体除以 10（quartz 0.1→0.01 … amethyst 1.0→0.1），
+     *  物品模型里 trim_type 谓词的阈值必须同步缩放，否则纹饰覆写全部落空。resin(0.11) 是新材质，不补。 */
+    private static final String[] TRIM_ITEM_MODELS_43 = {
+            "chainmail_boots", "chainmail_chestplate", "chainmail_helmet", "chainmail_leggings",
+            "diamond_boots", "diamond_chestplate", "diamond_helmet", "diamond_leggings",
+            "golden_boots", "golden_chestplate", "golden_helmet", "golden_leggings",
+            "iron_boots", "iron_chestplate", "iron_helmet", "iron_leggings",
+            "leather_boots", "leather_chestplate", "leather_helmet", "leather_leggings",
+            "netherite_boots", "netherite_chestplate", "netherite_helmet", "netherite_leggings",
+            "turtle_helmet"
     };
 
     private IntermediatePackUpgrades() {
@@ -130,6 +165,13 @@ public final class IntermediatePackUpgrades {
             case 39:
                 // 24w38a：未点亮的红石火把改用受光照的 unlit 模板。
                 migrateUnlitRedstoneTorchParents(workspace);
+                break;
+            case 43:
+                // 24w44a：GUI 槽位拆成共享槽底 + 图标，Creaking Heart 改布尔状态，纹饰谓词随数据缩放。
+                moveTexturePairs(workspace, 43, SLOT_SPRITE_MOVES_43, true);
+                GuiSlotSpriteUpgrades.apply(workspace);
+                rewriteCreakingHeartProperties43(workspace);
+                scaleTrimTypePredicates43(workspace);
                 break;
             case 44:
                 moveEquipmentDefinitions(workspace);
@@ -1107,6 +1149,138 @@ public final class IntermediatePackUpgrades {
             warn(workspace, format, file, message);
             return;
         }
+    }
+
+    /** 1.21.3(43)：Creaking Heart 的 creaking 三态改成布尔 active（24w44a）。
+     *  active/dormant → true，disabled → false；变体键与 multipart 的 when 同步重写。 */
+    private static void rewriteCreakingHeartProperties43(UpgradeWorkspace workspace) throws IOException {
+        String file = VANILLA + "blockstates/creaking_heart.json";
+        if (!workspace.hasFile(file)) {
+            return;
+        }
+        Map<String, Object> root = readObject(workspace, 43, file);
+        if (root == null) {
+            return;
+        }
+        boolean changed = false;
+        Map<String, Object> variants = JsonAccess.object(root.get("variants"));
+        if (variants != null) {
+            Map<String, Object> rewritten = new LinkedHashMap<String, Object>();
+            for (Map.Entry<String, Object> variant : variants.entrySet()) {
+                String key = variant.getKey();
+                if (key.contains("creaking=")) {
+                    rewritten.put(rewriteCreakingState43(key), variant.getValue());
+                    changed = true;
+                } else {
+                    rewritten.put(key, variant.getValue());
+                }
+            }
+            if (changed) {
+                root.put("variants", rewritten);
+            }
+        }
+        if (root.get("multipart") instanceof List) {
+            for (Object value : (List<?>) root.get("multipart")) {
+                Map<String, Object> part = JsonAccess.object(value);
+                Object when = part == null ? null : part.get("when");
+                Object rewritten = rewriteCreakingWhen43(when);
+                if (part != null && rewritten != when && !rewritten.equals(when)) {
+                    part.put("when", rewritten);
+                    changed = true;
+                }
+            }
+        }
+        if (changed) {
+            workspace.writeText(file, Json.write(root));
+            warn(workspace, 43, file, "creaking=active|dormant became active=true and creaking=disabled became active=false;"
+                    + " variant keys and multipart conditions rewritten");
+        }
+    }
+
+    private static String rewriteCreakingState43(String state) {
+        List<String> parts = new ArrayList<String>();
+        for (String condition : state.split(",")) {
+            String[] pair = condition.split("=", 2);
+            if (pair.length == 2 && "creaking".equals(pair[0])) {
+                parts.add("active=" + ("disabled".equals(pair[1]) ? "false" : "true"));
+            } else {
+                parts.add(condition);
+            }
+        }
+        Collections.sort(parts);
+        StringBuilder out = new StringBuilder();
+        for (String part : parts) {
+            if (out.length() > 0) {
+                out.append(',');
+            }
+            out.append(part);
+        }
+        return out.toString();
+    }
+
+    /** when 可以是字符串、{"OR":[...]} 或 {"AND":[...]}；其它形状原样保留。 */
+    private static Object rewriteCreakingWhen43(Object when) {
+        if (when instanceof String) {
+            String state = (String) when;
+            return state.contains("creaking=") ? rewriteCreakingState43(state) : when;
+        }
+        Map<String, Object> object = JsonAccess.object(when);
+        if (object == null) {
+            return when;
+        }
+        Map<String, Object> rewritten = new LinkedHashMap<String, Object>();
+        boolean changed = false;
+        for (Map.Entry<String, Object> entry : object.entrySet()) {
+            Object value = entry.getValue();
+            if (("OR".equals(entry.getKey()) || "AND".equals(entry.getKey())) && value instanceof List) {
+                List<Object> items = new ArrayList<Object>();
+                for (Object item : (List<?>) value) {
+                    Object migrated = rewriteCreakingWhen43(item);
+                    changed |= migrated != item;
+                    items.add(migrated);
+                }
+                rewritten.put(entry.getKey(), items);
+            } else if ("creaking".equals(entry.getKey()) && value instanceof String) {
+                rewritten.put("active", "disabled".equals(value) ? "false" : "true");
+                changed = true;
+            } else {
+                rewritten.put(entry.getKey(), value);
+            }
+        }
+        return changed ? rewritten : when;
+    }
+
+    /** 1.21.3(43)：纹饰材质索引整体除以 10，物品模型 trim_type 谓词同步除以 10；其余谓词不动。 */
+    private static void scaleTrimTypePredicates43(UpgradeWorkspace workspace) throws IOException {
+        for (String name : TRIM_ITEM_MODELS_43) {
+            String file = VANILLA + "models/item/" + name + ".json";
+            if (!workspace.hasFile(file)) {
+                continue;
+            }
+            Map<String, Object> root = readObject(workspace, 43, file);
+            if (root == null || !(root.get("overrides") instanceof List)) {
+                continue;
+            }
+            int scaled = 0;
+            for (Object value : (List<?>) root.get("overrides")) {
+                Map<String, Object> override = JsonAccess.object(value);
+                Map<String, Object> predicate = override == null ? null : JsonAccess.object(override.get("predicate"));
+                Object trim = predicate == null ? null : predicate.get("trim_type");
+                if (trim instanceof Number) {
+                    predicate.put("trim_type", scaleTrimType43((Number) trim));
+                    scaled++;
+                }
+            }
+            if (scaled > 0) {
+                workspace.writeText(file, Json.write(root));
+                warn(workspace, 43, file, scaled + " trim_type predicate threshold(s) divided by 10 to match the rescaled"
+                        + " trim material item_model_index; resin is a new material and was not added");
+            }
+        }
+    }
+
+    private static Object scaleTrimType43(Number value) {
+        return Double.valueOf(new BigDecimal(value.toString()).movePointLeft(1).doubleValue());
     }
 
     private static void warn(UpgradeWorkspace workspace, int format, String file, String message) {

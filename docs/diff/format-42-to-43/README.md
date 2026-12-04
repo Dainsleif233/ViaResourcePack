@@ -12,7 +12,7 @@
 4. **25 个盔甲物品模型的 `trim_type` 谓词整体除以 10**（0.1…1.0 → 0.01…0.1）并新增 resin 0.11；根因是 data 侧 `trim_material` 的 `item_model_index` 同步除以 10（`data/minecraft/trim_material/*.json`，quartz 0.1→0.01 … amethyst 1.0→0.1，resin 新增 0.11）。
 5. 图集 `armor_trims.json` / `blocks.json` 只新增 resin 调色板置换；`lang/en_us.json` 29 增 1 删；新增的 119 个资产全部属于新内容（resin、eyeblossom、pale_oak 落叶粒子、无旧对应物的 slot 图标），按红线 12 不补齐。
 6. 其余改动文件全部是 Java 引擎重构（后处理程序加载期预编译、粒子渲染类型记录化、横幅模型拆 standing/wall + flag、行挂牌模型按 attachment 拆分、音轨信息记录化等），不改变任何资源包定义结构。
-7. **项目当前对 43 是 pass-through**：`PackFormatHistory.FORMATS` 已含 43（[PackFormatHistory.java:21](../../../src/main/java/top/syshub/viarp/convert/PackFormatHistory.java#L21)），`IntermediatePackUpgrades` 没有 `case 43`。第 1–4 项均**无迁移实现**。
+7. **项目已补齐 43 的迁移**：`IntermediatePackUpgrades` 的 `case 43` 依次执行槽位贴图搬运、合并图拆分 / stretch 边车、`creaking_heart` 属性重写、`trim_type` 谓词缩放。第 1–4 项全部有实现，边界与残留见 §4。
 
 ## 1. 版本跃迁与文件分组
 
@@ -101,16 +101,24 @@
 
 | 变更 | 能否迁移 | 如何实现 | 项目现状 |
 | --- | --- | --- | --- |
-| 19 张 `item/empty_*` 图标 | 能（无损） | 挪到 `container/slot/*`（含 `.mcmeta`）；目标已存在则删旧（红线 13） | 未实现 |
-| 3 张 horse 槽底 | 部分（粒度丢失） | 旧文件 ≡ `container/slot.png`；43 的槽底仍取该文件 ⇒ 可挪到 `container/slot.png` 保留外观但扩散到全部槽位；目标已存在则删旧 + 告警 | 未实现 |
-| 3 张 loom 合并图 | 能（拆） | 旧 = `slot.png.crop(1,1,17,17)` ⊕ 图标；提取与槽底不同的像素写入 `container/slot/{banner,dye,banner_pattern}`（原版三张可 0 像素重建） | 未实现 |
-| 4 个 `nine_slice` 边车 | 部分 | 包覆盖 PNG 且无 `.mcmeta` 时写 `{"gui":{"scaling":{"type":"stretch"}}}` 恢复 42 的拉伸语义；42 的 toast/advancement 分段拼贴无法完全复现 | 未实现 |
-| `creaking_heart` 属性 | 能 | 重写 `variants` 键与 `multipart` 的 `when`：`active`/`dormant` → `true`，`disabled` → `false` | 未实现 |
-| `trim_type` 谓词 | 能 | `overrides[].predicate.trim_type` 除以 10（保序） | 未实现 |
+| 19 张 `item/empty_*` 图标 | 能（无损） | 挪到 `container/slot/*`（含 `.mcmeta`）；目标已存在则删旧（红线 13） | 已实现：`SLOT_SPRITE_MOVES_43` + `moveTexturePairs(..., true)` |
+| 3 张 horse 槽底 | 部分（粒度丢失） | 旧文件 ≡ `container/slot.png`；43 的槽底仍取该文件 ⇒ 可挪到 `container/slot.png` 保留外观但扩散到全部槽位；目标已存在则删旧 + 告警 | 已实现（取舍见 §4.2）：只保留图标像素，纯槽底旧图直接删 |
+| 3 张 loom 合并图 | 能（拆） | 旧 = `slot.png.crop(1,1,17,17)` ⊕ 图标；提取与槽底不同的像素写入 `container/slot/{banner,dye,banner_pattern}`（原版三张可 0 像素重建） | 已实现：`GuiSlotSpriteUpgrades.splitComposite` |
+| 4 个 `nine_slice` 边车 | 部分 | 包覆盖 PNG 且无 `.mcmeta` 时写 `{"gui":{"scaling":{"type":"stretch"}}}` 恢复 42 的拉伸语义；42 的 toast/advancement 分段拼贴无法完全复现 | 已实现（部分）：`restoreStretchScaling` |
+| `creaking_heart` 属性 | 能 | 重写 `variants` 键与 `multipart` 的 `when`：`active`/`dormant` → `true`，`disabled` → `false` | 已实现：`rewriteCreakingHeartProperties43` |
+| `trim_type` 谓词 | 能 | `overrides[].predicate.trim_type` 除以 10（保序） | 已实现：`scaleTrimTypePredicates43` |
 
 ### 4.1 结论
 
-43 的资源包语义变化集中在 GUI 槽位贴图与元数据，另有两条容易漏掉的 schema 级变化（blockstate 属性、物品模型谓词）。项目当前是 pass-through，6 项都没有实现；没有一项会导致资源包加载失败，全部是「旧包仍能加载但画面静默退化」。
+43 的资源包语义变化集中在 GUI 槽位贴图与元数据，另有两条容易漏掉的 schema 级变化（blockstate 属性、物品模型谓词）。6 项均已实现；没有一项会导致资源包加载失败，未处理时的后果都是「旧包仍能加载但画面静默退化」。
+
+### 4.2 槽位合并图的拆分边界
+
+- 43 的槽底是纯色（`container/slot.png` 内部 16×16 全为 `(139,139,139,255)`），所以「旧图里与槽底不同的像素」就是图标；实现优先拿包内 `container/slot.png` 的同一区域做参照，没有才退回纯色。
+- horse 槽底本身不含图标：旧图与槽底逐像素相同就只删旧图，不把 18×18 槽底写进 `container/slot.png`（那会覆盖原版槽底、扩散到全部槽位）。
+- 目标 `container/slot/<icon>.png` 已存在 ⇒ 视为作者提前适配，只删旧图并告警（红线 13「挪」）。
+- 只认 16×16 / 18×18 两种尺寸；缩放过的合并图不猜，删旧图并告警。
+- `toast/system` 在 42 是代码里的三段拼贴，`stretch` 只能近似，无法完全复现九宫格的圆角与边框。
 
 ## 5. 观察项
 

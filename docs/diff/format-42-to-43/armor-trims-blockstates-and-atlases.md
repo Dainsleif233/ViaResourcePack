@@ -40,6 +40,8 @@
 
 能。对 `overrides[].predicate.trim_type` 做 `v / 10`（保序、幂等可判），或只映射旧的 10 个官方值。新增 resin 条目属下一条 overrides，按红线 12 不补。
 
+**项目落地（已实现）**：`scaleTrimTypePredicates43` 只处理 `TRIM_ITEM_MODELS_43` 里 25 个原版物品模型，用 `BigDecimal.movePointLeft(1)` 缩放 `trim_type`（避免 0.3/10 的二进制误差），其它谓词（含 `damage`、`custom_model_data`）原样保留；有缩放才写回并告警，告警里注明 resin 0.11 未补。
+
 ## 2. `creaking_heart` blockstate 属性改名
 
 ### 2.1 旧新对照
@@ -63,6 +65,8 @@
 ### 2.3 迁移判定
 
 能。解析 `variants` 的键（逗号分隔的 `k=v`），把 `creaking` 换成 `active`，按上表映射值，重排键序（43 是 `active,axis` 字母序）；`multipart` 的 `when` 同法处理。只碰原版命名空间精确路径 `assets/minecraft/blockstates/creaking_heart.json`。
+
+**项目落地（已实现）**：`rewriteCreakingHeartProperties43` 用 `fold` 精确比对 `assets/minecraft/blockstates/creaking_heart.json`；`variants` 键拆分重排，`multipart` 的 `when` 递归处理 `OR`/`AND` 列表与直接的 `{"creaking": value}`；`active`/`dormant` → `true`，`disabled` → `false`；有改动才写回并告警。
 
 ## 3. 图集与语言
 
