@@ -51,9 +51,12 @@ final class ItemEntrypointUpgrade {
             Object legacy = old.get("overrides");
             boolean hasOverrides = old.containsKey("overrides")
                     && (!(legacy instanceof List) || !((List<?>) legacy).isEmpty());
+            List<String> predicates = hasOverrides ? predicateNames(legacy) : Collections.<String>emptyList();
+            String predicateSuffix = predicates.isEmpty() ? "" : " [" + String.join(", ", predicates) + "]";
             if (!UpgradeWorkspace.VANILLA.equals(assetRoot)) {
                 if (hasOverrides) {
-                    warn(workspace, file, "cannot infer actual item entrypoint from custom geometry file; legacy predicate preserved, define items entrypoint manually");
+                    warn(workspace, file, "cannot infer actual item entrypoint from custom geometry file; legacy predicates"
+                            + predicateSuffix + " preserved, define items entrypoint manually");
                 }
                 continue;
             }
@@ -63,7 +66,8 @@ final class ItemEntrypointUpgrade {
             String vanillaModel = vanillaEntries.get(item);
             if (vanillaModel == null) {
                 if (hasOverrides) {
-                    warn(workspace, file, "not a verified vanilla entrypoint; may be a variant or helper model, omitting items definition");
+                    warn(workspace, file, "not a verified vanilla entrypoint; may be a variant or helper model, omitting items definition for legacy predicates"
+                            + predicateSuffix);
                 }
                 continue;
             }
@@ -72,19 +76,22 @@ final class ItemEntrypointUpgrade {
                 entry = ClassicItemPredicates.convert(item,
                         old.containsKey("overrides") ? legacy : Collections.emptyList());
                 if (entry == null) {
-                    warn(workspace, file, "only bow pulling/pull or fishing rod cast thresholds are converted; detected unsupported or ambiguous predicates, legacy model preserved");
+                    warn(workspace, file, "only bow pulling/pull or fishing rod cast thresholds are converted; detected"
+                            + predicateSuffix + ", legacy model preserved");
                     continue;
                 }
             } else {
                 if ("-".equals(vanillaModel)) {
-                    warn(workspace, file, "vanilla entrypoint for this item requires special handling (tint, condition, or special renderer); legacy model preserved, define manually if needed");
+                    warn(workspace, file, "vanilla entrypoint for this item requires special handling (tint, condition, or special renderer);"
+                            + " legacy predicates" + predicateSuffix + " map to condition/select nodes, legacy model preserved, define manually if needed");
                     continue;
                 }
                 entry = modelEntry("minecraft:item/" + item);
                 if (hasOverrides) {
                     entry = customModelDataDispatch(entry, legacy);
                     if (entry == null) {
-                        warn(workspace, file, "only single CustomModelData predicates with finite float thresholds are converted; legacy model and predicate preserved for manual adjustment");
+                        warn(workspace, file, "only single CustomModelData predicates with finite float thresholds are converted; detected"
+                                + predicateSuffix + ", legacy model and predicate preserved for manual adjustment");
                         continue;
                     }
                 }
@@ -184,6 +191,29 @@ final class ItemEntrypointUpgrade {
         float value = Float.parseFloat(number.toString());
         // 旧组件是 int，转 float 后只有正零；旧阈值比较不区分零的符号。
         return value == 0.0f ? 0.0f : value;
+    }
+
+    private static List<String> predicateNames(Object overrides) {
+        List<String> names = new ArrayList<String>();
+        if (!(overrides instanceof List)) {
+            return names;
+        }
+        for (Object entry : (List<?>) overrides) {
+            Map<String, Object> old = JsonAccess.object(entry);
+            if (old == null) {
+                continue;
+            }
+            Map<String, Object> predicates = JsonAccess.object(old.get("predicate"));
+            if (predicates == null) {
+                continue;
+            }
+            for (String name : predicates.keySet()) {
+                if (!names.contains(name)) {
+                    names.add(name);
+                }
+            }
+        }
+        return names;
     }
 
     private static void warn(UpgradeWorkspace workspace, String file, String message) {

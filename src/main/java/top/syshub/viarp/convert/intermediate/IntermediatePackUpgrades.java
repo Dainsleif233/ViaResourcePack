@@ -174,7 +174,11 @@ public final class IntermediatePackUpgrades {
                 scaleTrimTypePredicates43(workspace);
                 break;
             case 44:
+                // 24w45a：装备定义移到 equipment/，纹饰模型去 _darker 后缀，破损鞘翅资源改名，builtin/entity 父级失效。
                 moveEquipmentDefinitions(workspace);
+                renameDarkerTrimModels(workspace);
+                renameVanillaResource(workspace, 44, "broken_elytra", "elytra_broken", false);
+                stripBuiltinEntityParents(workspace);
                 ItemEntrypointUpgrade.apply(workspace);
                 warnAssets(workspace, 44, "OptiFine/CIT is not a vanilla model predicate; custom rules preserved, verify with target version mod",
                         "/optifine/cit/", "/mcpatcher/cit/", "/citresewn/cit/");
@@ -619,8 +623,36 @@ public final class IntermediatePackUpgrades {
         return namespace + "trims/entity/humanoid/" + name;
     }
 
-    private static void moveEquipmentDefinitions(UpgradeWorkspace workspace) throws IOException {
+    private static final String[] DARKER_TRIM_MODELS_44 = {
+            "diamond_boots_diamond_darker_trim", "diamond_chestplate_diamond_darker_trim",
+            "diamond_helmet_diamond_darker_trim", "diamond_leggings_diamond_darker_trim",
+            "golden_boots_gold_darker_trim", "golden_chestplate_gold_darker_trim",
+            "golden_helmet_gold_darker_trim", "golden_leggings_gold_darker_trim",
+            "iron_boots_iron_darker_trim", "iron_chestplate_iron_darker_trim",
+            "iron_helmet_iron_darker_trim", "iron_leggings_iron_darker_trim",
+            "netherite_boots_netherite_darker_trim", "netherite_chestplate_netherite_darker_trim",
+            "netherite_helmet_netherite_darker_trim", "netherite_leggings_netherite_darker_trim"
+    };
+
+    /** 24w45a：16 个原版纹饰物品模型去掉 _darker 后缀（如 iron_boots_iron_darker_trim → iron_boots_iron_trim），
+     *  新 items 定义的 select 分支只引用无后缀名；旧模型整体改名并同步 overrides 引用。 */
+    private static void renameDarkerTrimModels(UpgradeWorkspace workspace) throws IOException {
+        Map<String, String> names = new LinkedHashMap<String, String>();
+        for (String model : DARKER_TRIM_MODELS_44) {
+            names.put("item/" + model, "item/" + model.replace("_darker_trim", "_trim"));
+        }
+        Set<String> occupied = occupiedFiles(workspace);
         Map<String, String> moves = new LinkedHashMap<String, String>();
+        for (Map.Entry<String, String> name : names.entrySet()) {
+            planFile(workspace, occupied, moves, 44, VANILLA + "models/" + name.getKey() + ".json",
+                    VANILLA + "models/" + name.getValue() + ".json");
+        }
+        workspace.moveFiles(moves);
+        rewriteModelReferences(workspace, 44, names, Collections.<String, String>emptyMap());
+    }
+
+    private static void moveEquipmentDefinitions(UpgradeWorkspace workspace) throws IOException {
+        Set<String> occupied = occupiedFiles(workspace);
         for (String file : workspace.files()) {
             String relative = MigrationTables.assetPath(file);
             if (relative == null || !relative.startsWith("models/equipment/") || !relative.endsWith(".json")) {
@@ -640,9 +672,36 @@ public final class IntermediatePackUpgrades {
                 continue;
             }
             String assetRoot = file.substring(0, file.length() - relative.length());
-            moves.put(file, assetRoot + relative.substring("models/".length()));
+            String destination = assetRoot + relative.substring("models/".length());
+            if (occupied(workspace, occupied, destination)) {
+                // 红线 13「挪」：目标处已有作者适配过的现代定义，旧文件不再被读取，删旧保新。
+                warn(workspace, 44, file, "modern equipment definition already exists at " + destination
+                        + "; obsolete source removed");
+                workspace.deleteFile(file);
+                continue;
+            }
+            workspace.moveFiles(Collections.singletonMap(file, destination));
+            occupied.add(UpgradeWorkspace.fold(destination));
         }
-        workspace.moveFiles(moves);
+    }
+
+    /** 24w45a：builtin/entity 不再是可解析的模型，物品改由 items 定义里的 special 渲染器绘制。
+     *  父模型只承担 display 变换与 particle，去掉失效父级即可保留作者写下的其余字段。 */
+    private static void stripBuiltinEntityParents(UpgradeWorkspace workspace) throws IOException {
+        for (String file : workspace.files()) {
+            String relative = MigrationTables.assetPath(file);
+            if (relative == null || !relative.startsWith("models/item/") || !relative.endsWith(".json")) {
+                continue;
+            }
+            Map<String, Object> root = readObject(workspace, 44, file);
+            if (root == null || !"builtin/entity".equals(root.get("parent"))) {
+                continue;
+            }
+            root.remove("parent");
+            workspace.writeText(file, Json.write(root));
+            warn(workspace, 44, file, "builtin/entity is no longer a model in format 44; removed the parent so the"
+                    + " item's special renderer draws it and this model keeps its display transforms");
+        }
     }
 
     private static boolean compatibleEquipmentLayers(Map<String, Object> layers) {
