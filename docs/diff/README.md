@@ -38,33 +38,6 @@
 | `34 → 35` | `refer/diff/34-35.patch` | [format-34-to-35/README.md](format-34-to-35/README.md) | 已建立 |
 | `35 → 36` | `refer/diff/35-36.patch` | [format-35-to-36/README.md](format-35-to-36/README.md) | 已建立 |
 | `36 → 37` | `refer/diff/36-37.patch` | [format-36-to-37/README.md](format-36-to-37/README.md) | 已建立 |
-| `37 → 38` | `refer/diff/37-38.patch` | [format-37-to-38/README.md](format-37-to-38/README.md) | 已建立 |
-| `38 → 39` | `refer/diff/38-39.patch` | [format-38-to-39/README.md](format-38-to-39/README.md) | 已建立 |
-| `39 → 40` | `refer/diff/39-40.patch` | [format-39-to-40/README.md](format-39-to-40/README.md) | 已建立 |
-| `40 → 41` | `refer/diff/40-41.patch` | [format-40-to-41/README.md](format-40-to-41/README.md) | 已建立 |
-| `41 → 42` | `refer/diff/41-42.patch` | [format-41-to-42/README.md](format-41-to-42/README.md) | 已建立 |
-| `42 → 43` | `refer/diff/42-43.patch` | [format-42-to-43/README.md](format-42-to-43/README.md) | 已建立 |
-| `43 → 44` | `refer/diff/43-44.patch` | [format-43-to-44/README.md](format-43-to-44/README.md) | 已建立 |
-| `44 → 45` | `refer/diff/44-45.patch` | [format-44-to-45/README.md](format-44-to-45/README.md) | 已建立 |
-| `45 → 46` | `refer/diff/45-46.patch` | [format-45-to-46/README.md](format-45-to-46/README.md) | 已建立 |
-| `46 → 47` | `refer/diff/46-47.patch` | [format-46-to-47/README.md](format-46-to-47/README.md) | 已建立 |
-| `47 → 48` | `refer/diff/47-48.patch` | [format-47-to-48/README.md](format-47-to-48/README.md) | 已建立 |
-| `48 → 49` | `refer/diff/48-49.patch` | [format-48-to-49/README.md](format-48-to-49/README.md) | 已建立 |
-| `49 → 50` | `refer/diff/49-50.patch` | [format-49-to-50/README.md](format-49-to-50/README.md) | 已建立 |
-| `50 → 51` | `refer/diff/50-51.patch` | [format-50-to-51/README.md](format-50-to-51/README.md) | 已建立 |
-| `51 → 52` | `refer/diff/51-52.patch` | [format-51-to-52/README.md](format-51-to-52/README.md) | 已建立 |
-| `52 → 53` | `refer/diff/52-53.patch` | [format-52-to-53/README.md](format-52-to-53/README.md) | 已建立 |
-| `53 → 54` | `refer/diff/53-54.patch` | [format-53-to-54/README.md](format-53-to-54/README.md) | 已建立 |
-| `54 → 55` | `refer/diff/54-55.patch` | [format-54-to-55/README.md](format-54-to-55/README.md) | 已建立 |
-| `55 → 56` | `refer/diff/55-56.patch` | [format-55-to-56/README.md](format-55-to-56/README.md) | 已建立 |
-| `56 → 57` | `refer/diff/56-57.patch` | [format-56-to-57/README.md](format-56-to-57/README.md) | 已建立 |
-| `57 → 58` | `refer/diff/57-58.patch` | [format-57-to-58/README.md](format-57-to-58/README.md) | 已建立 |
-| `58 → 59` | `refer/diff/58-59.patch` | [format-58-to-59/README.md](format-58-to-59/README.md) | 已建立 |
-| `59 → 60` | `refer/diff/59-60.patch` | [format-59-to-60/README.md](format-59-to-60/README.md) | 已建立 |
-| `60 → 61` | `refer/diff/60-61.patch` | [format-60-to-61/README.md](format-60-to-61/README.md) | 已建立 |
-| `61 → 62` | `refer/diff/61-62.patch` | [format-61-to-62/README.md](format-61-to-62/README.md) | 已建立 |
-| `62 → 63` | `refer/diff/62-63.patch` | [format-62-to-63/README.md](format-62-to-63/README.md) | 已建立 |
-| `63 → 64` | `refer/diff/63-64.patch` | [format-63-to-64/README.md](format-63-to-64/README.md) | 已建立 |
 
 ## 阅读约定
 
