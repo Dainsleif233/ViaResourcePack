@@ -183,6 +183,11 @@ public final class IntermediatePackUpgrades {
                 warnAssets(workspace, 44, "OptiFine/CIT is not a vanilla model predicate; custom rules preserved, verify with target version mod",
                         "/optifine/cit/", "/mcpatcher/cit/", "/citresewn/cit/");
                 break;
+            case 45:
+                // 24w46a：.mcmeta 元数据改严格 Codec（坏字段从忽略变成整次重载失败），物品模型删 xmas/shift_down 属性。
+                Metadata45Upgrades.apply(workspace);
+                ItemModel45Upgrades.apply(workspace);
+                break;
             case 47:
                 // 25w02a (9d861cd57)：布尔 active 首次拆为三态，awake 的材质/模型有已知新 ID。
                 migrateCreakingHeart(workspace);
