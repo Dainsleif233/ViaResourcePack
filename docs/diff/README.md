@@ -42,6 +42,7 @@
 | `38 → 39` | `refer/diff/38-39.patch` | [format-38-to-39/README.md](format-38-to-39/README.md) | 已建立 |
 | `39 → 40` | `refer/diff/39-40.patch` | [format-39-to-40/README.md](format-39-to-40/README.md) | 已建立 |
 | `40 → 41` | `refer/diff/40-41.patch` | [format-40-to-41/README.md](format-40-to-41/README.md) | 已建立 |
+| `41 → 42` | `refer/diff/41-42.patch` | [format-41-to-42/README.md](format-41-to-42/README.md) | 已建立 |
 
 ## 阅读约定
 
