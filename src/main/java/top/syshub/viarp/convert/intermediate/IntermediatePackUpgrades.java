@@ -111,9 +111,8 @@ public final class IntermediatePackUpgrades {
                 removeRetiredBundleAndGlint35(workspace);
                 break;
             case 36:
-                OldPostEffectUpgrades.apply(workspace);
-                warnAssets(workspace, 36, "shader program and include structure changed; remaining files preserved, manual review required",
-                        "/shaders/");
+                // 24w34a：核心程序 id 命名空间化并把 25 套合并成共享程序、后处理链搬到 post_effect/、stage 配置改放 shaders/post/。
+                Shader36Upgrades.apply(workspace);
                 break;
             case 37:
                 moveEquipmentTextures(workspace);

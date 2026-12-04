@@ -159,7 +159,7 @@
 
 ### 4.4 新增（4 个 stem / 8 个文件）
 
-`shaders/core/{entity,glint,gui,terrain}.{vsh,fsh}`。
+`shaders/core/{entity,glint,gui,terrain}.{vsh,fsh}`。**原版新增内容，按红线 12 不补齐**：旧包不可能有这 8 个文件，项目不创建它们，也不为它们合成 GLSL；作者的 `core/*.json` 只需被改指到这几个共享程序并由 `mergeDefines` 补 `defines`（§8 的 ②）。
 
 ## 5. 旧 `shaders/program/*.json` → 新 `shaders/post/*.json`（9 条）
 
@@ -200,7 +200,7 @@
 | `blur` | 链（6 pass） | **不存在**（已删） | `post_effect/blur.json` | 留下一份解析失败的 stage 配置，只打一条 error，**无害** |
 | `creeper` | 链（2 pass） | **不存在**（已删） | `post_effect/creeper.json` | 同上，**无害** |
 | `entity_outline` | 链（4 pass） | stage 配置（`sobel` + `entity_sobel`） | `post_effect/entity_outline.json` | 顶掉原版 stage 配置 ⇒ `post/entity_outline` 程序缺失 ⇒ 轮廓链加载失败（`entity_outline` 效果静默失效） |
-| `invert` | 链（2 pass） | stage 配置（`blit` + `invert`） | `post_effect/invert.json` | 同上；项目已用 `OldPostEffectUpgrades` 把它搬走 |
+| `invert` | 链（2 pass） | stage 配置（`blit` + `invert`） | `post_effect/invert.json` | 同上；项目已用 `migratePostChains` 把它搬走 |
 | `spider` | 链（10 pass） | stage 配置（`rotscale` + `spiderclip`） | `post_effect/spider.json` | 同上 ⇒ 蜘蛛视角效果失效 |
 | `transparency` | 链（2 pass） | stage 配置（`screenquad` + `transparency`） | `post_effect/transparency.json` | 同上；单包 + Fabulous 时走 `emergencySaveAndCrash` |
 
@@ -208,21 +208,23 @@
 
 ## 8. 迁移判定与代码落点
 
-| # | 变更 | 判定 | 应做什么 | 落点 |
+| # | 变更 | 判定 | 项目实现 | 落点 |
 | :--- | :--- | :--- | :--- | :--- |
-| ① | `invert` 链搬家 + `name`→`program` | **已实现** | 已有：结构严格等于原版才搬、否则保留 + warn | [OldPostEffectUpgrades.java:37](../../../src/main/java/top/syshub/viarp/convert/intermediate/OldPostEffectUpgrades.java#L37) |
-| ② | `entity_outline`/`spider`/`transparency` 三条链的同名冲突 | **缺口** | 与 ① 同构搬到 `post_effect/`（让旧路径空出来）；不能保证等价时报错并点名 | 同文件新增分支 |
-| ③ | `core/*.json` 的 `vertex`/`fragment` 加命名空间 | **缺口（会崩重载）** | 裸名 ⇒ `minecraft:core/<该名>`；被合并 stem 需 ④ 的处理 | `IntermediatePackUpgrades` `case 36` |
-| ④ | 25 个 stem 的阶段文件被删 | **缺口（不可自动等价）** | 只点名告警：该 stem 已合并进 `core/<family>`，你的 `.vsh`/`.fsh` 不再被编译 | 同 ③ |
-| ⑤ | `shaders/program/**` 失去消费者 | **零影响 / pass-through 可接受** | 保留即可（仍会被读入并注册，但不崩、不误伤） | 不改 |
-| ⑥ | `#moj_import` 加命名空间 | **pass-through 正确** | 不改（裸名等价） | 不改 |
-| ⑦ | `shaders/include/*.glsl` 未变 | **pass-through 正确** | 不改 | 不改 |
+| ① | `core/*.json` 的 `vertex`/`fragment` 加命名空间 | **已实现（会崩重载）** | 裸名 ⇒ `minecraft:core/<stem>`；已是资源位置则保持 | [rewriteCoreProgramIds:84](../../../src/main/java/top/syshub/viarp/convert/intermediate/Shader36Upgrades.java#L84) |
+| ② | 25 个 stem 合并进 4 个共享程序 + 14 个 JSON 的 `defines` | **已实现** | stem 命中合并表 ⇒ 重定向到 `minecraft:core/<family>` 并由 `mergeDefines` 补 `ALPHA_CUTOUT`/`flags`（作者已声明的不覆盖） | 同 ①，`mergeDefines` |
+| ③ | 六条链 `shaders/post/*.json` → `post_effect/*.json` + `name`→`program` | **已实现** | 六条全覆盖；pass 的 `name` 原位换成 `program: "<ns>:post/<stem>"`，其余字段不动 | [migratePostChains:135](../../../src/main/java/top/syshub/viarp/convert/intermediate/Shader36Upgrades.java#L135) |
+| ④ | `entity_outline`/`spider`/`transparency` 等同名冲突 | **已实现** | 目标空闲 ⇒ `moveFiles` 搬走；目标被占 ⇒ 删旧文件 + 具名告警点名被抢的 `minecraft:post/<stem>` | 同 ③ |
+| ⑤ | `shaders/program/**` 失去消费者、路径被原版重新占用 | **已实现** | 整体搬到 `shaders/post/`（14 个字节相同），冲突则删 + 告警 | [moveProgramDirectory:184](../../../src/main/java/top/syshub/viarp/convert/intermediate/Shader36Upgrades.java#L184) |
+| ⑥ | `shaders/post/*.json` 的 stage 配置换形态 | **已实现** | `vertex`/`fragment` 加 `minecraft:post/` 前缀、删 `attributes`、删 `blend`（`entity_outline_box_blur` 例外） | [rewriteStageProgramIds:221](../../../src/main/java/top/syshub/viarp/convert/intermediate/Shader36Upgrades.java#L221) |
+| ⑦ | 两个 core 定义整体消失 | **已实现** | `rendertype_entity_glint_direct`、`rendertype_entity_translucent_cull` 的 `.json`/`.vsh`/`.fsh` 全删 + 告警 | [deleteRetiredCoreDefinitions:415](../../../src/main/java/top/syshub/viarp/convert/intermediate/Shader36Upgrades.java#L415) |
+| ⑧ | 27 个 stem 的阶段文件被删 | **已实现** | 按引用闭包反推：全包 `shaders/**/*.json` 引用到的阶段文件才留，其余删；命中合并表的点名 `core/<family>` | [deleteDeadCoreStages:432](../../../src/main/java/top/syshub/viarp/convert/intermediate/Shader36Upgrades.java#L432) |
+| ⑨ | `#moj_import` 加命名空间 | **pass-through 正确** | 不改（裸名等价），且不再为此发任何告警 | 不改 |
 
-### 8.1 为什么 ③ 不能只做前缀补全
+### 8.1 为什么「只补前缀」不够，必须重定向到共享程序
 
 补前缀只对 §2.1 的「28 条同 stem」成立。对 25 条「→ 通用程序」，即使把作者的 `rendertype_cutout.json` 改成 `minecraft:core/rendertype_cutout`，`Type.idConverter().idToFile` 仍会去找 `shaders/core/rendertype_cutout.vsh` —— 而该文件在 34a 已删除，`preloadShader` 的 `getResourceOrThrow` 直接失败，`apply()` 汇总后 `throw new RuntimeException("Failed to load required shader programs: ...")`（[补丁 :5861](../../../refer/diff/35-36.patch#L5861)），**重载崩**。
 
-正确形态是把 JSON 重定向到通用程序并补 `defines`：
+必须把 JSON 重定向到共享程序并补 `defines`：
 
 ```json
 {
@@ -234,8 +236,20 @@
 }
 ```
 
-但这一步同时要决定 `defines` 的全部取值，而作者的自定义 GLSL 可能依赖旧程序的 uniform 集合 —— 属「能加载、画面可能错」的语义迁移，超出机制化改写范围。
+这一步之所以能自动化，是因为 `defines` 的取值**由目标版本自己给出**：24w34a 的 55 个 core JSON 就是「共享程序 + 这组 defines」的写法，逐键复核 55/55 一致（`ALPHA_CUTOUT` 取原版阈值：`rendertype_cutout` 0.1、`rendertype_cutout_mipped` **0.5**；`flags` 取原版集合）。`mergeDefines` 只在作者未声明该键时补，作者自己写的一律保留。
 
-### 8.2 为什么 ② 必须「搬走」而不是「复制」
+至于作者的自定义 GLSL：**只覆写 `.json` 的情形**改完就能正确加载并生效（`.json` 里的 `samplers`/`uniforms` 原样保留，多余的 uniform 会被 `glGetUniformLocation` 返回 -1 静默跳过）；**同时覆写 `.vsh`/`.fsh` 的情形**，那些阶段文件在 36 没有任何程序会编译（共享程序只加载 `core/entity` 等自己那对），由 §8.3 的死文件分支删除并点名告知。两个分支都不产生「能加载、画面错」的中间态。
 
-`invert` 的现有实现用 `workspace.moveFiles(OLD_INVERT → NEW_INVERT)`（[OldPostEffectUpgrades.java:113](../../../src/main/java/top/syshub/viarp/convert/intermediate/OldPostEffectUpgrades.java#L113)）。若改成复制，旧路径仍在 ⇒ 按 §7 仍然遮蔽原版 stage 配置 ⇒ 等于没修。同理 `spider`/`transparency` 也必须搬或删，不能只写新文件。
+### 8.2 为什么 ③④ 必须「搬走」而不是「复制」
+
+`migratePostChains` 用 `workspace.moveFiles(OLD → NEW)` 再写回（[Shader36Upgrades.java:135](../../../src/main/java/top/syshub/viarp/convert/intermediate/Shader36Upgrades.java#L135)）。若改成复制，旧路径仍在 ⇒ 按 §7 仍然遮蔽原版 stage 配置 ⇒ 等于没修。同理 `spider`/`transparency` 也必须搬或删，不能只写新文件。
+
+这条口径取代了 34→35 遗留的 `OldPostEffectUpgrades`（219 行，只处理 `invert`，其余六条靠一条覆盖 `/shaders/` 的泛化告警）。旧实现有七个「宁可保留」的拒绝条件（`pack.mcmeta` 带 `filter`、目标被占、依赖被覆写、结构不等于原版……），任一命中就退化成「保留原文件 + warn」，而这七种情形里的每一种都必然导致遮蔽。**结构本就不需要校验**：六条链的 `targets`/`inputs`/`output`/`uniforms` 在 35 与 36 逐字段相等，唯一变化是 pass 的键名。
+
+### 8.3 为什么死文件判据是「引用闭包」而不是「stem 名单」
+
+34a 删了 27 个 stem 的阶段文件（25 个被合并 + 2 个整体退役），但**只加命名空间的 30 个 stem 里也有 3 个被删**：`lightmap.vsh`（它的 `lightmap.json` 把 vertex 指向 `blit_screen`）、`rendertype_end_gateway.vsh` / `.fsh`（它的 JSON 两字段都写着 `rendertype_end_portal`，35 里就是这个形态）。按「stem 是否在合并表」判死活会漏掉这 3 个 —— 它们会被判活并保留，而新程序根本不加载它们。
+
+`deleteDeadCoreStages` 因此先扫**全包**（不只 `assets/minecraft/`，因为作者可以在自己的命名空间里定义 core 程序）所有 `shaders/**/*.json`，收集 `vertex`/`fragment`/`passes[].program` 引用到的阶段文件名，再把 `shaders/core/` 下没被任何引用命中的 `.vsh`/`.fsh` 删除。命中合并表时告警文案点名 `minecraft:core/<family>`（告诉作者「你的 cutout 片元现在归 terrain 管」），否则说明该程序已退役。
+
+这个判据偏保守：作者若在 JSON 里引用了别的名字（`vertex: "minecraft:core/xxx"`），那个 `.vsh` 会被判活并保留 —— 保守方向安全（留着最多不生效，误删会让能用的覆写消失）。

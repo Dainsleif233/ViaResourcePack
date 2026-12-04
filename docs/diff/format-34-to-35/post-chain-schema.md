@@ -97,7 +97,7 @@
 | 节点 | 形态 |
 | :--- | :--- |
 | **35（本文）** | 目录仍 `shaders/post/*.json`；pass 键 `name/inputs/output/uniforms`；`targets` 值 `{}` 或 `{width,height}` |
-| 36 | 目录迁到 `post_effect/`；按旧链判定做等价改写（见 [OldPostEffectUpgrades](../../../src/main/java/top/syshub/viarp/convert/intermediate/OldPostEffectUpgrades.java)） |
+| 36 | 目录迁到 `post_effect/`；pass 的 `name` 原位换成 `program`（见 [Shader36Upgrades](../../../src/main/java/top/syshub/viarp/convert/intermediate/Shader36Upgrades.java#L135)） |
 | 52 | 字段再改为独立 `vertex_shader`/`fragment_shader` |
 | 26.4（现网） | `POST_CHAIN_ID_CONVERTER = FileToIdConverter.json("post_effect")`；`targets` 值增加 `persistent`/`clear_color`；`Pass` 不再有 `name`，改 `vertex_shader`/`fragment_shader` |
 
