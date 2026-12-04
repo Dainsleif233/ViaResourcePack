@@ -38,6 +38,7 @@
 | `34 → 35` | `refer/diff/34-35.patch` | [format-34-to-35/README.md](format-34-to-35/README.md) | 已建立 |
 | `35 → 36` | `refer/diff/35-36.patch` | [format-35-to-36/README.md](format-35-to-36/README.md) | 已建立 |
 | `36 → 37` | `refer/diff/36-37.patch` | [format-36-to-37/README.md](format-36-to-37/README.md) | 已建立 |
+| `37 → 38` | `refer/diff/37-38.patch` | [format-37-to-38/README.md](format-37-to-38/README.md) | 已建立 |
 
 ## 阅读约定
 
