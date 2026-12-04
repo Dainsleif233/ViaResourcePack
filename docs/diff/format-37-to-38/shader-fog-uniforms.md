@@ -63,9 +63,10 @@ float fog_distance(vec3 pos, int shape)
 - 做法：若 JSON 的 `uniforms` 数组里已有同名条目，保留作者的值；缺失时追加原版默认条目。不新建文件，不改写 `vertex` / `fragment` / `samplers` / `defines`。
 - 边界情况：文件不存在 → 跳过；JSON 解析失败 → 沿用现有 `readObject` 的告警并保留原文；`uniforms` 缺失或不是数组 → 告警并保留（这种 JSON 本来也无法被 `ShaderInstance` 正常消费）。
 - 为什么是「改」而不是「增」：这是旧包**已经存在**的文件在新版本中的定义内容变化，不是新版本新增的资源。
+- 项目实现：`IntermediatePackUpgrades` 的 `case 38` → `Shader38Upgrades`（只匹配这 7 个路径；缺则追加、有则保留；写回时告警）。
 
-## 6. 验证建议
+## 6. 验证（已实现）
 
-- 单测：7 个文件缺声明 → 追加且原有条目顺序与值不变；已有 `FogColor` 的自定义值不被覆盖；自定义命名空间同名文件不动；坏 JSON 保留并告警；`uniforms` 缺失时告警。
+- 单测：[IntermediateFormat38UpgradeTest.java](../../../src/test/java/top/syshub/viarp/convert/IntermediateFormat38UpgradeTest.java) 的 7 个用例：缺声明时追加且原有条目顺序与值不变；作者已有的 `FogColor` 自定义值不被覆盖；自定义命名空间同名文件不动；坏 JSON 保留并告警；`uniforms` 缺失或非数组时告警。
 - 端到端：把 24w36a 的原版 7 个 JSON 放进测试包升级到 38，与 24w37a JAR 的同名文件逐字段比对。
 

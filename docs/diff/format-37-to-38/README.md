@@ -2,7 +2,7 @@
 
 本文档基于反混淆源码补丁 [refer/diff/37-38.patch](../../../refer/diff/37-38.patch)（**59 个客户端类文件**：56 改 + 3 新增 + 0 删除，共 **3432 行** diff、**227** 个 hunk、**+759 / −539**），结合 `24w36a` / `24w37a` 两个官方客户端 JAR 的 `version.json`、JAR 内 `assets/` 条目全量 CRC 比对、`javap` 字节码核对与 26.4 源码，梳理资源包格式从 **Format 37**（`24w36a`）跃迁至 **Format 38**（`24w37a` 起）的客户端源码与资产变化，并对照 `ViaResourcePack` 当前实现评估迁移完整性。
 
-*注：版本跃迁以补丁内 `ReportEnvironment.java` 的上报版本串 `"24w36a"` → `"24w37a"` 为锚点确认（[补丁 :2095-2096](../../../refer/diff/37-38.patch#L2095-L2096)）；两个 JAR 内 `version.json` 的 `pack_version` 分别为 `{resource 37, data 52}` 与 `{resource 38, data 53}`（`world_version` `4063` → `4065`）。Format 38 的首发快照就是 24w37a。*
+*注：版本跃迁以补丁内 `ReportEnvironment.java` 的上报版本串 @"24w36a"@ → @"24w37a"@ 为锚点确认（[补丁 :2095-2096](../../../refer/diff/37-38.patch#L2095-L2096)）；两个 JAR 内 `version.json` 的 `pack_version` 分别为 `{resource 37, data 52}` 与 `{resource 38, data 53}`（`world_version` `4063` → `4065`）。Format 38 的首发快照就是 24w37a。*
 
 **核心结论**
 
@@ -11,7 +11,7 @@
 3. **`include/fog.glsl` 两版逐字节相同**，`linear_fog` / `linear_fog_fade` / `fog_distance` 三个函数一字未改；`shaders/core` 的 JSON 总数 55 → 55。变化只在 7 个 JSON 的 uniform 声明。
 4. **其余资产变化都不是定义变更**：新增 8 个 GUI 精灵（`container/slot_highlight_{back,front}` 与 `container/bundle/slot_highlight_{back,front}`，均 24×24、`nine_slice` border 4）属红线 12 的新内容；`models/block/template_torch.json` 与 `template_redstone_torch.json` 只是给 `down` 面补 `cullface`（视觉等价）；`models/equipment/{chainmail,netherite}.json` 是原版数据修正（`chain` → `chainmail`、`diamond` → `netherite`）；`lang/en_us.json` 只有 3 处值修改，键数 6880 → 6880。
 5. **59 个文件的其余部分全部是 Java 内部重构**：Profiler 静态化、Tracy 集成、执行器命名、世界创建 cookie、模型与图层、GUI/tooltip、reload 监听器签名。它们不改变任何资源包内文件的定义或消费者。
-6. **项目实现**：`PackFormatHistory` 已含 38，[IntermediatePackUpgrades](../../../src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java#L119-L125) 有 `case 36` / `case 37`、**没有 `case 38`** ⇒ pass-through。除第 1 条着色器 uniform 缺口外，其余「不迁移」的判定都是正确行为（见 §4）。
+6. **项目实现**：`PackFormatHistory` 已含 38，[IntermediatePackUpgrades](../../../src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java#L126-L129) 的 `case 38` 调用 `Shader38Upgrades` 补齐这 7 个程序的雾 uniform；其余「不迁移」的判定都是正确行为（见 §4）。
 
 ---
 
@@ -45,8 +45,8 @@
 
 | 类别 | 条目 | 说明 |
 | :--- | :--- | :--- |
-| 新增 8 | `textures/gui/sprites/container/slot_highlight_{back,front}.png` + 各自 `.mcmeta` | 槽位高亮（§2.2） |
-| 新增 8 | `textures/gui/sprites/container/bundle/slot_highlight_{back,front}.png` + 各自 `.mcmeta` | 收纳袋 tooltip 高亮（§2.2） |
+| 新增 4 | `textures/gui/sprites/container/slot_highlight_{back,front}.png` + 各自 `.mcmeta` | 槽位高亮（§2.2） |
+| 新增 4 | `textures/gui/sprites/container/bundle/slot_highlight_{back,front}.png` + 各自 `.mcmeta` | 收纳袋 tooltip 高亮（§2.2） |
 | 删除 0 | — | 无死文件 |
 | 变更 1 | `lang/en_us.json` | 3 处值修改，键数不变（§2.5） |
 | 变更 2 | `models/block/template_torch.json`、`template_redstone_torch.json` | `down` 面补 `cullface`（§2.3） |
@@ -98,4 +98,64 @@
 
 26.4 的解析是 EquipmentClientInfo.java:160 的 `textureId.withPath(path -> "textures/entity/equipment/" + type.getSerializedName() + "/" + path + ".png")`：旧值 `chain` 指向不存在的 `humanoid/chain.png`，`diamond` 指向的是钻石甲贴图。
 
-**判定：不需迁移。** 理由有三：①这是原版**数据修正**，不是定义（路径/字段/Schema）变更；②`chain` / `diamond` 是合法的任意贴图 id，作者可能自建了同名贴图，自动改写会破坏其设计；③旧值本来就不是「能在旧版正常运行」的内容，不满足迁移前提。37 
+**判定：不需迁移。** 理由有三：①这是原版**数据修正**，不是定义（路径/字段/Schema）变更；②`chain` / `diamond` 是合法的任意贴图 id，作者可能自建了同名贴图，自动改写会破坏其设计；③旧值本来就不是「能在旧版正常运行」的内容，不满足迁移前提。37 边界文档 §2.1 已把这条列为「不能机械照抄当期原版数据」的反例。
+
+### 2.5 B 类：语言文件
+
+`lang/en_us.json` 6880 → 6880 键，仅 3 处值修改：`container.beehive.bees` / `container.beehive.honey` 的 `%s/%s` → `%s / %s`、`gamerule.minecartMaxSpeed.description` 加句号、`options.rotateWithMinecart.tooltip` 措辞。
+
+**判定：不需迁移。** 没有键增删，旧包的语言覆写仍然命中。
+
+### 2.6 无资源语义：Java 内部重构
+
+| 主题 | 涉及文件 | 说明 |
+| :--- | :--- | :--- |
+| Profiler 静态化 | `Minecraft`、`GameRenderer`、`LevelRenderer`、`LightTexture`、`SectionOcclusionGraph`、`GpuWarnlistManager`、`ParticleEngine`、`SoundManager` 等 | `minecraft.getProfiler()` → `Profiler.get()`，push/pop → `Zone` try-with-resources |
+| Tracy 集成 | `Main`、`Minecraft`、`GameConfig` | 新增 `--tracy` / `--tracyNoImages` 与 `TracyFrameCapture` |
+| 执行器命名 | `Minecraft`、`SkinManager`、`HttpTexture`、`SectionRenderDispatcher` | `resourceLoad`、`unpackSkinTextures`、`downloadTexture` |
+| 世界创建 | `CreateWorldScreen`、`WorldCreationContext`、`PresetEditor`、`WorldCreationUiState`、`WorldOpenFlows` + 3 个新文件 | `DataPackReloadCookie` record、`InitialWorldCreationOptions` record、`WorldCreationContextMapper` 接口 |
+| 模型与图层 | `HumanoidModel`、`PlayerModel`、`PlayerCapeModel`、`ModelPart`、`HumanoidArmorLayer`、`HorseArmorLayer`、`CapeLayer`、`Deadmau5EarsLayer`、`PlayerRenderer`、`PlayerRenderState` | `copyPropertiesTo` 取代 `setupAnim`；披风几何微调；马甲 `RenderType` 换为 `entityCutoutNoCull` |
+| GUI / tooltip | `Gui`、`GuiGraphics`、`BundleMouseActions`、`ItemSlotMouseAction`、`AbstractContainerScreen`、`CreativeModeInventoryScreen`、`ClientBundleTooltip`、`TooltipRenderUtil` 等 | `renderTooltip` 新增 `TOOLTIP_STYLE` 参数；`MARGIN` 8 → 9；槽位高亮改用精灵 |
+| 物品 / 组件 | `ItemRenderer`、`ItemFrameRenderer`、`ItemInHandRenderer`、`ClientPacketListener`、`LocalPlayer`、`BookEditScreen` | `Items.FILLED_MAP` → `DataComponents.MAP_ID` 等 |
+| reload 监听器 | `TextureAtlasHolder`、`ModelManager`、`TextureManager`、`FontManager`、`ParticleEngine` | `PreparableReloadListener` 去掉 `ProfilerFiller` 参数 |
+
+**判定：pass-through。** 这些都不改变资源包内文件的定义、路径或消费者。
+
+---
+
+## 3. 子文档索引
+
+| 子文档 | 内容 |
+| :--- | :--- |
+| [shader-fog-uniforms.md](shader-fog-uniforms.md) | 7 个 core JSON 的 `FogColor`/`FogShape` 追加、stage 读取矩阵、缺失时的运行时行为、迁移设计与测试 |
+| [assets-and-java-refactors.md](assets-and-java-refactors.md) | 8 个新 GUI 精灵、火把模板、装备模型、语言文件与 Java 侧变更分组 |
+
+---
+
+## 4. 迁移实现对比
+
+| 变更 | 分类 | 判定 | 项目实现 |
+| :--- | :--- | :--- | :--- |
+| 7 个 `shaders/core/*.json` 补 `FogColor`/`FogShape` | B 类 | 需迁移（改） | 已实现：`case 38` → `Shader38Upgrades` |
+| 8 个 GUI 精灵 | 新内容 | 不处理（红线 12） | 完整（不创建） |
+| 火把模板 `cullface` | B 类 | 不需迁移 | 完整 |
+| 装备模型贴图 id 修正 | B 类 | 不需迁移 | 完整 |
+| 语言文件 3 处值修改 | B 类 | 不需迁移 | 完整 |
+| Java 内部重构 | 无 | pass-through | 完整 |
+
+### 4.1 已实现：7 个 core JSON 的雾 uniform
+
+- 落点：[IntermediatePackUpgrades.java](../../../src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java#L126-L129) 的 `case 38` → [Shader38Upgrades.java](../../../src/main/java/top/syshub/viarp/convert/intermediate/Shader38Upgrades.java)。
+- 做法：只处理 `assets/minecraft/shaders/core/` 下这 7 个精确文件名（大小写折叠比对）。读取 `uniforms` 数组，缺 `FogColor` 则追加 `{"name":"FogColor","type":"float","count":4,"values":[0.0,0.0,0.0,0.0]}`、缺 `FogShape` 则追加 `{"name":"FogShape","type":"int","count":1,"values":[0]}`；已有条目与作者值一律保留；只有真正追加时才写回并告警。
+- 边界：`uniforms` 缺失或不是数组时告警保留；坏 JSON 由 `readObject` 告警保留；自定义命名空间与其他 core 程序不读不改。
+- 测试：[IntermediateFormat38UpgradeTest.java](../../../src/test/java/top/syshub/viarp/convert/IntermediateFormat38UpgradeTest.java) 的 7 个用例覆盖追加与顺序、两个都缺、作者值保留、自定义命名空间与其他程序不动、坏 JSON、缺 `uniforms`、`uniforms` 非数组。
+
+---
+
+## 5. 观察项
+
+1. `24w37a` 的 `world_version` 是 4065（跳过 4064），属内部版本号，不影响资源包。
+2. 7 个 JSON 里 `armor_entity_glint` 与 `lightning` 追加的 `FogColor` 是惰性声明（对应 stage 不读），迁移时仍按原版补齐，以保持与原版逐字段一致。
+3. `models/equipment` 的 `chain`/`netherite` 修正是 37 边界文档 §2.1 预告过的反例：36 的原版 JSON 自身是错的，迁移目标名必须按 37+ 的正确命名。
+4. `TooltipRenderUtil.MARGIN` 8 → 9 是内部布局常量，不读任何资源。
+5. 本边界没有删除任何资源，因此不存在「无法消费即删」的对象。

@@ -123,6 +123,10 @@ public final class IntermediatePackUpgrades {
             case 37:
                 moveEquipmentTextures(workspace);
                 break;
+            case 38:
+                // 24w37a：7 个 core 程序定义补齐雾 uniform（FogColor/FogShape），缺声明会静默丢失雾效。
+                Shader38Upgrades.apply(workspace);
+                break;
             case 44:
                 moveEquipmentDefinitions(workspace);
                 ItemEntrypointUpgrade.apply(workspace);
