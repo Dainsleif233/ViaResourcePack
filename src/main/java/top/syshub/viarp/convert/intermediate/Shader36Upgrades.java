@@ -37,11 +37,12 @@ final class Shader36Upgrades {
     }
 
     static void apply(UpgradeWorkspace workspace) throws IOException {
+        // 先删退役定义：否则 rewriteCoreProgramIds 会先给它发一条「已改写」，紧接着又被删掉。
+        deleteRetiredCoreDefinitions(workspace);
         rewriteCoreProgramIds(workspace);
         migratePostChains(workspace);
         moveProgramDirectory(workspace);
         rewriteStageProgramIds(workspace);
-        deleteRetiredCoreDefinitions(workspace);
         deleteDeadCoreStages(workspace);
     }
 
@@ -99,7 +100,10 @@ final class Shader36Upgrades {
                 if (!(raw instanceof String)) {
                     continue;
                 }
-                String stage = namedPath((String) raw, "core");
+                if (!rewritable((String) raw)) {
+                    continue;
+                }
+                String stage = namedPath((String) raw);
                 MergedProgram program = MERGED_PROGRAMS.get(stage);
                 String target = CORE_PROGRAM + (program == null ? stage : program.program);
                 if (!target.equals(raw)) {
@@ -146,7 +150,17 @@ final class Shader36Upgrades {
                 continue;
             }
             Map<String, Object> root = workspace.readObject(file, CONTEXT);
-            if (root == null || JsonAccess.array(root, "passes") == null) {
+            if (root == null) {
+                continue;
+            }
+            if (JsonAccess.array(root, "passes") == null) {
+                if (legacy && root.containsKey("targets")) {
+                    // 没有 passes 的链在 35 就不渲染任何东西；留在 shaders/post/ 会被 36 当成 stage 配置解析失败。
+                    workspace.deleteFile(file);
+                    workspace.warnFormat(FORMAT, file,
+                            "the chain has no passes, so it never rendered anything; format 36 would parse it as a stage "
+                                    + "config and fail, so it was removed");
+                }
                 continue;
             }
             List<String> foreign = new ArrayList<String>();
@@ -235,7 +249,10 @@ final class Shader36Upgrades {
                 if (!(raw instanceof String)) {
                     continue;
                 }
-                String target = "minecraft:post/" + namedPath((String) raw, "post");
+                if (!rewritable((String) raw)) {
+                    continue;
+                }
+                String target = "minecraft:post/" + namedPath((String) raw);
                 if (!target.equals(raw)) {
                     root.put(key, target);
                     changed = true;
@@ -300,28 +317,28 @@ final class Shader36Upgrades {
         return changed;
     }
 
+    /** 只把裸名归一化成 minecraft:post/<name>；已经带命名空间的 id 原样保留，其他命名空间不归本项目迁移。 */
     private static String postProgram(String id, List<String> foreign) {
         int colon = id.indexOf(':');
-        String namespace = colon >= 0 ? id.substring(0, colon) : "minecraft";
-        String path = colon >= 0 ? id.substring(colon + 1) : id;
-        if (path.startsWith("post/")) {
-            path = path.substring(5);
+        if (colon >= 0) {
+            if (!id.startsWith("minecraft:post/") && !foreign.contains(id)) {
+                foreign.add(id);
+            }
+            return id;
         }
-        if (!"minecraft".equals(namespace) && !foreign.contains(namespace + ":" + path)) {
-            foreign.add(namespace + ":" + path);
-        }
-        return namespace + ":post/" + path;
+        String path = id.startsWith("post/") ? id.substring(5) : id;
+        return "minecraft:post/" + path;
     }
 
     private static String chainMessage(List<String> foreign) {
         StringBuilder message = new StringBuilder();
-        message.append("every pass now names its program through a namespaced id (minecraft:post/<name>) instead of a bare "
-                + "name resolved inside shaders/program/, so each pass was rewritten and no longer fails on the old key");
+        message.append("every bare pass program now names a namespaced id (minecraft:post/<name>) instead of a name "
+                + "resolved inside shaders/program/, so it no longer fails on the old key");
         if (!foreign.isEmpty()) {
-            message.append("; the chain also names ");
+            message.append("; left ");
             message.append(describe(foreign));
-            message.append(", which no longer lives in the vanilla program set: its stage files are left untouched, so keep "
-                    + "them under that namespace's shaders/post/ or the pass keeps failing");
+            message.append(" untouched because it already names an id outside minecraft:post/, which format 36 "
+                    + "resolves as-is through shaders/<path>");
         }
         return message.toString();
     }
@@ -412,6 +429,12 @@ final class Shader36Upgrades {
         "rendertype_entity_glint_direct", "rendertype_entity_translucent_cull"
     };
 
+    /** 35 里就已经指向别的阶段的三个文件（lightmap.json 的 vertex 是 blit_screen、rendertype_end_gateway.json 的
+     *  vertex/fragment 是 rendertype_end_portal）：不管包有没有覆盖对应 JSON，它们都不可能再被引用。 */
+    private static final String[] KNOWN_DIVERGED_STAGES = {
+        "lightmap.vsh", "rendertype_end_gateway.vsh", "rendertype_end_gateway.fsh"
+    };
+
     private static void deleteRetiredCoreDefinitions(UpgradeWorkspace workspace) throws IOException {
         for (String stem : RETIRED_CORE_DEFINITIONS) {
             for (String suffix : new String[] {".json", ".vsh", ".fsh"}) {
@@ -447,8 +470,13 @@ final class Shader36Upgrades {
             if (referenced.contains(UpgradeWorkspace.fold(stem) + suffix)) {
                 continue;
             }
-            workspace.deleteFile(file);
             MergedProgram program = MERGED_PROGRAMS.get(stem);
+            if (program == null && !isDivergedStage(stem + suffix)) {
+                // 只有能证明已无定义会引用的阶段才删：35 的原版定义仍在 34a 生效，凭「包内没人引用」删会
+                // 误删只改 .fsh 的常见包（例如 rendertype_text.fsh）。
+                continue;
+            }
+            workspace.deleteFile(file);
             if (program != null) {
                 workspace.warnFormat(FORMAT, file,
                         "format 36 merged " + stem + " into minecraft:core/" + program.program + ", which keeps the old behaviour "
@@ -477,37 +505,40 @@ final class Shader36Upgrades {
             for (String key : STAGE_ID_KEYS) {
                 Object raw = root.get(key);
                 if (raw instanceof String) {
-                    String stage = namedPath((String) raw, "core");
-                    referenced.add(stage + ".vsh");
-                    referenced.add(stage + ".fsh");
-                }
-            }
-            List<Object> passes = JsonAccess.array(root, "passes");
-            if (passes == null) {
-                continue;
-            }
-            for (Object item : passes) {
-                Map<String, Object> pass = JsonAccess.object(item);
-                if (pass == null) {
-                    continue;
-                }
-                Object program = pass.get("program");
-                if (program instanceof String) {
-                    String stage = namedPath((String) program, "post");
-                    referenced.add(stage + ".vsh");
-                    referenced.add(stage + ".fsh");
+                    // vertex 只加载 .vsh、fragment 只加载 .fsh；两个都加会因同名 .json 保住不该留的文件（如 lightmap.vsh）。
+                    referenced.add(namedPath((String) raw) + ("vertex".equals(key) ? ".vsh" : ".fsh"));
                 }
             }
         }
         return referenced;
     }
 
+    /** 只归一化裸名（含 minecraft:<name>）；其他命名空间与作者已写全的目录路径不归本项目迁移，原样保留。 */
+    private static boolean rewritable(String id) {
+        int colon = id.indexOf(':');
+        if (colon < 0) {
+            return true;
+        }
+        if (!"minecraft".equals(id.substring(0, colon))) {
+            return false;
+        }
+        return id.indexOf('/', colon) < 0;
+    }
+
+    private static boolean isDivergedStage(String stage) {
+        for (String known : KNOWN_DIVERGED_STAGES) {
+            if (known.equals(stage)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /** 去掉可选的命名空间与目录前缀，只留下程序名本身。 */
-    private static String namedPath(String id, String directory) {
+    private static String namedPath(String id) {
         int colon = id.indexOf(':');
         String path = colon >= 0 ? id.substring(colon + 1) : id;
-        String prefix = directory + "/";
-        return path.startsWith(prefix) ? path.substring(prefix.length()) : path;
+        return path.startsWith("core/") ? path.substring(5) : path.startsWith("post/") ? path.substring(5) : path;
     }
 
     private static String nameOf(String file) {

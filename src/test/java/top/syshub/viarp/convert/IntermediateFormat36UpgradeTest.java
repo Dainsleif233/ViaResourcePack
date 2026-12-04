@@ -196,6 +196,92 @@ class IntermediateFormat36UpgradeTest {
     }
 
     @Test
+    void keepsALoneLiveStageOverride() throws IOException {
+        writeMcmeta(35);
+        writeText(CORE + "rendertype_text.fsh", "void main() {}\n");
+
+        List<String> warnings = upgrade(36);
+
+        // rendertype_text 在 34a 仍是活程序；包里只改 .fsh 时不会自带 JSON，不能因此判定成死文件。
+        assertThat(temp.resolve(CORE + "rendertype_text.fsh")).exists();
+        assertThat(warnings).isEmpty();
+    }
+
+    @Test
+    void keepsALoneOverrideOfANamespacedStage() throws IOException {
+        writeMcmeta(35);
+        writeText(CORE + "foo.fsh", "void main() {}\n");
+
+        upgrade(36);
+
+        // 自定义阶段名可能由作者的 JSON 或别的包引用，没有任何证据表明它已死。
+        assertThat(temp.resolve(CORE + "foo.fsh")).exists();
+    }
+
+    @Test
+    void deletesTheStagesThatNoDefinitionCanReferenceAnyMore() throws IOException {
+        writeMcmeta(35);
+        writeText(CORE + "rendertype_entity_cutout.fsh", "void main() {}\n");
+        writeText(CORE + "lightmap.vsh", "void main() {}\n");
+
+        List<String> warnings = upgrade(36);
+
+        // 34a 把 rendertype_entity_cutout 合并进 entity；lightmap.json 在 35 就已把 vertex 指向 blit_screen。
+        assertThat(temp.resolve(CORE + "rendertype_entity_cutout.fsh")).doesNotExist();
+        assertThat(temp.resolve(CORE + "lightmap.vsh")).doesNotExist();
+        assertThat(warnings).anyMatch(w -> w.contains("rendertype_entity_cutout.fsh") && w.contains("merged"));
+        assertThat(warnings).anyMatch(w -> w.contains("lightmap.vsh") && w.contains("retired the program"));
+    }
+
+    @Test
+    void keepsANamespacedStageIdThatIsNotMinecraft() throws IOException {
+        writeMcmeta(35);
+        writeText(CORE + "rendertype_text.json", "{\"vertex\":\"custom:core/foo\",\"fragment\":\"rendertype_text\"}");
+
+        upgrade(36);
+
+        // 自定义命名空间不归本项目迁移；只把裸名补成 minecraft:core/。
+        assertThat(readText(CORE + "rendertype_text.json"))
+                .contains("\"vertex\": \"custom:core/foo\"")
+                .contains("\"fragment\": \"minecraft:core/rendertype_text\"");
+    }
+
+    @Test
+    void keepsANamespacedPassProgramThatIsNotMinecraft() throws IOException {
+        writeMcmeta(35);
+        writeText(POST + "blur.json", "{\"passes\":[{\"program\":\"custom:my_prog\",\"output\":\"minecraft:main\"}]}");
+
+        List<String> warnings = upgrade(36);
+
+        assertThat(readText(POST_EFFECT + "blur.json")).contains("\"program\": \"custom:my_prog\"");
+        assertThat(warnings).anyMatch(w -> w.contains("left custom:my_prog untouched"));
+    }
+
+    @Test
+    void removesALegacyChainWithoutPasses() throws IOException {
+        writeMcmeta(35);
+        writeText(POST + "empty.json", "{\"targets\":{\"swap\":{}}}");
+
+        List<String> warnings = upgrade(36);
+
+        // 没有 passes 的链在 35 不渲染任何东西；留在 shaders/post/ 会被 36 当成 stage 配置解析失败。
+        assertThat(temp.resolve(POST + "empty.json")).doesNotExist();
+        assertThat(warnings).anyMatch(w -> w.contains("has no passes"));
+    }
+
+    @Test
+    void removesRetiredDefinitionBeforeRewritingItsIds() throws IOException {
+        writeMcmeta(35);
+        writeText(CORE + "rendertype_entity_glint_direct.json", "{\"vertex\":\"rendertype_entity_glint_direct\","
+                + "\"fragment\":\"rendertype_entity_glint_direct\"}");
+
+        List<String> warnings = upgrade(36);
+
+        // 先改后删会给同一个文件发两条互相矛盾的告警。
+        assertThat(warnings).noneMatch(w -> w.contains("rewrote the ids"));
+        assertThat(warnings).anyMatch(w -> w.contains("dropped the rendertype_entity_glint_direct core program"));
+    }
+    @Test
     void leavesCustomNamespaceShadersAlone() throws IOException {
         writeMcmeta(35);
         String definition = "{\"vertex\":\"rendertype_text\",\"fragment\":\"rendertype_text\"}";
