@@ -73,6 +73,7 @@
 | `67.0 → 68.0` | `refer/diff/67.0-68.0.patch` | [format-67.0-to-68.0/README.md](format-67.0-to-68.0/README.md) | 已建立 |
 | `68.0 → 69.0` | `refer/diff/68.0-69.0.patch` | [format-68.0-to-69.0/README.md](format-68.0-to-69.0/README.md) | 已建立 |
 | `69.0 → 70.0` | `refer/diff/69.0-70.0.patch` | [format-69-to-70/README.md](format-69-to-70/README.md) | 已建立 |
+| `71.0 → 72.0` | `refer/diff/71.0-72.0.patch` | [format-71.0-to-72.0/README.md](format-71.0-to-72.0/README.md) | 已建立 |
 
 ## 阅读约定
 
