@@ -201,10 +201,11 @@ public final class IntermediatePackUpgrades {
                 expandPigTextureCanvas(workspace);
                 break;
             case 48:
+                // 25w03a：鞍具拆成装备层；PIG_SADDLE 画布由 64×32 扩为 64×64，旧图必须补成正方形。
+                migratePigSaddle(workspace);
                 moveTexturePairs(workspace, 48, new String[][] {
-                        { "entity/pig/pig_saddle", "entity/equipment/pig_saddle/saddle" },
                         { "entity/strider/strider_saddle", "entity/equipment/strider_saddle/saddle" }
-                });
+                }, true);
                 MountSaddleUpgrades.apply(workspace);
                 break;
             case 49:
@@ -479,6 +480,101 @@ public final class IntermediatePackUpgrades {
         }
         files.put(from, to);
         files.put(from + ".mcmeta", to + ".mcmeta");
+    }
+
+    /** 48：PIG_SADDLE 从 64×32 的 PigModel.createSaddleLayer 换成 64×64 的 PigModel.createBodyLayer。 */
+    private static void migratePigSaddle(UpgradeWorkspace workspace) throws IOException {
+        String oldId = "entity/pig/pig_saddle";
+        String newId = "entity/equipment/pig_saddle/saddle";
+        String from = VANILLA + "textures/" + oldId + ".png";
+        String to = VANILLA + "textures/" + newId + ".png";
+        Set<String> occupied = occupiedFiles(workspace);
+        boolean png = workspace.hasFile(from);
+        boolean meta = workspace.hasFile(from + ".mcmeta");
+        if (png || meta) {
+            if (occupied(workspace, occupied, to) || occupied(workspace, occupied, to + ".mcmeta")) {
+                warn(workspace, 48, png ? from : from + ".mcmeta",
+                        "modern target texture already exists in the pack; obsolete texture pair removed");
+                if (png) {
+                    workspace.deleteFile(from);
+                }
+                if (meta) {
+                    workspace.deleteFile(from + ".mcmeta");
+                }
+            } else if (!png) {
+                warn(workspace, 48, from + ".mcmeta", "pig saddle sidecar has no PNG; retained");
+            } else {
+                expandPigSaddle(workspace, from, to, meta);
+            }
+        }
+        Map<String, String> names = new LinkedHashMap<String, String>();
+        names.put(oldId, newId);
+        rewriteModelReferences(workspace, 48, Collections.<String, String>emptyMap(), names);
+    }
+
+    /** 旧图只有一半高度；直接挪路径会让新模型按 64×64 归一化 UV 采样时纵向压扁一半。 */
+    private static void expandPigSaddle(UpgradeWorkspace workspace, String from, String to, boolean meta)
+            throws IOException {
+        BufferedImage image;
+        try {
+            image = UpgradePng.image(workspace.path(from));
+        } catch (IOException ex) {
+            warn(workspace, 48, from, "retained; " + ex.getMessage());
+            return;
+        }
+        try {
+            int width = image.getWidth();
+            int height = image.getHeight();
+            for (int bits : image.getColorModel().getComponentSize()) {
+                if (bits > 8) {
+                    warn(workspace, 48, from, "retained; canvas expansion to RGBA8 would lose pixel precision");
+                    return;
+                }
+            }
+            if (width == height) {
+                Map<String, String> moves = new LinkedHashMap<String, String>();
+                moves.put(from, to);
+                moves.put(from + ".mcmeta", to + ".mcmeta");
+                workspace.moveFiles(moves);
+            } else if (width != height * 2) {
+                warn(workspace, 48, from, "retained; expected a 2:1 pig saddle sheet, got " + width + "x" + height);
+            } else if (meta) {
+                Map<String, Object> sidecar = workspace.readObject(from + ".mcmeta", "Format 48");
+                if (sidecar == null) {
+                    warn(workspace, 48, from, "retained; unreadable pig saddle metadata");
+                } else if (sidecar.get("animation") instanceof Map) {
+                    warn(workspace, 48, from,
+                            "animation metadata prevents safe canvas expansion; obsolete texture pair removed");
+                    workspace.deleteFile(from);
+                    workspace.deleteFile(from + ".mcmeta");
+                } else {
+                    writePaddedPigSaddle(workspace, image, from, to);
+                    workspace.deleteFile(from + ".mcmeta");
+                }
+            } else {
+                writePaddedPigSaddle(workspace, image, from, to);
+            }
+        } finally {
+            image.flush();
+        }
+    }
+
+    private static void writePaddedPigSaddle(UpgradeWorkspace workspace, BufferedImage image, String from, String to)
+            throws IOException {
+        int width = image.getWidth();
+        int height = image.getHeight();
+        BufferedImage padded = new BufferedImage(width, width, BufferedImage.TYPE_INT_ARGB);
+        try {
+            int[] row = new int[width];
+            for (int y = 0; y < height; y++) {
+                image.getRGB(0, y, width, 1, row, 0, width);
+                padded.setRGB(0, y, width, 1, row, 0, width);
+            }
+            UpgradePng.writeNew(workspace.path(to), padded);
+        } finally {
+            padded.flush();
+        }
+        workspace.deleteFile(from);
     }
 
     private static void moveEquipmentTextures(UpgradeWorkspace workspace) throws IOException {
