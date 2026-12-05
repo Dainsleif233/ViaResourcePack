@@ -251,6 +251,11 @@ public final class IntermediatePackUpgrades {
             case 57:
                 PostEffectUpgrades.apply(entered, workspace);
                 break;
+            case 58:
+                // 25w17a：定位条圆点改由 waypoint_style 选图；天空/星星从 position 拆成 sky/stars 独立程序。
+                migrateLocatorBarDot58(workspace);
+                migratePositionSky58(workspace);
+                break;
             case 60:
                 PanoramaCubeMapUpgrade.upgrade(workspace);
                 migrateMobEffectsAtlas(workspace);
@@ -1768,6 +1773,83 @@ public final class IntermediatePackUpgrades {
 
     private static Object scaleTrimType43(Number value) {
         return Double.valueOf(new BigDecimal(value.toString()).movePointLeft(1).doubleValue());
+    }
+
+    /** 58(25w17a)：定位条圆点由单张 7×7 + 距离渐隐改为 waypoint_style 选图（9×9 多档）。
+     *  旧图是作者给的既有素材，不能丢：复制到 hud/locator_bar_dot/ 并写一份单精灵 waypoint_style。
+     *  新版没有 alpha 渐隐、距离档位也无法从一张图推导，这两点损失在告警里说明。
+     *  作者已自带 waypoint_style 或目标精灵时视为提前适配，不覆盖。 */
+    private static void migrateLocatorBarDot58(UpgradeWorkspace workspace) throws IOException {
+        String legacy = VANILLA + "textures/gui/sprites/hud/locator_bar_player.png";
+        if (!workspace.hasFile(legacy)) {
+            return;
+        }
+        String style = VANILLA + "waypoint_style/default.json";
+        if (workspace.hasFile(style)) {
+            warn(workspace, 58, legacy, "the pack already ships waypoint_style/default.json; keeping the author's"
+                    + " adaptation and the legacy locator dot untouched");
+            return;
+        }
+        String target = VANILLA + "textures/gui/sprites/hud/locator_bar_dot/locator_bar_player.png";
+        if (workspace.hasFile(target)) {
+            warn(workspace, 58, legacy, "hud/locator_bar_dot/locator_bar_player.png already exists; keeping it and"
+                    + " leaving the legacy locator dot untouched");
+            return;
+        }
+        workspace.copyFile(legacy, target);
+        workspace.writeNewText(style, "{\n  \"sprites\": [\n    \"minecraft:locator_bar_player\"\n  ]\n}\n");
+        warn(workspace, 58, legacy, "carried the legacy locator dot over as a single waypoint sprite"
+                + " (hud/locator_bar_dot/locator_bar_player.png + waypoint_style/default.json); the newer renderer"
+                + " picks between several 9x9 sprites by distance and no longer fades by distance, so the dot keeps"
+                + " one fixed tier and the 7x7 art is scaled to 9x9");
+        if (workspace.hasFile(legacy + ".mcmeta")) {
+            warn(workspace, 58, legacy + ".mcmeta", "sprite metadata was not copied: the waypoint sprite has a"
+                    + " different size and the old sidecar may describe frames that no longer line up; the original"
+                    + " sprite is kept");
+        }
+    }
+
+    /** 58(25w17a)：天空与星星从 position 拆成 core/sky 与 core/stars。
+     *  旧 position 覆写里的 FOG_IS_SKY 分支在 58 永远不成立；把它（连同 define）带进 sky.vsh/fsh
+     *  才能保住作者对天空的定制。stars 的新管线不再绑定雾 uniform，照搬会拿到 0 值雾把星星涂黑，
+     *  所以只告警不迁移。position 本身仍被 dragon_rays_depth 使用，原文件保留。 */
+    private static void migratePositionSky58(UpgradeWorkspace workspace) throws IOException {
+        String[] stages = { "vsh", "fsh" };
+        for (String stage : stages) {
+            String source = VANILLA + "shaders/core/position." + stage;
+            if (!workspace.hasFile(source)) {
+                continue;
+            }
+            String text = workspace.readText(source, "Format 58");
+            if (text.indexOf("FOG_IS_SKY") < 0) {
+                warn(workspace, 58, source, "sky and stars now use core/sky and core/stars; this override no longer"
+                        + " affects them (position is only used by dragon_rays_depth)");
+                continue;
+            }
+            String target = VANILLA + "shaders/core/sky." + stage;
+            if (workspace.hasFile(target)) {
+                warn(workspace, 58, source, "the pack already ships sky." + stage + "; keeping the author's"
+                        + " adaptation");
+                continue;
+            }
+            workspace.writeNewText(target, defineSky(text));
+            warn(workspace, 58, source, "sky now uses core/sky; copied the FOG_IS_SKY branch into sky." + stage
+                    + " with the define restored so the author's sky customization keeps applying; stars now uses"
+                    + " core/stars without fog and is not migrated");
+        }
+    }
+
+    /** 把 FOG_IS_SKY 插在 #version 之后（GLSL 要求 #version 首行），旧 #ifdef 分支在 sky 程序里继续成立。 */
+    private static String defineSky(String text) {
+        int version = text.indexOf("#version");
+        if (version < 0) {
+            return "#define FOG_IS_SKY\n" + text;
+        }
+        int lineEnd = text.indexOf('\n', version);
+        if (lineEnd < 0) {
+            return text + "\n#define FOG_IS_SKY\n";
+        }
+        return text.substring(0, lineEnd + 1) + "#define FOG_IS_SKY\n" + text.substring(lineEnd + 1);
     }
 
     private static void warn(UpgradeWorkspace workspace, int format, String file, String message) {
