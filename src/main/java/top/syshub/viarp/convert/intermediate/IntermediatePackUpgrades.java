@@ -255,6 +255,10 @@ public final class IntermediatePackUpgrades {
                 PanoramaCubeMapUpgrade.upgrade(workspace);
                 migrateMobEffectsAtlas(workspace);
                 break;
+            case 61:
+                // 25w20a：core 着色器契约变化（EMISSIVE 守卫、云顶点索引、两个阶段补雾）。
+                Shader61Upgrades.apply(workspace);
+                break;
             default:
                 // 其余发布节点未确认本类能安全执行的迁移；不是完整的语义覆盖声明。
                 break;
