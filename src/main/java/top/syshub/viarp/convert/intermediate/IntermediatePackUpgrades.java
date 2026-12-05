@@ -1,5 +1,7 @@
 package top.syshub.viarp.convert.intermediate;
 
+import java.awt.Graphics2D;
+import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.nio.file.Files;
@@ -15,6 +17,7 @@ import java.util.Map;
 import java.util.Set;
 
 import top.syshub.viarp.convert.MigrationTables;
+import top.syshub.viarp.convert.UpgradePng;
 import top.syshub.viarp.convert.UpgradeWorkspace;
 import top.syshub.viarp.convert.classic.ClassicSoundUpgrades;
 import top.syshub.viarp.convert.classic.GuiAtlasUpgrade;
@@ -193,8 +196,9 @@ public final class IntermediatePackUpgrades {
                 ItemModel46Upgrades.apply(workspace);
                 break;
             case 47:
-                // 25w02a (9d861cd57)：布尔 active 首次拆为三态，awake 的材质/模型有已知新 ID。
+                // 25w02a (9d861cd57)：布尔 active 首次拆为三态，awake 的材质/模型有已知新 ID；猪模型画布扩到 64×64。
                 migrateCreakingHeart(workspace);
+                expandPigTextureCanvas(workspace);
                 break;
             case 48:
                 moveTexturePairs(workspace, 48, new String[][] {
@@ -772,21 +776,222 @@ public final class IntermediatePackUpgrades {
         models.put("block/creaking_heart_active_horizontal", "block/creaking_heart_awake_horizontal");
         Map<String, String> moves = new LinkedHashMap<String, String>();
         for (Map.Entry<String, String> texture : textures.entrySet()) {
-            addTexturePair(workspace, occupied, moves, texture.getKey(), texture.getValue());
+            // 目标已存在说明作者提前适配：按「挪」的规则删旧保新，不再中止整包升级。
+            planTexturePair(workspace, occupied, moves, 47, texture.getKey(), texture.getValue());
         }
         for (Map.Entry<String, String> model : models.entrySet()) {
-            moves.put(VANILLA + "models/" + model.getKey() + ".json", VANILLA + "models/" + model.getValue() + ".json");
+            planFile(workspace, occupied, moves, 47, VANILLA + "models/" + model.getKey() + ".json",
+                    VANILLA + "models/" + model.getValue() + ".json");
         }
         workspace.moveFiles(moves);
         rewriteModelReferences(workspace, 47, models, textures);
-        String state = VANILLA + "blockstates/creaking_heart.json";
-        if (workspace.hasFile(state)) {
-            Map<String, Object> root = readObject(workspace, 47, state);
-            Map<String, Object> variants = root == null ? null : JsonAccess.object(root.get("variants"));
-            if (root != null && (root.containsKey("multipart") || variants == null
-                    || variants.keySet().stream().anyMatch(key -> key.matches("(^|.*,)active=(true|false)(,.*|$)")))) {
-                warn(workspace, 47, state, "boolean active state changed to creaking_heart_state; cannot infer model for new dormant state, preserving conditions for manual migration");
+        rewriteCreakingHeartState(workspace);
+    }
+
+    /** 47：active 布尔拆成三态 creaking_heart_state。active=true 等价 awake；active=false 在旧版同时覆盖
+     *  dormant 与 uprooted，两个新状态都沿用旧模型，避免新状态落到缺失模型。作者已提前适配的键不覆盖。
+     *  状态定义属于格式级结构，所有命名空间的 creaking_heart.json 都处理。 */
+    private static void rewriteCreakingHeartState(UpgradeWorkspace workspace) throws IOException {
+        for (String file : workspace.files()) {
+            if (!"blockstates/creaking_heart.json".equals(MigrationTables.assetPath(file))) {
+                continue;
             }
+            Map<String, Object> root = readObject(workspace, 47, file);
+            if (root == null) {
+                continue;
+            }
+            boolean changed = false;
+            Map<String, Object> variants = JsonAccess.object(root.get("variants"));
+            if (variants != null) {
+                Map<String, Object> rewritten = new LinkedHashMap<String, Object>();
+                for (Map.Entry<String, Object> variant : variants.entrySet()) {
+                    String key = variant.getKey();
+                    List<String> migrated = creakingVariantKeys(key);
+                    if (migrated.isEmpty()) {
+                        rewritten.put(key, variant.getValue());
+                        continue;
+                    }
+                    for (String newKey : migrated) {
+                        if (!variants.containsKey(newKey) && !rewritten.containsKey(newKey)) {
+                            rewritten.put(newKey, variant.getValue());
+                        }
+                    }
+                    changed = true;
+                }
+                if (changed) {
+                    root.put("variants", rewritten);
+                }
+            }
+            if (root.get("multipart") instanceof List) {
+                for (Object value : (List<?>) root.get("multipart")) {
+                    Map<String, Object> part = JsonAccess.object(value);
+                    if (part == null) {
+                        continue;
+                    }
+                    Object when = part.get("when");
+                    Object migrated = creakingWhen(when);
+                    if (migrated != when) {
+                        part.put("when", migrated);
+                        changed = true;
+                    }
+                }
+            }
+            if (changed) {
+                workspace.writeText(file, Json.write(root));
+                warn(workspace, 47, file, "boolean active became creaking_heart_state; active=true mapped to awake,"
+                        + " active=false kept for uprooted and dormant");
+            }
+        }
+    }
+
+    /** 变体键的 active 映射为三态；空表表示键不含可识别的 active。active=false 生成两个键。 */
+    private static List<String> creakingVariantKeys(String key) {
+        List<String> parts = new ArrayList<String>();
+        String active = null;
+        for (String condition : key.split(",")) {
+            String[] pair = condition.split("=", 2);
+            if (pair.length == 2 && "active".equals(pair[0])) {
+                active = pair[1];
+            } else {
+                parts.add(condition);
+            }
+        }
+        if (!"true".equals(active) && !"false".equals(active)) {
+            return Collections.emptyList();
+        }
+        List<String> states = new ArrayList<String>();
+        if ("true".equals(active)) {
+            states.add("awake");
+        } else {
+            states.add("uprooted");
+            states.add("dormant");
+        }
+        List<String> keys = new ArrayList<String>();
+        for (String state : states) {
+            List<String> sorted = new ArrayList<String>(parts);
+            sorted.add("creaking_heart_state=" + state);
+            Collections.sort(sorted);
+            StringBuilder out = new StringBuilder();
+            for (String part : sorted) {
+                if (out.length() > 0) {
+                    out.append(',');
+                }
+                out.append(part);
+            }
+            keys.add(out.toString());
+        }
+        return keys;
+    }
+
+    /** multipart 的 when：字符串在 OR 组内替换；对象递归处理，active=false 用 OR 保留两个状态。 */
+    private static Object creakingWhen(Object when) {
+        if (when instanceof String) {
+            return creakingWhenString((String) when);
+        }
+        Map<String, Object> object = JsonAccess.object(when);
+        if (object == null) {
+            return when;
+        }
+        Map<String, Object> rewritten = new LinkedHashMap<String, Object>();
+        boolean changed = false;
+        boolean inactive = false;
+        for (Map.Entry<String, Object> entry : object.entrySet()) {
+            Object value = entry.getValue();
+            if (("OR".equals(entry.getKey()) || "AND".equals(entry.getKey())) && value instanceof List) {
+                List<Object> items = new ArrayList<Object>();
+                for (Object item : (List<?>) value) {
+                    Object migrated = creakingWhen(item);
+                    changed |= migrated != item;
+                    items.add(migrated);
+                }
+                rewritten.put(entry.getKey(), items);
+            } else if ("active".equals(entry.getKey())
+                    && (value instanceof Boolean || "true".equals(value) || "false".equals(value))) {
+                if (object.containsKey("creaking_heart_state")) {
+                    // 作者已提前适配：旧属性没有消费者，丢弃。
+                } else if (Boolean.TRUE.equals(value) || "true".equals(value)) {
+                    rewritten.put("creaking_heart_state", "awake");
+                } else {
+                    inactive = true;
+                }
+                changed = true;
+            } else {
+                rewritten.put(entry.getKey(), value);
+            }
+        }
+        if (!changed) {
+            return when;
+        }
+        if (!inactive) {
+            return rewritten;
+        }
+        Map<String, Object> states = new LinkedHashMap<String, Object>();
+        states.put("OR", Arrays.<Object>asList(Collections.singletonMap("creaking_heart_state", "uprooted"),
+                Collections.singletonMap("creaking_heart_state", "dormant")));
+        if (rewritten.isEmpty()) {
+            return states;
+        }
+        Map<String, Object> combined = new LinkedHashMap<String, Object>();
+        combined.put("AND", Arrays.<Object>asList(states, rewritten));
+        return combined;
+    }
+
+    private static Object creakingWhenString(String state) {
+        if (!state.contains("active=")) {
+            return state;
+        }
+        List<String> groups = new ArrayList<String>();
+        for (String group : state.split(",")) {
+            List<String> alternatives = new ArrayList<String>();
+            for (String alternative : group.split("\\|")) {
+                if ("active=true".equals(alternative)) {
+                    alternatives.add("creaking_heart_state=awake");
+                } else if ("active=false".equals(alternative)) {
+                    alternatives.add("creaking_heart_state=uprooted");
+                    alternatives.add("creaking_heart_state=dormant");
+                } else {
+                    alternatives.add(alternative);
+                }
+            }
+            StringBuilder groupText = new StringBuilder();
+            for (String alternative : alternatives) {
+                if (groupText.length() > 0) {
+                    groupText.append('|');
+                }
+                groupText.append(alternative);
+            }
+            groups.add(groupText.toString());
+        }
+        StringBuilder out = new StringBuilder();
+        for (String group : groups) {
+            if (out.length() > 0) {
+                out.append(',');
+            }
+            out.append(group);
+        }
+        return out.toString();
+    }
+
+    /** 47：猪模型画布从 64×32 扩到 64×64，新增区域完全透明；只扩 2:1 的无动画贴图，原有像素位置不变。 */
+    private static void expandPigTextureCanvas(UpgradeWorkspace workspace) throws IOException {
+        for (String file : workspace.files()) {
+            if (!"textures/entity/pig/pig.png".equals(MigrationTables.assetPath(file))
+                    || workspace.hasFile(file + ".mcmeta")) {
+                continue;
+            }
+            UpgradePng.Png png = UpgradePng.dimensions(workspace.path(file));
+            if (png.height * 2 != png.width) {
+                continue;
+            }
+            BufferedImage image = UpgradePng.image(workspace.path(file));
+            BufferedImage expanded = new BufferedImage(image.getWidth(), image.getWidth(), BufferedImage.TYPE_INT_ARGB);
+            Graphics2D graphics = expanded.createGraphics();
+            try {
+                graphics.drawImage(image, 0, 0, null);
+            } finally {
+                graphics.dispose();
+            }
+            UpgradePng.write(workspace.path(file), expanded);
         }
     }
 
