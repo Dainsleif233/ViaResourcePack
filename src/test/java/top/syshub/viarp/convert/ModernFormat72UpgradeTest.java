@@ -44,8 +44,7 @@ class ModernFormat72UpgradeTest {
                 .contains("#moj_import <minecraft:chunksection.glsl>")
                 .contains("vec3 pos = Position + (ChunkPosition - CameraBlockPos) + CameraOffset;")
                 .doesNotContain("dynamictransforms").doesNotContain("ModelOffset");
-        assertThat(warnings).anyMatch(w -> w.contains("Format 72 [" + CORE + "terrain.vsh]")
-                && w.contains("ChunkSection"));
+        assertThat(warnings).noneMatch(w -> w.contains("terrain.vsh"));
     }
 
     @Test
@@ -85,7 +84,7 @@ class ModernFormat72UpgradeTest {
         assertThat(migrated).contains("#moj_import <minecraft:chunksection.glsl>")
                 .contains("vec4 color = texture(Sampler0, texCoord0) * vertexColor;")
                 .doesNotContain("dynamictransforms").doesNotContain("ColorModulator");
-        assertThat(warnings).anyMatch(w -> w.contains("Format 72 [" + CORE + "terrain.fsh]"));
+        assertThat(warnings).noneMatch(w -> w.contains("terrain.fsh"));
     }
 
     @Test
@@ -122,7 +121,7 @@ class ModernFormat72UpgradeTest {
         assertThat(migrated.indexOf("ivec3 CameraBlockPos;")).isGreaterThanOrEqualTo(0)
                 .isLessThan(migrated.indexOf("vec3 CameraOffset;"));
         assertThat(migrated.indexOf("vec3 CameraOffset;")).isLessThan(migrated.indexOf("vec2 ScreenSize;"));
-        assertThat(warnings).anyMatch(w -> w.contains("Format 72 [" + GLOBALS + "]"));
+        assertThat(warnings).noneMatch(w -> w.contains(GLOBALS));
     }
 
     @Test

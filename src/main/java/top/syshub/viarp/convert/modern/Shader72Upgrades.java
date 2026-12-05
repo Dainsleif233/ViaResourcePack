@@ -78,9 +78,6 @@ final class Shader72Upgrades {
         String migrated = replaceLine(text, DYNAMIC_IMPORT, GLOBALS_IMPORT + "\n" + CHUNKSECTION_IMPORT);
         migrated = replaceLine(migrated, OLD_POSITION, NEW_POSITION);
         workspace.writeText(TERRAIN_VSH, migrated);
-        workspace.warnFormat(FORMAT, TERRAIN_VSH,
-                "rewrote the DynamicTransforms import and the chunk position line; "
-                        + "the terrain program now provides ChunkSection and Globals");
     }
 
     /** terrain.fsh 的 ColorModulator 来自 DynamicTransforms；新管线不再提供。 */
@@ -110,9 +107,6 @@ final class Shader72Upgrades {
             migrated = replaceLine(migrated, DYNAMIC_IMPORT, CHUNKSECTION_IMPORT);
         }
         workspace.writeText(TERRAIN_FSH, migrated);
-        workspace.warnFormat(FORMAT, TERRAIN_FSH,
-                "removed the unbound ColorModulator and pointed the import at ChunkSection; "
-                        + "the terrain program no longer provides DynamicTransforms");
     }
 
     /** Globals 块首新增两个成员，旧副本的 std140 偏移整体后移 32 字节。 */
@@ -164,9 +158,6 @@ final class Shader72Upgrades {
         lines.add(start + 1, indent + CAMERA_OFFSET);
         lines.add(start + 1, indent + CAMERA_BLOCK_POS);
         workspace.writeText(GLOBALS, String.join("\n", lines));
-        workspace.warnFormat(FORMAT, GLOBALS,
-                "inserted CameraBlockPos and CameraOffset at the head of the Globals block; "
-                        + "the engine writes the new std140 layout");
     }
 
     private static int indexOf(List<String> lines, Pattern pattern, int from) {

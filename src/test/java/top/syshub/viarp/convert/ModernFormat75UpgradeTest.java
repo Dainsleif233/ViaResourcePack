@@ -41,7 +41,7 @@ class ModernFormat75UpgradeTest {
         String migrated = read(GLOBALS);
         assertThat(migrated).contains("int MenuBlurRadius;\n    int UseRgss;\n");
         assertThat(migrated.indexOf("ivec3 CameraBlockPos;")).isLessThan(migrated.indexOf("vec2 ScreenSize;"));
-        assertThat(warnings).anyMatch(w -> w.contains("Format 75 [" + GLOBALS + "]") && w.contains("UseRgss"));
+        assertThat(warnings).noneMatch(w -> w.contains(GLOBALS));
     }
 
     @Test
@@ -107,8 +107,7 @@ class ModernFormat75UpgradeTest {
         assertThat(migrated.indexOf("ivec3 CameraBlockPos;")).isGreaterThanOrEqualTo(0)
                 .isLessThan(migrated.indexOf("vec2 ScreenSize;"));
         assertThat(migrated.indexOf("int MenuBlurRadius;")).isLessThan(migrated.indexOf("int UseRgss;"));
-        assertThat(warnings).anyMatch(w -> w.contains("Format 72 [" + GLOBALS + "]"));
-        assertThat(warnings).anyMatch(w -> w.contains("Format 75 [" + GLOBALS + "]"));
+        assertThat(warnings).noneMatch(w -> w.contains(GLOBALS));
     }
 
     @Test

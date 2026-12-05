@@ -44,7 +44,7 @@
 
 用两个官方客户端 JAR 逐条目（CRC32 + 大小）比对：
 
-- 总条目 27953 → 27988；`assets/**` 10280 → 10298；`class` 新增 2859 / 删除 2846 / 变更 7181（混淆重排）；`data/**` 新增 4、变更 1280；其余 4 条���更（`META-INF/{MANIFEST.MF,MOJANGCS.RSA,MOJANGCS.SF}`、`version.json`）。
+- 总条目 27953 → 27988；`assets/**` 10280 → 10298；`class` 新增 2859 / 删除 2846 / 变更 7181（混淆重排）；`data/**` 新增 4、变更 1280；其余 4 条变更（`META-INF/{MANIFEST.MF,MOJANGCS.RSA,MOJANGCS.SF}`、`version.json`）。
 - `assets/**`：**新增 18 / 删除 0 / 变更 7**。
 
 新增 18 条：
@@ -121,7 +121,7 @@ layout(std140) uniform Globals { vec2 ScreenSize; float GlintAlpha; float GameTi
 layout(std140) uniform Globals { ivec3 CameraBlockPos; vec3 CameraOffset; vec2 ScreenSize; float GlintAlpha; float GameTime; int MenuBlurRadius; };
 ```
 
-`ivec3`/`vec3` 在 std140 下都是 16 字节对齐、占 16 字节，因此既有成员整体后移 32 字节。包内旧副本若被 GUI 程序使用（如 `gui.fsh` 读 `ScreenSize`），数值全部错位。���入端不在本补丁覆盖的 `net/minecraft/client` 范围内，布局结论由 GLSL 声明本身推导。
+`ivec3`/`vec3` 在 std140 下都是 16 字节对齐、占 16 字节，因此既有成员整体后移 32 字节。包内旧副本若被 GUI 程序使用（如 `gui.fsh` 读 `ScreenSize`），数值全部错位。写入端不在本补丁覆盖的 `net/minecraft/client` 范围内，布局结论由 GLSL 声明本身推导。
 
 ### 2.3 GPU 精灵动画与新增阶段
 
@@ -135,7 +135,7 @@ layout(std140) uniform Globals { ivec3 CameraBlockPos; vec3 CameraOffset; vec2 S
 - `equipment/saddle.json`、`en_us`/`deprecated`、`zombie_horse_spawn_egg.png` 都是原版内容的新增/更新，按红线 12/13 不处理。
 - `data/**`（新增 4、变更 1280）属数据侧，资源包不消费。
 
-## 3 ���更分类与红线 12–14 判定
+## 3 变更分类与红线 12–14 判定
 
 | 变化 | 类 | 红线判定 | 需要迁移 |
 |---|---|---|---|
@@ -154,7 +154,7 @@ layout(std140) uniform Globals { ivec3 CameraBlockPos; vec3 CameraOffset; vec2 S
 - 分发：`ResourcePackUpgrader` 对 `major >= 65` 调用 `ModernPackUpgrades.apply`（`src/main/java/top/syshub/viarp/convert/ResourcePackUpgrader.java:54-57`）。
 - `ModernPackUpgrades.apply`（`src/main/java/top/syshub/viarp/convert/modern/ModernPackUpgrades.java:49` 起）的 `72.0` 分支调用 `Shader72Upgrades.apply`（`src/main/java/top/syshub/viarp/convert/modern/Shader72Upgrades.java`）；相邻节点的着色器规则在 `Shader68Upgrades`、`Shader69Diagnostics`、`Shader70Upgrades`、`ShaderBoundaryDiagnostics`，不覆盖本节点的 `ChunkSection`/`Globals` 契约。
 - `PackFormatHistory.FORMATS` 含 72（`src/main/java/top/syshub/viarp/convert/PackFormatHistory.java:22`）。
-- 测试：`src/test/java/top/syshub/viarp/convert/ModernFormat72UpgradeTest.java`，8 个用例（可改写的 vsh/fsh、其它成员用法告警、`Globals` 合并与布局不符告警、已适配不告警、自定义命名空间不处理）。
+- 测试：`src/test/java/top/syshub/viarp/convert/ModernFormat72UpgradeTest.java`，8 个用例（可改写的 vsh/fsh、其它成员用法告警、`Globals` 合并（成功不告警）与布局不符告警、已适配不告警、自定义命名空间不处理）。
 
 | 差异 | 类别 | 能否迁移 | 项目实现 |
 |---|---|---|---|

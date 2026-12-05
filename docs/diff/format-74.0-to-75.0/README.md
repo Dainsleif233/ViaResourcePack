@@ -96,7 +96,7 @@ layout(std140) uniform Globals {
 
 1. 不存在 `assets/minecraft/shaders/include/globals.glsl` → 结束（原版 include 自带 `UseRgss`）。
 2. 块内已声明 `UseRgss` → 结束（偏移无法验证，不擅自改）。
-3. 解析 `layout(std140) uniform Globals { ... };`，成员序列严格等于 74.0 的六个（`ivec3 CameraBlockPos; vec3 CameraOffset; vec2 ScreenSize; float GlintAlpha; float GameTime; int MenuBlurRadius;`）→ 在 `};` 前插入 `int UseRgss;`（默认 0 = 旧 `sampleNearest` 路径），并告警说明已补默认值。
+3. 解析 `layout(std140) uniform Globals { ... };`，成员序列严格等于 74.0 的六个（`ivec3 CameraBlockPos; vec3 CameraOffset; vec2 ScreenSize; float GlintAlpha; float GameTime; int MenuBlurRadius;`）→ 在 `};` 前插入 `int UseRgss;`（默认 0 = 旧 `sampleNearest` 路径），迁移成功保持安静（红线 15）。
 4. 其余情况（块缺失/未闭合/成员不同）→ 只告警，保留原文件。
 
 可复用 [Shader72Upgrades](../../../src/main/java/top/syshub/viarp/convert/modern/Shader72Upgrades.java) 的 `BLOCK_START`/`BLOCK_END`/成员解析逻辑（建议抽成公共 helper）。72.0 已会先补 `CameraBlockPos`/`CameraOffset`，因此从 ≤72 升上来的包在 75.0 正好是六成员；直接声明 73/74 的包也是六成员。

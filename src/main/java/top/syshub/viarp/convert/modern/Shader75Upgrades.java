@@ -72,9 +72,6 @@ final class Shader75Upgrades {
         }
         lines.add(end, indent + USE_RGSS);
         workspace.writeText(GLOBALS, String.join("\n", lines));
-        workspace.warnFormat(FORMAT, GLOBALS,
-                "appended UseRgss to the Globals block with its default 0 (the old sampleNearest path); "
-                        + "terrain.fsh now references it");
     }
 
     private static int indexOf(List<String> lines, Pattern pattern, int from) {
