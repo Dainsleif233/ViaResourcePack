@@ -46,7 +46,7 @@ class ModernFormat71UpgradeTest {
     }
 
     @Test
-    void mapsExplicitFalseToAutoAndWarns() throws IOException {
+    void mapsExplicitFalseToAutoQuietly() throws IOException {
         String file = MINECRAFT + "textures/block/glass.png.mcmeta";
         writeText(file, "{\"texture\":{\"darkened_cutout_mipmap\":false}}");
 
@@ -55,7 +55,7 @@ class ModernFormat71UpgradeTest {
         Map<String, Object> texture = texture(file);
         assertThat(JsonAccess.string(texture, "mipmap_strategy", "")).isEqualTo("auto");
         assertThat(texture).doesNotContainKey("darkened_cutout_mipmap");
-        assertThat(warnings).anyMatch(w -> w.contains(file) && w.contains("auto"));
+        assertThat(warnings).noneMatch(w -> w.contains("71.0"));
     }
 
     @Test

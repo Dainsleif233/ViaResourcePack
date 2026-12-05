@@ -63,7 +63,7 @@
 | 输入 | 输出 | 告警 |
 |---|---|---|
 | `darkened_cutout_mipmap: true` | `mipmap_strategy: "dark_cutout"`，删除旧字段 | 无 |
-| `darkened_cutout_mipmap: false` | `mipmap_strategy: "auto"`，删除旧字段 | 有（cutout 纹理观感可能变化） |
+| `darkened_cutout_mipmap: false` | `mipmap_strategy: "auto"`，删除旧字段 | 无（`auto` 就是 71.0 的默认值） |
 | 旧值不是布尔 | 删除旧字段，不写新字段 | 有 |
 | 已有 `mipmap_strategy` 且同值 | 删除旧字段 | 无 |
 | 已有 `mipmap_strategy` 且不同值 | 删除旧字段，保留新字段（新版以新字段为准） | 有 |
@@ -78,7 +78,7 @@
 已由 [ModernFormat71UpgradeTest](../../../src/test/java/top/syshub/viarp/convert/ModernFormat71UpgradeTest.java) 覆盖（10 个用例，全部通过）：
 
 1. `true` → `dark_cutout`，`blur`/`clamp`/`animation` 保留（`mapsDarkenedCutoutTrueToDarkCutout`）。
-2. `false` → `auto`，并产生告警（`mapsExplicitFalseToAutoAndWarns`）。
+2. `false` → `auto`，且不产生 71.0 告警（`mapsExplicitFalseToAutoQuietly`）。
 3. 非布尔旧值 → 删除并告警（`dropsInvalidLegacyValueWithWarning`）。
 4. 新旧字段冲突 → 保留新值并告警（`keepsExistingStrategyWhenConflicting`）。
 5. 新旧字段同值 → 删除旧字段（`removesLegacyWhenStrategyMatches`）。

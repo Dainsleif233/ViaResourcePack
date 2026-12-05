@@ -159,10 +159,6 @@ public final class ModernPackUpgrades {
                                 + file + "; the existing mipmap_strategy takes precedence.");
                     } else {
                         texture.put("mipmap_strategy", strategy);
-                        if (Boolean.FALSE.equals(legacy)) {
-                            workspace.warn("71.0: explicit non-darkened mipmaps now use auto; cutout mipmaps "
-                                    + "may look different: " + file);
-                        }
                     }
                 }
             }

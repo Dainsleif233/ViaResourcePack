@@ -9,7 +9,7 @@
 
 1. **71.0 唯一影响资源包的 Schema 变化是纹理元数据**：`texture.darkened_cutout_mipmap`（布尔，默认 `false`）被 `texture.mipmap_strategy`（枚举 `auto`/`mean`/`cutout`/`strict_cutout`/`dark_cutout`，默认 `auto`）取代。旧字段被 codec 静默忽略，旧 `true` 的变暗效果随之丢失 ⇒ 红线 13 的「改」，需要迁移。
 2. **映射关系**：`darkened_cutout_mipmap: true` 与 `mipmap_strategy: "dark_cutout"` 完全等价（同一个 `darkenedAlphaBlend`）；`false` 最接近 `auto`（透明→`cutout`、不透明→`mean`），但 `cutout` 的 alpha 阈值由 0.3 改为 0.2，且改为从原始纹理按块取样，属原版自身的行为调整，无法精确复原。
-3. **项目已实现该迁移并有测试**：`ModernPackUpgrades` 的 71.0 分支（[ModernPackUpgrades.java:80-81](../../../src/main/java/top/syshub/viarp/convert/modern/ModernPackUpgrades.java#L80-L81)）调用 `migrateMipmapMetadata`（[:124-169](../../../src/main/java/top/syshub/viarp/convert/modern/ModernPackUpgrades.java#L124-L169)）：`true`→`dark_cutout`、`false`→`auto` 并告警、非法新旧值清除并告警、冲突时保留新字段；[ModernFormat71UpgradeTest](../../../src/test/java/top/syshub/viarp/convert/ModernFormat71UpgradeTest.java) 覆盖 10 个用例。
+3. **项目已实现该迁移并有测试**：`ModernPackUpgrades` 的 71.0 分支（[ModernPackUpgrades.java:80-81](../../../src/main/java/top/syshub/viarp/convert/modern/ModernPackUpgrades.java#L80-L81)）调用 `migrateMipmapMetadata`（[:124-169](../../../src/main/java/top/syshub/viarp/convert/modern/ModernPackUpgrades.java#L124-L169)）：`true`→`dark_cutout`、`false`→`auto`（静默，与原版默认一致）、非法新旧值清除并告警、冲突时保留新字段；[ModernFormat71UpgradeTest](../../../src/test/java/top/syshub/viarp/convert/ModernFormat71UpgradeTest.java) 覆盖 10 个用例。
 4. **已补齐**：非法 `mipmap_strategy` 会被清除并告警（71.0 里非法枚举会让整张精灵被丢弃，见 §4.3），旧字段无论是否冲突都会删除，并有 `ModernFormat71UpgradeTest` 的 10 个用例覆盖。
 5. **其余 169 个文件都是渲染管线与运行时重构**（`RenderType`/`RenderStateShard` 拆到 `renderer/rendertype` 包、Mipmap 采样改进、动态纹理在所有 MipMap 等级显示、信标与红石粉支持透明像素），不改变任何资源包 JSON Schema：全补丁只有 1 处 `Codec` 字段变化，即 `TextureMetadataSection`。
 6. **语言文件无需迁移**：`en_us` 7695 → 7696 键（+1 / −0 / 改 23，基本都是调试快捷键名首字母大写）。
@@ -88,7 +88,7 @@
 
 1. 读取 JSON 对象；`texture` 不是对象时跳过。
 2. 已有 `mipmap_strategy` 但不是 5 个合法枚举名之一：删除并告警（非法值会让整张精灵被丢弃，见 §4.3）。
-3. 有 `darkened_cutout_mipmap`：总是删除旧字段；布尔值时 `true` → `"dark_cutout"`、`false` → `"auto"` 并告警「cutout mipmaps may look different」；非布尔值告警丢弃。
+3. 有 `darkened_cutout_mipmap`：总是删除旧字段；布尔值时 `true` → `"dark_cutout"`、`false` → `"auto"`（即 71.0 的默认值，不告警）；非布尔值告警丢弃。
 4. 已有合法 `mipmap_strategy` 且与映射结果不同：告警，保留新字段（新版以新字段为准）。
 5. `blur`、`clamp`、`animation` 等其他段原样保留；只有确实改动时才写回（规范化 JSON + 换行），重复执行幂等。
 
