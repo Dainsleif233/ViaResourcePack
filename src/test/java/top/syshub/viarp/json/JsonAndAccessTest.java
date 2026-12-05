@@ -38,6 +38,28 @@ class JsonAndAccessTest {
     }
 
     @Test
+    void strictParsingRejectsBomCommentsAndTrailingCommasButKeepsTheLenientEntries() throws JsonException {
+        assertThat(Json.parseObject("{\"a\":[1,2]}")).containsEntry("a", Arrays.asList(1L, 2L));
+
+        assertThatThrownBy(() -> Json.parseStrict("\uFEFF{\"a\":1}"))
+                .isInstanceOf(JsonException.class)
+                .hasMessageContaining("BOM");
+        assertThatThrownBy(() -> Json.parseStrict("{// comment\n\"a\":1}"))
+                .isInstanceOf(JsonException.class)
+                .hasMessageContaining("comments");
+        assertThatThrownBy(() -> Json.parseStrict("{\"a\":1,}"))
+                .isInstanceOf(JsonException.class)
+                .hasMessageContaining("trailing comma");
+        assertThatThrownBy(() -> Json.parseStrict("[1,2,]"))
+                .isInstanceOf(JsonException.class)
+                .hasMessageContaining("trailing comma");
+
+        assertThat(Json.parseStrict("{\"a\":[1,2],\"b\":null}"))
+                .isEqualTo(Json.parse("{\"a\":[1,2],\"b\":null}"));
+        assertThat(Json.MAX_INPUT_CHARS).isEqualTo(4 * 1024 * 1024);
+    }
+
+    @Test
     void duplicateKeyRejectionThrowsJsonException() {
         assertThatThrownBy(() -> Json.parseObjectRejectingDuplicateKeys("{\"a\":1,\"a\":2}"))
                 .isInstanceOf(JsonException.class);

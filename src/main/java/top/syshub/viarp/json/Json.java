@@ -25,7 +25,8 @@ import java.util.Map;
  */
 public final class Json {
 
-    private static final int MAX_INPUT_CHARS = 4 * 1024 * 1024;
+    /** 输入文本上限；超出时解析直接拒绝，迁移侧据此区分「解析器预算」与「语法非法」。 */
+    public static final int MAX_INPUT_CHARS = 4 * 1024 * 1024;
     private static final int MAX_CONTAINER_DEPTH = 96;
     private static final int MAX_NUMBER_LENGTH = 512;
     private static final int MAX_PRETTY_DEPTH = 16;
@@ -34,30 +35,40 @@ public final class Json {
 
     private final String text;
     private final boolean rejectDuplicateKeys;
+    private final boolean strict;
     private int pos;
 
-    private Json(String text, boolean rejectDuplicateKeys) {
+    private Json(String text, boolean rejectDuplicateKeys, boolean strict) {
         this.text = text;
         this.rejectDuplicateKeys = rejectDuplicateKeys;
+        this.strict = strict;
     }
 
     /** 解析一段 JSON 文本。 */
     public static Object parse(String raw) throws JsonException {
-        return parse(raw, false);
+        return parse(raw, false, false);
     }
 
-    private static Object parse(String raw, boolean rejectDuplicateKeys) throws JsonException {
+    /** 严格解析：在 {@link #parse} 的语法校验之外再拒绝 BOM、注释与对象/数组的尾逗号（RFC 8259）。 */
+    public static Object parseStrict(String raw) throws JsonException {
+        return parse(raw, false, true);
+    }
+
+    private static Object parse(String raw, boolean rejectDuplicateKeys, boolean strict) throws JsonException {
         if (raw == null) {
             throw new JsonException("input is null");
         }
         String text = raw;
         if (!text.isEmpty() && text.charAt(0) == '\uFEFF') {
+            if (strict) {
+                throw new JsonException("UTF-8 BOM is not allowed in strict JSON");
+            }
             text = text.substring(1);
         }
         if (text.length() > MAX_INPUT_CHARS) {
             throw new JsonException("JSON input exceeds " + MAX_INPUT_CHARS + " characters");
         }
-        Json json = new Json(text, rejectDuplicateKeys);
+        Json json = new Json(text, rejectDuplicateKeys, strict);
         json.skipWhitespace();
         Object value = json.readValue(0);
         json.skipWhitespace();
@@ -74,7 +85,7 @@ public final class Json {
 
     /** 内容改写要求唯一键和精确数值，但仍接受注释和尾逗号。 */
     public static Map<String, Object> parseObjectRejectingDuplicateKeys(String raw) throws JsonException {
-        return requireObject(parse(raw, true));
+        return requireObject(parse(raw, true, false));
     }
 
     @SuppressWarnings("unchecked")
@@ -133,6 +144,9 @@ public final class Json {
         while (true) {
             skipWhitespace();
             if (peek() == '}') { // 容忍末尾逗号
+                if (strict) {
+                    throw error("trailing comma is not allowed in strict JSON");
+                }
                 pos++;
                 return map;
             }
@@ -174,6 +188,9 @@ public final class Json {
         while (true) {
             skipWhitespace();
             if (peek() == ']') { // 容忍末尾逗号
+                if (strict) {
+                    throw error("trailing comma is not allowed in strict JSON");
+                }
                 pos++;
                 return list;
             }
@@ -390,11 +407,17 @@ public final class Json {
             if (c == ' ' || c == '\t' || c == '\n' || c == '\r') {
                 pos++;
             } else if (c == '/' && pos + 1 < text.length() && text.charAt(pos + 1) == '/') {
+                if (strict) {
+                    throw error("comments are not allowed in strict JSON");
+                }
                 pos += 2;
                 while (pos < text.length() && text.charAt(pos) != '\n') {
                     pos++;
                 }
             } else if (c == '/' && pos + 1 < text.length() && text.charAt(pos + 1) == '*') {
+                if (strict) {
+                    throw error("comments are not allowed in strict JSON");
+                }
                 int commentStart = pos;
                 pos += 2;
                 boolean closed = false;

@@ -23,6 +23,7 @@ import top.syshub.viarp.convert.classic.ClassicSoundUpgrades;
 import top.syshub.viarp.convert.classic.GuiAtlasUpgrade;
 import top.syshub.viarp.json.Json;
 import top.syshub.viarp.json.JsonAccess;
+import top.syshub.viarp.json.JsonException;
 import top.syshub.viarp.pack.PackFormat;
 
 /** 18–64 的小步迁移；按原版实际路径和已确认的结构槽操作。 */
@@ -255,6 +256,11 @@ public final class IntermediatePackUpgrades {
                 // 25w17a：定位条圆点改由 waypoint_style 选图；天空/星星从 position 拆成 sky/stars 独立程序。
                 migrateLocatorBarDot58(workspace);
                 migratePositionSky58(workspace);
+                break;
+            case 59:
+                // 25w18a：定位条箭头改为纵向双帧动画；四个资源加载器改用严格 JSON。
+                migrateLocatorBarArrows59(workspace);
+                normalizeStrictJson59(workspace);
                 break;
             case 60:
                 PanoramaCubeMapUpgrade.upgrade(workspace);
@@ -1850,6 +1856,133 @@ public final class IntermediatePackUpgrades {
             return text + "\n#define FOG_IS_SKY\n";
         }
         return text.substring(0, lineEnd + 1) + "#define FOG_IS_SKY\n" + text.substring(lineEnd + 1);
+    }
+
+    /** 59(25w18a)：定位条箭头由 14×5 的横向双帧改为 7×10 的纵向双帧，帧时长改由 animation 边车
+     *  描述（第一帧 10 tick、第二帧 4 tick，与旧渲染器的 ticks%14>9 逐 tick 等价）。像素原样重排，
+     *  只是把左右两半叠成上下两半，帧高仍取旧图高度。作者已有的 animation 段说明他自行帧化，不猜帧序。 */
+    private static void migrateLocatorBarArrows59(UpgradeWorkspace workspace) throws IOException {
+        migrateLocatorBarArrow59(workspace, "up");
+        migrateLocatorBarArrow59(workspace, "down");
+    }
+
+    private static void migrateLocatorBarArrow59(UpgradeWorkspace workspace, String direction) throws IOException {
+        String file = GUI + "sprites/hud/locator_bar_arrow_" + direction + ".png";
+        if (!workspace.hasFile(file)) {
+            return;
+        }
+        String meta = file + ".mcmeta";
+        Map<String, Object> metadata = null;
+        if (workspace.hasFile(meta)) {
+            metadata = workspace.readObject(meta, "Format 59");
+            if (metadata == null) {
+                warn(workspace, 59, meta, "metadata could not be parsed; the legacy arrow pair is kept unchanged");
+                return;
+            }
+            if (metadata.containsKey("animation")) {
+                return;
+            }
+        }
+        BufferedImage image = UpgradePng.image(workspace.path(file));
+        int width = image.getWidth();
+        int height = image.getHeight();
+        if (width % 2 != 0) {
+            warn(workspace, 59, file, "odd width " + width + " cannot be split into two horizontal frames; kept unchanged");
+            return;
+        }
+        int frameWidth = width / 2;
+        BufferedImage stacked = new BufferedImage(frameWidth, height * 2, BufferedImage.TYPE_INT_ARGB);
+        for (int y = 0; y < height; y++) {
+            for (int x = 0; x < width; x++) {
+                stacked.setRGB(x % frameWidth, x < frameWidth ? y : y + height, image.getRGB(x, y));
+            }
+        }
+        UpgradePng.write(workspace.path(file), stacked);
+        if (metadata != null) {
+            metadata.remove("gui");
+            metadata.put("animation", arrowAnimation59(height));
+            workspace.writeText(meta, Json.write(metadata));
+        } else if (height != 5) {
+            Map<String, Object> root = new LinkedHashMap<String, Object>();
+            root.put("animation", arrowAnimation59(height));
+            workspace.writeNewText(meta, Json.write(root));
+        }
+        warn(workspace, 59, file, "stacked the horizontal frames vertically as " + frameWidth + "x" + (height * 2)
+                + "; animation is metadata driven now (frame 0: 10 ticks, frame 1: 4 ticks, height " + height + ")"
+                + (metadata != null ? " and the sidecar was rewritten"
+                        : height != 5 ? " and a sidecar was created" : " and the inherited sidecar already matches"));
+    }
+
+    private static Map<String, Object> arrowAnimation59(int frameHeight) {
+        List<Object> frames = new ArrayList<Object>();
+        frames.add(arrowFrame59(0, 10));
+        frames.add(arrowFrame59(1, 4));
+        Map<String, Object> animation = new LinkedHashMap<String, Object>();
+        animation.put("frames", frames);
+        animation.put("height", Long.valueOf(frameHeight));
+        return animation;
+    }
+
+    private static Map<String, Object> arrowFrame59(int index, int time) {
+        Map<String, Object> frame = new LinkedHashMap<String, Object>();
+        frame.put("index", Long.valueOf(index));
+        frame.put("time", Long.valueOf(time));
+        return frame;
+    }
+
+    /** 59(25w18a)：post_effect/atlas/blockstate/item 四个加载器改用 Gson 严格模式（前导 BOM 由 Gson 自己跳过）。
+     *  旧包里的注释、尾逗号等宽松写法会让整份文件加载失败：能宽松解析的就按严格 JSON 重写；解析不了的
+     *  文件在新版已无消费者，删除并记录。加载器不区分命名空间，所以所有命名空间都要处理。 */
+    private static void normalizeStrictJson59(UpgradeWorkspace workspace) throws IOException {
+        for (String file : new ArrayList<String>(workspace.files())) {
+            if (!strictJsonFamily59(file)) {
+                continue;
+            }
+            String text = workspace.readText(file, "Format 59");
+            if (text == null) {
+                continue;
+            }
+            if (text.length() > Json.MAX_INPUT_CHARS) {
+                warn(workspace, 59, file, "JSON exceeds the migration parser budget; kept unchanged");
+                continue;
+            }
+            try {
+                Json.parseStrict(text);
+                continue;
+            } catch (JsonException notStrict) {
+                // 继续：尝试宽松读入后重写。
+            }
+            Object value;
+            try {
+                value = Json.parse(text);
+            } catch (JsonException broken) {
+                workspace.deleteFile(file);
+                warn(workspace, 59, file, "lenient JSON could not be parsed either (" + broken.getMessage()
+                        + "); removed because the 59 loader rejects it");
+                continue;
+            }
+            String normalized;
+            try {
+                normalized = Json.write(value);
+                Json.parseStrict(normalized);
+            } catch (JsonException | IllegalArgumentException failure) {
+                workspace.deleteFile(file);
+                warn(workspace, 59, file, "could not be re-serialized as strict JSON (" + failure.getMessage()
+                        + "); removed because the 59 loader rejects it");
+                continue;
+            }
+            workspace.writeText(file, normalized);
+            warn(workspace, 59, file, "accepted lenient JSON (comments or trailing commas); rewritten as strict JSON");
+        }
+    }
+
+    private static boolean strictJsonFamily59(String file) {
+        String path = MigrationTables.assetPath(file);
+        if (path == null || !path.endsWith(".json")) {
+            return false;
+        }
+        return path.startsWith("post_effect/") || path.startsWith("atlases/")
+                || path.startsWith("blockstates/") || path.startsWith("items/");
     }
 
     private static void warn(UpgradeWorkspace workspace, int format, String file, String message) {
