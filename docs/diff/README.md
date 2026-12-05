@@ -78,6 +78,7 @@
 | `71.0 → 72.0` | `refer/diff/71.0-72.0.patch` | [format-71.0-to-72.0/README.md](format-71.0-to-72.0/README.md) | 已建立 |
 | `73.0 → 74.0` | `refer/diff/73.0-74.0.patch` | [format-73-to-74/README.md](format-73-to-74/README.md) | 已建立 |
 | `74.0 → 75.0` | `refer/diff/74.0-75.0.patch` | [format-74.0-to-75.0/README.md](format-74.0-to-75.0/README.md) | 已建立 |
+| `76.0 → 77.0` | `refer/diff/76.0-77.0.patch` | [format-76.0-to-77.0/README.md](format-76.0-to-77.0/README.md) | 已建立 |
 | `77.0 → 78.0` | `refer/diff/77.0-78.0.patch` | [format-77.0-to-78.0/README.md](format-77.0-to-78.0/README.md) | 已建立 |
 | `78.0 → 78.1` | `refer/diff/78.0-78.1.patch` | [format-78.0-to-78.1/README.md](format-78.0-to-78.1/README.md) | 已建立 |
 | `79.0 → 80.0` | `refer/diff/79.0-80.0.patch` | [format-79.0-to-80.0/README.md](format-79.0-to-80.0/README.md) | 已建立 |
