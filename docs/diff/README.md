@@ -76,6 +76,7 @@
 | `70.0 → 70.1` | `refer/diff/70.0-70.1.patch` | [format-70.0-to-70.1/README.md](format-70.0-to-70.1/README.md) | 已建立 |
 | `70.1 → 71.0` | `refer/diff/70.1-71.0.patch` | [format-70.1-to-71.0/README.md](format-70.1-to-71.0/README.md) | 已建立 |
 | `71.0 → 72.0` | `refer/diff/71.0-72.0.patch` | [format-71.0-to-72.0/README.md](format-71.0-to-72.0/README.md) | 已建立 |
+| `73.0 → 74.0` | `refer/diff/73.0-74.0.patch` | [format-73-to-74/README.md](format-73-to-74/README.md) | 已建立 |
 
 ## 阅读约定
 

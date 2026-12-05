@@ -84,6 +84,8 @@ public final class ModernPackUpgrades {
                 workspace.warn("73.0: retained custom blocks atlas; review item sprite sources for the separate items atlas.");
             }
             ItemAtlasSplitDiagnostics.inspect(workspace);
+        } else if (major == 74 && minor == 0) {
+            BlockModelAtlasUpgrade.apply(workspace);
         } else if (major == 83 && minor == 0) {
             SpecialItemTransforms.apply(workspace);
         } else if ((major == 86 && minor <= 1) || (major == 87 && minor == 0)) {
