@@ -46,7 +46,7 @@
 1. 建立改名表：纹理 `block/creaking_heart_active → block/creaking_heart_awake`、`block/creaking_heart_top_active → block/creaking_heart_top_awake`；模型 `creaking_heart_active(_horizontal) → creaking_heart_awake(_horizontal)`。
 2. 纹理经 `planTexturePair`、模型经 `planFile` 加入移动表：目标已存在时按「挪」的规则删除旧文件并告警，否则移动；随后 `workspace.moveFiles(moves)`。
 3. `rewriteModelReferences(workspace, 47, models, textures)` 扫描全部 `models/*.json`（不含 `models/equipment/`）与 `blockstates/*.json`，重写 `parent`、`textures` 槽位、`overrides[].model`、`elements[].faces[].texture` 以及方块状态里的 `model` 引用。
-4. `rewriteCreakingHeartState` 遍历**所有命名空间**的 `blockstates/creaking_heart.json`：变体键 `active=true → creaking_heart_state=awake`，`active=false` 生成 `uprooted` 与 `dormant` 两个键；multipart 的 `when`（字符串、`OR` / `AND` 对象）递归改写，`active=false` 用 `OR(uprooted,dormant)` 保留语义；作者已写的三态键或条件不覆盖。
+4. `rewriteCreakingHeartState` 只处理原版命名空间的 `blockstates/creaking_heart.json`：变体键 `active=true → creaking_heart_state=awake`，`active=false` 生成 `uprooted` 与 `dormant` 两个键；multipart 的 `when`（字符串、`OR` / `AND` 对象）递归改写，`active=false` 用 `OR(uprooted,dormant)` 保留语义；作者已写的三态键或条件不覆盖。
 
 ## 5. 分析与判定
 

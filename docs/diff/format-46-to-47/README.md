@@ -13,7 +13,7 @@
 4. 其余资产增量全部是新内容：`leaf_litter`、`wildflowers` 的 blockstate / 模型 / 物品定义与贴图，`particles/tinted_leaves.json` 与 12 张落叶粒子图，`cold_pig.png` / `warm_pig.png`。红线 12：不补。
 5. 语言文件：`lang/en_us.json` 新增 3 键、改值 11 键、删除 0 键；`lang/deprecated.json` 的 `removed` 数组有增删。旧包只覆盖个别键时缺键由原版兜底；项目只在原版注册 ID 改名时处理配套语言键，本边界没有这类改名。
 6. **74 个 Java 文件全部是内部重构**：加权随机列表换成 `WeightedList`、图集与模型加载改用 `Util.mapValues`、`SectionPos` / `Octree` 坐标、后处理 target 引用、`ClickEvent` 改 sealed interface、猪变体模型与渲染状态等。`ClientItemInfoLoader`、`BlockModel`、`ItemModel`、`ModelDiscovery` 等模型 schema 类不在补丁里 ⇒ 本边界没有 blockstate / item model / atlas / `.mcmeta` 的 schema 变化。
-7. **实现**（`case 47`，[IntermediatePackUpgrades.java:198-202](../../../src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java#L198-L202)）：把 `active` 的模型与纹理改名为 `awake`，目标已存在时按「挪」的规则删旧保新；`blockstates/creaking_heart.json`（所有命名空间）的变体键与 multipart 条件重写为三态，`active=false` 同时保留 `uprooted` 与 `dormant`；`pig.png` 的 2:1 画布补齐为正方形透明画布。单元测试见 [IntermediateFormat47UpgradeTest.java](../../../src/test/java/top/syshub/viarp/convert/IntermediateFormat47UpgradeTest.java)。
+7. **实现**（`case 47`，[IntermediatePackUpgrades.java:198-202](../../../src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java#L198-L202)）：把 `active` 的模型与纹理改名为 `awake`，目标已存在时按「挪」的规则删旧保新；`blockstates/creaking_heart.json`（仅 `assets/minecraft/`）的变体键与 multipart 条件重写为三态，`active=false` 同时保留 `uprooted` 与 `dormant`；`pig.png` 的 2:1 画布补齐为正方形透明画布。单元测试见 [IntermediateFormat47UpgradeTest.java](../../../src/test/java/top/syshub/viarp/convert/IntermediateFormat47UpgradeTest.java)。
 
 ## 1. 版本跃迁与文件分组
 
@@ -90,7 +90,7 @@
 | 变更项 | 47 原版资产 | 当前实现 | 判定 |
 |---|---|---|---|
 | Creaking `active` 纹理 / 模型改名 | `_active` → `_awake`（4 文件） | `migrateCreakingHeart`（[IntermediatePackUpgrades.java:769-789](../../../src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java#L769-L789)）用 `planTexturePair` / `planFile` 移动（目标已存在则删旧保新）并 `rewriteModelReferences` | **已实现** |
-| Creaking blockstate `active` → 三态 | 6 → 9 变体 | `rewriteCreakingHeartState`（[同文件:794-845](../../../src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java#L794-L845)）重写变体键与 multipart 条件，覆盖所有命名空间；`active=false` 生成 `uprooted` 与 `dormant` | **已实现** |
+| Creaking blockstate `active` → 三态 | 6 → 9 变体 | `rewriteCreakingHeartState`（[同文件:794-845](../../../src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java#L794-L845)）重写变体键与 multipart 条件，仅处理原版命名空间；`active=false` 生成 `uprooted` 与 `dormant` | **已实现** |
 | Creaking `dormant` 模型 / 纹理 | 新增 | 不处理（`dormant` 条件复用作者的旧模型） | 红线 12，正确 |
 | pig 画布 64×32 → 64×64 | 新增区全透明 | `expandPigTextureCanvas`（[同文件:976-996](../../../src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java#L976-L996)）补齐透明画布 | **已实现**（不迁移也不会错采样） |
 | leaf_litter / wildflowers / 粒子 / cold-warm pig 纹理 | 新增 | 不处理 | 红线 12，正确 |

@@ -121,7 +121,7 @@ class IntermediateFormat47UpgradeTest {
     }
 
     @Test
-    void rewritesCreakingHeartStateInEveryNamespace() throws IOException {
+    void leavesCreakingHeartStateInCustomNamespaceAlone() throws IOException {
         writeMcmeta(46);
         String custom = "assets/custom_pack/blockstates/creaking_heart.json";
         writeText(custom, "{\"variants\":{\"active=true\":{\"model\":\"custom:block/x\"}}}");
@@ -129,8 +129,8 @@ class IntermediateFormat47UpgradeTest {
         upgrade(47);
 
         Map<String, Object> variants = JsonAccess.object(readJson(custom), "variants");
-        assertThat(variants).containsKey("creaking_heart_state=awake");
-        assertThat(JsonAccess.object(variants.get("creaking_heart_state=awake")).get("model"))
+        assertThat(variants).containsOnlyKeys("active=true");
+        assertThat(JsonAccess.object(variants.get("active=true")).get("model"))
                 .isEqualTo("custom:block/x");
     }
 

@@ -790,10 +790,11 @@ public final class IntermediatePackUpgrades {
 
     /** 47：active 布尔拆成三态 creaking_heart_state。active=true 等价 awake；active=false 在旧版同时覆盖
      *  dormant 与 uprooted，两个新状态都沿用旧模型，避免新状态落到缺失模型。作者已提前适配的键不覆盖。
-     *  状态定义属于格式级结构，所有命名空间的 creaking_heart.json 都处理。 */
+     *  只处理原版命名空间 assets/minecraft/ 的同名文件；自定义命名空间不属于原版状态定义的变更。 */
     private static void rewriteCreakingHeartState(UpgradeWorkspace workspace) throws IOException {
         for (String file : workspace.files()) {
-            if (!"blockstates/creaking_heart.json".equals(MigrationTables.assetPath(file))) {
+            if (!file.startsWith("assets/minecraft/")
+                    || !"blockstates/creaking_heart.json".equals(MigrationTables.assetPath(file))) {
                 continue;
             }
             Map<String, Object> root = readObject(workspace, 47, file);
