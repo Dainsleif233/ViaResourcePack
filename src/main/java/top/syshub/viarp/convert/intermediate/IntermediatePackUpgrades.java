@@ -207,6 +207,13 @@ public final class IntermediatePackUpgrades {
                 });
                 MountSaddleUpgrades.apply(workspace);
                 break;
+            case 51:
+                // 25w06a：鸡纹理由 1 张拆成 3 张变体贴图；后处理顶点着色器的 Position 由像素坐标改为 [0,1] 单位四边形。
+                moveTexturePairs(workspace, 51, new String[][] {
+                        { "entity/chicken", "entity/chicken/temperate_chicken" }
+                }, true);
+                Shader51Upgrades.apply(workspace);
+                break;
             case 52:
                 // 25w07a (02027c155)：精确匹配的原版后处理用独立 vertex_shader/fragment_shader。
                 PostEffectUpgrades.apply(entered, workspace);
