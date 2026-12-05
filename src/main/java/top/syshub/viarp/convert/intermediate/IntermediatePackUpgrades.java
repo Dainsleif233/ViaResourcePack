@@ -238,9 +238,11 @@ public final class IntermediatePackUpgrades {
                 SpawnEggUpgrades.apply(workspace);
                 break;
             case 54:
+                // 25w10a：光效图拆分——盔甲光效改用 armor 图，物品光效改用早已存在的 item 图。
+                copyGlintItemTexture(workspace);
                 moveTexturePairs(workspace, 54, new String[][] {
                         { "misc/enchanted_glint_entity", "misc/enchanted_glint_armor" }
-                });
+                }, true);
                 break;
             case 57:
                 PostEffectUpgrades.apply(entered, workspace);
@@ -513,6 +515,30 @@ public final class IntermediatePackUpgrades {
             workspace.copyFile(sourceMeta, target + ".mcmeta");
         }
         warn(workspace, 53, source, "item model now samples item/leaf_litter; copied the block texture so the item keeps its appearance");
+    }
+
+    /** 54：物品光效由 entity 图改为 item 图。作者只覆写了 entity 图时，物品在 54 后会退回原版
+     *  美术；复制一份到 item 路径，保持旧包的呈现。作者已有 item 图（格式 13 起就存在）说明其已
+     *  自行适配，不覆盖。 */
+    private static void copyGlintItemTexture(UpgradeWorkspace workspace) throws IOException {
+        String source = VANILLA + "textures/misc/enchanted_glint_entity.png";
+        String sourceMeta = source + ".mcmeta";
+        if (!workspace.hasFile(source) && !workspace.hasFile(sourceMeta)) {
+            return;
+        }
+        String target = VANILLA + "textures/misc/enchanted_glint_item.png";
+        Set<String> occupied = occupiedFiles(workspace);
+        if (occupied(workspace, occupied, target) || occupied(workspace, occupied, target + ".mcmeta")) {
+            return;
+        }
+        if (workspace.hasFile(source)) {
+            workspace.copyFile(source, target);
+        }
+        if (workspace.hasFile(sourceMeta)) {
+            workspace.copyFile(sourceMeta, target + ".mcmeta");
+        }
+        warn(workspace, 54, source,
+                "item glint now samples misc/enchanted_glint_item; copied the old entity texture so items keep their appearance");
     }
 
     /** 48：PIG_SADDLE 从 64×32 的 PigModel.createSaddleLayer 换成 64×64 的 PigModel.createBodyLayer。 */
