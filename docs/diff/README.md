@@ -47,6 +47,7 @@
 | `43 → 44` | `refer/diff/43-44.patch` | [format-43-to-44/README.md](format-43-to-44/README.md) | 已建立 |
 | `44 → 45` | `refer/diff/44-45.patch` | [format-44-to-45/README.md](format-44-to-45/README.md) | 已建立 |
 | `45 → 46` | `refer/diff/45-46.patch` | [format-45-to-46/README.md](format-45-to-46/README.md) | 已建立 |
+| `46 → 47` | `refer/diff/46-47.patch` | [format-46-to-47/README.md](format-46-to-47/README.md) | 已建立 |
 
 ## 阅读约定
 
