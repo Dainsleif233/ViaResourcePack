@@ -8,6 +8,7 @@ import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.HashSet;
+import java.util.Map;
 import java.util.Set;
 
 import top.syshub.viarp.convert.UpgradePng;
@@ -75,8 +76,9 @@ final class PanoramaCubeMapUpgrade {
             return;
         }
         for (String name : names) {
-            if (Files.exists(workspace.path(name + ".mcmeta"), LinkOption.NOFOLLOW_LINKS)) {
-                retain(workspace, name + " has custom sidecar, legacy sampling semantics not inferred");
+            String blocked = blockingSidecar(workspace, name);
+            if (blocked != null) {
+                retain(workspace, blocked);
                 return;
             }
         }
@@ -120,6 +122,21 @@ final class PanoramaCubeMapUpgrade {
 
     private static Path stagedFace(Path staging, int face) {
         return staging.resolve(Integer.toString(face) + ".png");
+    }
+
+    /** 60 的 CubeMapTexture 硬编码 blur/clamp 元数据（TextureMetadataSection(true, false)），静态边车不再生效；
+     *  只有 animation 会改变 PNG 的帧布局，无法当作单张图重采样。返回阻止迁移的原因，null 表示可以继续。 */
+    private static String blockingSidecar(UpgradeWorkspace workspace, String name) throws IOException {
+        String sidecar = name + ".mcmeta";
+        if (!Files.exists(workspace.path(sidecar), LinkOption.NOFOLLOW_LINKS)) {
+            return null;
+        }
+        Map<String, Object> metadata = workspace.readObject(sidecar, "Format 60");
+        if (metadata == null) {
+            return name + " has an unreadable sidecar; frame layout not inferred";
+        }
+        return metadata.containsKey("animation")
+                ? name + " has animation metadata; frames cannot be resampled as one image" : null;
     }
 
     private static boolean hasRgb8Samples(BufferedImage image) {

@@ -263,8 +263,12 @@ public final class IntermediatePackUpgrades {
                 normalizeStrictJson59(workspace);
                 break;
             case 60:
+                // 25w19a：全景图改立方体贴图（六面必须同尺寸正方形）；状态效果图集并入 GUI 图集；
+                // 雾 Uniform 块与 include/fog.glsl 重写；移除 block.dried_ghast.hit 声音事件。
                 PanoramaCubeMapUpgrade.upgrade(workspace);
                 migrateMobEffectsAtlas(workspace);
+                Shader60Upgrades.apply(workspace);
+                ClassicSoundUpgrades.migrateEvents(workspace, 60);
                 break;
             case 61:
                 // 25w20a：core 着色器契约变化（EMISSIVE 守卫、云顶点索引、两个阶段补雾）。
@@ -1226,10 +1230,6 @@ public final class IntermediatePackUpgrades {
         if (!workspace.hasFile(old)) {
             return;
         }
-        if (Files.exists(workspace.path(target), LinkOption.NOFOLLOW_LINKS)) {
-            warn(workspace, 60, old, "status effects merged into GUI atlas; explicit GUI definition already exists, preserving both files for manual merging");
-            return;
-        }
         Map<String, Object> atlas = readObject(workspace, 60, old);
         if (atlas == null) {
             return;
@@ -1249,11 +1249,69 @@ public final class IntermediatePackUpgrades {
             }
             migrated.add(entry);
         }
-        if (!migrated.isEmpty()) {
-            // c48962f90：GUI 查找时给效果 ID 的 path 加 mob_effect/，保留 namespace。
-            atlas.put("sources", migrated);
-            workspace.writeText(target, Json.write(atlas));
+        if (migrated.isEmpty()) {
+            workspace.deleteFile(old);
+            return;
         }
+        Map<String, Object> gui = new LinkedHashMap<String, Object>();
+        List<Object> guiSources = new ArrayList<Object>();
+        if (Files.exists(workspace.path(target), LinkOption.NOFOLLOW_LINKS)) {
+            Map<String, Object> existing = readObject(workspace, 60, target);
+            Object existingSources = existing == null ? null : existing.get("sources");
+            if (!(existingSources instanceof List)) {
+                warn(workspace, 60, old, "existing GUI atlas has no readable sources list; preserving both files for manual merging");
+                return;
+            }
+            gui.putAll(existing);
+            guiSources.addAll((List<?>) existingSources);
+        } else {
+            // 包一旦提供 gui.json 就整份覆盖原版定义：新文件必须自己带上 60 节点原版的全部源，
+            // 否则 GUI 的所有精灵都会从图集里消失。见 docs/diff/format-59-to-60/mob-effect-atlas.md。
+            guiSources.add(atlasDirectory("gui/sprites", ""));
+            guiSources.add(atlasDirectory("mob_effect", "mob_effect/"));
+        }
+        Set<String> present = new HashSet<String>();
+        for (Object source : guiSources) {
+            String key = atlasSourceKey(JsonAccess.object(source));
+            if (key != null) {
+                present.add(key);
+            }
+        }
+        for (Object entry : migrated) {
+            String key = atlasSourceKey(JsonAccess.object(entry));
+            if (key != null && !present.add(key)) {
+                warn(workspace, 60, old, "status effect atlas source already present in GUI atlas; skipped: " + key);
+                continue;
+            }
+            guiSources.add(entry);
+        }
+        gui.put("sources", guiSources);
+        workspace.writeText(target, Json.write(gui));
+        // 60 不再注册 mob_effects 图集，旧定义已无消费者（红线 13）。
+        workspace.deleteFile(old);
+    }
+
+    private static Map<String, Object> atlasDirectory(String source, String prefix) {
+        Map<String, Object> entry = new LinkedHashMap<String, Object>();
+        entry.put("type", "directory");
+        entry.put("source", source);
+        entry.put("prefix", prefix);
+        return entry;
+    }
+
+    private static String atlasSourceKey(Map<String, Object> source) {
+        if (source == null) {
+            return null;
+        }
+        Object type = source.get("type");
+        if ("directory".equals(type) || "minecraft:directory".equals(type)) {
+            return "directory:" + source.get("source") + ":" + source.getOrDefault("prefix", "");
+        }
+        if ("single".equals(type) || "minecraft:single".equals(type)) {
+            Object resource = source.get("resource");
+            return "single:" + resource + ":" + source.getOrDefault("sprite", resource);
+        }
+        return null;
     }
 
     private static Map<String, Object> migrateMobEffectsSource(Map<String, Object> old) {

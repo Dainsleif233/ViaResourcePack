@@ -1,0 +1,5 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Dainsleif
+# 证据：docs/diff/format-59-to-60/sounds-and-misc.md（03.md:648-650 的 25w19a 条目；补丁只含 client）。仅 minecraft 命名空间。
+# 目标列为 - 表示事件在目标版本被移除：删除事件定义，并清理不再被任何保留事件引用的 OGG。
+block.dried_ghast.hit	-

@@ -19,6 +19,8 @@ public final class ClassicSoundUpgrades {
     private static final String MINECRAFT = "minecraft";
     private static final String VANILLA = "assets/" + MINECRAFT + "/";
     private static final String SOUND_DEFINITION = "/sounds.json";
+    /** 迁移表的目标列用 - 表示该事件在目标版本被移除。 */
+    private static final String REMOVED = "-";
 
     private ClassicSoundUpgrades() {
     }
@@ -88,6 +90,7 @@ public final class ClassicSoundUpgrades {
         String vanillaFile = VANILLA + "sounds.json";
         Map<String, Object> vanilla = files.contains(vanillaFile)
                 ? workspace.readObject(vanillaFile, "Format " + edge) : null;
+        List<String> removedSoundValues = new ArrayList<String>();
         for (String file : files) {
             if (!file.matches("assets/[A-Za-z0-9_.-]+/sounds\\.json")) {
                 continue;
@@ -95,9 +98,12 @@ public final class ClassicSoundUpgrades {
             String owner = file.substring("assets/".length(), file.length() - SOUND_DEFINITION.length());
             Map<String, Object> root = file.equals(vanillaFile) ? vanilla
                     : workspace.readObject(file, "Format " + edge);
-            if (root != null && migrateFile(workspace, file, owner, edge, root, aliases, fileAliases)) {
+            if (root != null && migrateFile(workspace, file, owner, edge, root, aliases, fileAliases, removedSoundValues)) {
                 workspace.writeText(file, Json.write(root));
             }
+        }
+        if (!removedSoundValues.isEmpty()) {
+            pruneUnreferencedSounds(workspace, edge, removedSoundValues);
         }
     }
 
@@ -116,16 +122,23 @@ public final class ClassicSoundUpgrades {
 
     private static boolean migrateFile(UpgradeWorkspace workspace, String file, String owner, int edge,
                                        Map<String, Object> root, Map<String, String> aliases,
-                                       Map<String, String> fileAliases) {
+                                       Map<String, String> fileAliases, List<String> removedSoundValues) {
         boolean changed = false;
         for (String key : new ArrayList<String>(root.keySet())) {
             Map<String, Object> event = JsonAccess.object(root.get(key));
             if (event == null) {
                 continue;
             }
+            String target = MINECRAFT.equals(owner) ? aliases.get(key) : null;
+            if (REMOVED.equals(target)) {
+                // 目标版本移除了这个事件：记录它引用的 OGG，稍后按整包引用关系统一清理。
+                collectSoundValues(event, removedSoundValues);
+                root.remove(key);
+                changed = true;
+                continue;
+            }
             changed |= migrateReferences(workspace, file, owner, edge, event, aliases, fileAliases);
-            if (MINECRAFT.equals(owner) && aliases.containsKey(key)) {
-                String target = aliases.get(key);
+            if (target != null) {
                 if (!root.containsKey(target)) {
                     root.put(target, event);
                 }
@@ -175,6 +188,99 @@ public final class ClassicSoundUpgrades {
         return changed;
     }
 
+    /** 收集事件里引用的 OGG（file:）与事件（event:），供移除事件后的引用关系分析使用。 */
+    private static void collectSoundValues(Map<String, Object> event, List<String> values) {
+        Object sounds = event.get("sounds");
+        if (!(sounds instanceof List)) {
+            return;
+        }
+        for (Object value : (List<?>) sounds) {
+            if (value instanceof String) {
+                values.add("file:" + value);
+                continue;
+            }
+            Map<String, Object> spec = JsonAccess.object(value);
+            if (spec == null || !(spec.get("name") instanceof String)) {
+                continue;
+            }
+            Object type = spec.get("type");
+            if (type == null || "file".equals(type)) {
+                values.add("file:" + spec.get("name"));
+            } else if ("event".equals(type)) {
+                values.add("event:" + spec.get("name"));
+            }
+        }
+    }
+
+    /** 被移除事件引用、且不再被任何保留事件引用的 OGG 没有消费者，按红线 13 删除并记录。 */
+    private static void pruneUnreferencedSounds(UpgradeWorkspace workspace, int edge, List<String> removedValues)
+            throws IOException {
+        Map<String, List<String>> events = new LinkedHashMap<String, List<String>>();
+        for (String file : workspace.files()) {
+            if (!file.matches("assets/[A-Za-z0-9_.-]+/sounds\\.json")) {
+                continue;
+            }
+            Map<String, Object> root = workspace.readObject(file, "Format " + edge);
+            if (root == null) {
+                // 有一个文件读不出来就无法证明某个 OGG 无人引用，整体不删。
+                return;
+            }
+            String owner = file.substring("assets/".length(), file.length() - SOUND_DEFINITION.length());
+            for (Map.Entry<String, Object> entry : root.entrySet()) {
+                Map<String, Object> event = JsonAccess.object(entry.getValue());
+                List<String> values = new ArrayList<String>();
+                if (event != null) {
+                    collectSoundValues(event, values);
+                }
+                events.put(owner + ":" + entry.getKey(), values);
+            }
+        }
+        Set<String> referenced = new HashSet<String>();
+        Set<String> visited = new HashSet<String>();
+        for (List<String> values : events.values()) {
+            for (String value : values) {
+                resolveSoundReference(value, events, referenced, visited);
+            }
+        }
+        Set<String> removed = new HashSet<String>();
+        for (String value : removedValues) {
+            resolveSoundReference(value, events, removed, new HashSet<String>());
+        }
+        for (String sound : removed) {
+            if (referenced.contains(sound)) {
+                continue;
+            }
+            String file = "assets/minecraft/sounds/" + sound + ".ogg";
+            if (!workspace.hasFile(file)) {
+                continue;
+            }
+            workspace.deleteFile(file);
+            workspace.warnFormat(edge, file, "referenced only by the sound event removed on format " + edge + "; deleted");
+        }
+    }
+
+    private static void resolveSoundReference(String value, Map<String, List<String>> events, Set<String> files,
+                                              Set<String> visited) {
+        if (value.startsWith("event:")) {
+            String name = value.substring("event:".length());
+            if (name.indexOf(':') < 0) {
+                name = MINECRAFT + ":" + name;
+            }
+            if (!visited.add(name)) {
+                return;
+            }
+            List<String> nested = events.get(name);
+            if (nested != null) {
+                for (String child : nested) {
+                    resolveSoundReference(child, events, files, visited);
+                }
+            }
+            return;
+        }
+        String path = value.startsWith("file:") ? value.substring("file:".length()) : value;
+        files.add(stripSoundPath(path));
+    }
+
     private static String reference(UpgradeWorkspace workspace, String file, String owner, int edge, String previous,
                                     boolean event, Map<String, String> aliases, Map<String, String> fileAliases) {
         int colon = previous.indexOf(':');
@@ -189,7 +295,10 @@ public final class ClassicSoundUpgrades {
             return previous;
         }
         if (event && MINECRAFT.equals(namespace)) {
-            path = aliases.getOrDefault(path, path);
+            String mapped = aliases.get(path);
+            if (mapped != null && !REMOVED.equals(mapped)) {
+                path = mapped;
+            }
         } else if (!event && fileAliases != null && MINECRAFT.equals(namespace)) {
             // OGG 改名的引用侧：原版命名空间的音效路径跟着文件一起改名，自定义命名空间的音效路径不动。
             String soundPath = path.endsWith(".ogg") ? path.substring(0, path.length() - ".ogg".length()) : path;
