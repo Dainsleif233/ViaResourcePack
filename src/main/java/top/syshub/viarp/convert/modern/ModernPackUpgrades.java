@@ -46,7 +46,9 @@ public final class ModernPackUpgrades {
             throws IOException {
         int major = entered.major();
         int minor = entered.minor();
-        if (major == 70 && minor == 0) {
+        if (major == 65 && minor == 0) {
+            PostEffect65Upgrades.apply(workspace);
+        } else if (major == 70 && minor == 0) {
             AliasFiles aliases = new AliasFiles(workspace);
             aliases.texture("environment/sun", "environment/celestial/sun");
             aliases.texture("environment/end_flash", "environment/celestial/end_flash");
