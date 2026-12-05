@@ -55,6 +55,7 @@
 | `51 → 52` | `refer/diff/51-52.patch` | [format-51-to-52/README.md](format-51-to-52/README.md) | 已建立 |
 | `52 → 53` | `refer/diff/52-53.patch` | [format-52-to-53/README.md](format-52-to-53/README.md) | 已建立 |
 | `54 → 55` | `refer/diff/54-55.patch` | [format-54-to-55/README.md](format-54-to-55/README.md) | 已建立 |
+| `55 → 56` | `refer/diff/55-56.patch` | [format-55-to-56/README.md](format-55-to-56/README.md) | 已建立 |
 
 ## 阅读约定
 
