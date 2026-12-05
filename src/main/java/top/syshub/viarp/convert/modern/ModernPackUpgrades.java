@@ -48,6 +48,8 @@ public final class ModernPackUpgrades {
         int minor = entered.minor();
         if (major == 65 && minor == 0) {
             PostEffect65Upgrades.apply(workspace);
+        } else if (major == 69 && minor == 0) {
+            Shader69Diagnostics.inspect(workspace);
         } else if (major == 70 && minor == 0) {
             AliasFiles aliases = new AliasFiles(workspace);
             aliases.texture("environment/sun", "environment/celestial/sun");
