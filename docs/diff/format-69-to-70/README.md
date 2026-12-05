@@ -118,7 +118,7 @@
 - `src/main/java/top/syshub/viarp/convert/modern/ModernPackUpgrades.java:70-77` 的 70.0 分支：
   `AliasFiles aliases = new AliasFiles(workspace); aliases.texture("environment/sun", "environment/celestial/sun"); aliases.texture("environment/end_flash", "environment/celestial/end_flash"); CelestialMoonUpgrade.apply(workspace); Gui70Upgrades.apply(workspace); Shader70Upgrades.apply(workspace);`
 - `AliasFiles`（同文件 :562 的私有嵌套类）只复制、保留来源（注释：保留来源供不受管理的 shader/CIT 等引用使用；PNG 与侧车作为一个冲突单元），目标被占用时告警不改。
-- `CelestialMoonUpgrade`：源 `assets/minecraft/textures/environment/moon_phases.png`；边车含 `animation` 时只警告不切，否则照常拆分，并把去掉 `animation` 后的边车内容写到每张相位图旁；`UpgradePng.scaledSheet(128,64)`；8 张写 `environment/celestial/moon/<phase>.png`，目标图或边车已存在则跳过；不删源图。
+- `CelestialMoonUpgrade`：源 `assets/minecraft/textures/environment/moon_phases.png`；边车含 `animation` 时只警告不切，否则照常拆分（成功时静默，红线 15），并把去掉 `animation` 后的边车内容写到每张相位图旁；`UpgradePng.scaledSheet(128,64)`；8 张写 `environment/celestial/moon/<phase>.png`，目标图或边车已存在则跳过；不删源图。
 - 结论：与 §2.1 的逐字节证据一致，天体迁移完整。
 
 ### 4.2 已实现：GUI 效果背景

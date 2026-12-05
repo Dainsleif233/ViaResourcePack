@@ -28,7 +28,6 @@ final class CelestialMoonUpgrade {
         Set<String> folded = workspace.foldedFiles();
         String sidecar = SOURCE + ".mcmeta";
         String carried = null;
-        boolean mapped = false;
         if (workspace.isPresent(folded, sidecar)) {
             Map<String, Object> metadata = workspace.readObject(sidecar, "Format 70");
             if (metadata == null) {
@@ -40,7 +39,6 @@ final class CelestialMoonUpgrade {
                 return;
             }
             carried = metadata.isEmpty() ? null : Json.write(metadata);
-            mapped = true;
         }
         BufferedImage moon;
         try {
@@ -64,10 +62,6 @@ final class CelestialMoonUpgrade {
             }
         } finally {
             moon.flush();
-        }
-        if (mapped) {
-            workspace.warn("70.0: mapped the moon_phases.png metadata (no animation) to the moon sprites; "
-                    + "the sheet and its sidecar were kept as is.");
         }
     }
 

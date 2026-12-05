@@ -234,7 +234,8 @@ class ModernFormat70UpgradeTest {
         List<String> warnings = upgrade(70, 0);
 
         assertThat(readText(MOON_DIR + "full_moon.png.mcmeta")).contains("\"blur\": false");
-        assertThat(warnings).anyMatch(w -> w.contains("mapped the moon_phases.png metadata"));
+        // 迁移成功时保持安静（红线 15）。
+        assertThat(warnings).noneMatch(w -> w.contains("moon_phases"));
     }
 
     @Test
