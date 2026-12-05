@@ -231,7 +231,7 @@ public final class IntermediatePackUpgrades {
                 PostEffectUpgrades.removeDeadPrograms(workspace);
                 break;
             case 53:
-                // 25w08a: 绵羊毛贴图改名；落叶堆物品改采样 item/leaf_litter；出生蛋改为每生物扁平贴图。
+                // 25w08a：绵羊毛贴图改名；落叶堆物品改采样 item/leaf_litter；出生蛋改为每生物扁平贴图。
                 moveTexturePairs(workspace, 53, new String[][] {
                         { "entity/sheep/sheep_fur", "entity/sheep/sheep_wool" }
                 }, true);
