@@ -38,6 +38,17 @@ public final class ModernPackUpgrades {
             {"jungle_explorer_map", "jungle_temple_map", "jungle_pyramid_map"},
             {"swamp_explorer_map", "swamp_hut_map", "swamp_hut_map"}
     };
+    // 67.0：链条方块/物品改名为 iron_chain，资源路径整体挪动；旧包覆写要跟着改名。
+    private static final String[][] CHAIN_RENAMES_67 = {
+            {"blockstates/chain.json", "blockstates/iron_chain.json"},
+            {"items/chain.json", "items/iron_chain.json"},
+            {"models/block/chain.json", "models/block/iron_chain.json"},
+            {"models/item/chain.json", "models/item/iron_chain.json"}
+    };
+    private static final String[][] CHAIN_TEXTURE_RENAMES_67 = {
+            {"textures/block/chain.png", "textures/block/iron_chain.png"},
+            {"textures/item/chain.png", "textures/item/iron_chain.png"}
+    };
 
     private ModernPackUpgrades() {
     }
@@ -48,6 +59,10 @@ public final class ModernPackUpgrades {
         int minor = entered.minor();
         if (major == 65 && minor == 0) {
             PostEffect65Upgrades.apply(workspace);
+        } else if (major == 65 && minor == 2) {
+            Lightmap65Upgrades.apply(workspace);
+        } else if (major == 67 && minor == 0) {
+            migrateChainRename(workspace);
         } else if (major == 69 && minor == 0) {
             Shader69Diagnostics.inspect(workspace);
         } else if (major == 70 && minor == 0) {
@@ -344,6 +359,113 @@ public final class ModernPackUpgrades {
                 writeObject(workspace, file, language);
             }
         }
+    }
+
+    /**
+     * 67.0 把链条方块与物品改名为 iron_chain：旧路径的文件在新版本没有消费者，
+     * 必须整体挪到新路径并同步改写引用；目标已存在说明包已自行适配，删旧保新。
+     */
+    private static void migrateChainRename(UpgradeWorkspace workspace) throws IOException {
+        Set<String> paths = workspace.foldedFiles();
+        Map<String, String> moves = new LinkedHashMap<String, String>();
+        for (String[] rename : CHAIN_RENAMES_67) {
+            planChainMove(workspace, paths, moves, VANILLA + rename[0], VANILLA + rename[1], false);
+        }
+        for (String[] rename : CHAIN_TEXTURE_RENAMES_67) {
+            planChainMove(workspace, paths, moves, VANILLA + rename[0], VANILLA + rename[1], true);
+        }
+        workspace.moveFiles(moves);
+        rewriteChainReferences(workspace);
+    }
+
+    /** PNG 与 .mcmeta 侧车作为一个冲突单元，和 {@link AliasFiles} 的口径一致。 */
+    private static void planChainMove(UpgradeWorkspace workspace, Set<String> paths, Map<String, String> moves,
+                                      String source, String target, boolean metadata) throws IOException {
+        boolean primary = workspace.hasFile(source);
+        boolean sidecar = metadata && workspace.hasFile(source + ".mcmeta");
+        if (!primary && !sidecar) {
+            return;
+        }
+        if (workspace.isOccupied(paths, target) || (metadata && workspace.isOccupied(paths, target + ".mcmeta"))) {
+            if (primary) {
+                workspace.deleteFile(source);
+            }
+            if (sidecar) {
+                workspace.deleteFile(source + ".mcmeta");
+            }
+            workspace.warn("67.0: removed legacy " + source + (sidecar ? " (+ .mcmeta)" : "")
+                    + "; the renamed destination " + target + " already exists and is kept");
+            return;
+        }
+        if (primary) {
+            moves.put(source, target);
+        }
+        if (sidecar) {
+            moves.put(source + ".mcmeta", target + ".mcmeta");
+        }
+    }
+
+    /** 只改写 minecraft 命名空间里的精确资源 ID，不碰 copper_chain、chain_command_block 等同前缀名。 */
+    private static void rewriteChainReferences(UpgradeWorkspace workspace) throws IOException {
+        Map<String, String> replacements = new LinkedHashMap<String, String>();
+        replacements.put("block/chain", "block/iron_chain");
+        replacements.put("item/chain", "item/iron_chain");
+        for (String file : workspace.files()) {
+            if (!file.startsWith(VANILLA) || !file.endsWith(".json")) {
+                continue;
+            }
+            Map<String, Object> root = readObject(workspace, file);
+            if (root != null && rewriteChainIds(root, replacements)) {
+                writeObject(workspace, file, root);
+            }
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private static boolean rewriteChainIds(Object node, Map<String, String> replacements) {
+        boolean changed = false;
+        if (node instanceof Map) {
+            for (Map.Entry<String, Object> entry : ((Map<String, Object>) node).entrySet()) {
+                Object value = entry.getValue();
+                if (value instanceof String) {
+                    String replacement = chainReplacement((String) value, replacements);
+                    if (replacement != null) {
+                        entry.setValue(replacement);
+                        changed = true;
+                    }
+                } else {
+                    changed |= rewriteChainIds(value, replacements);
+                }
+            }
+        } else if (node instanceof List) {
+            List<Object> list = (List<Object>) node;
+            for (int i = 0; i < list.size(); i++) {
+                Object value = list.get(i);
+                if (value instanceof String) {
+                    String replacement = chainReplacement((String) value, replacements);
+                    if (replacement != null) {
+                        list.set(i, replacement);
+                        changed = true;
+                    }
+                } else {
+                    changed |= rewriteChainIds(value, replacements);
+                }
+            }
+        }
+        return changed;
+    }
+
+    private static String chainReplacement(String id, Map<String, String> replacements) {
+        int colon = id.indexOf(':');
+        if (colon >= 0 && !"minecraft".equals(id.substring(0, colon))) {
+            return null;
+        }
+        String path = colon < 0 ? id : id.substring(colon + 1);
+        String replacement = replacements.get(path);
+        if (replacement == null) {
+            return null;
+        }
+        return colon < 0 ? replacement : "minecraft:" + replacement;
     }
 
     private static void addTextureAlias(AliasFiles aliases, Map<String, String> sprites, String from, String to)
