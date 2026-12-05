@@ -230,6 +230,11 @@ public final class IntermediatePackUpgrades {
                         "/shaders/core/", "/shaders/post/");
                 break;
             case 53:
+                // 25w08a: 绵羊毛贴图改名；落叶堆物品改采样 item/leaf_litter；出生蛋改为每生物扁平贴图。
+                moveTexturePairs(workspace, 53, new String[][] {
+                        { "entity/sheep/sheep_fur", "entity/sheep/sheep_wool" }
+                }, true);
+                copyLeafLitterItemTexture(workspace);
                 SpawnEggUpgrades.apply(workspace);
                 break;
             case 54:
@@ -484,6 +489,30 @@ public final class IntermediatePackUpgrades {
         }
         files.put(from, to);
         files.put(from + ".mcmeta", to + ".mcmeta");
+    }
+
+    /** 53：落叶堆物品模型的 layer0 由 block/leaf_litter 改为 item/leaf_litter。作者覆写的方块贴图
+     *  要复制一份到物品路径，否则物品退回原版美术；作者已覆写物品模型或物品贴图时说明其已自行适配，
+     *  不猜测意图、保持原样。 */
+    private static void copyLeafLitterItemTexture(UpgradeWorkspace workspace) throws IOException {
+        String source = VANILLA + "textures/block/leaf_litter.png";
+        String sourceMeta = source + ".mcmeta";
+        if (!workspace.hasFile(source) && !workspace.hasFile(sourceMeta)) {
+            return;
+        }
+        Set<String> occupied = occupiedFiles(workspace);
+        String target = VANILLA + "textures/item/leaf_litter.png";
+        if (occupied(workspace, occupied, target) || occupied(workspace, occupied, target + ".mcmeta")
+                || occupied(workspace, occupied, VANILLA + "models/item/leaf_litter.json")) {
+            return;
+        }
+        if (workspace.hasFile(source)) {
+            workspace.copyFile(source, target);
+        }
+        if (workspace.hasFile(sourceMeta)) {
+            workspace.copyFile(sourceMeta, target + ".mcmeta");
+        }
+        warn(workspace, 53, source, "item model now samples item/leaf_litter; copied the block texture so the item keeps its appearance");
     }
 
     /** 48：PIG_SADDLE 从 64×32 的 PigModel.createSaddleLayer 换成 64×64 的 PigModel.createBodyLayer。 */
