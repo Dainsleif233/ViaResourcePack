@@ -274,6 +274,11 @@ public final class IntermediatePackUpgrades {
                 // 25w20a：core 着色器契约变化（EMISSIVE 守卫、云顶点索引、两个阶段补雾）。
                 Shader61Upgrades.apply(workspace);
                 break;
+            case 63:
+                // 1.21.6-pre1：云恢复索引绘制（61 的 6 顶点展开作废）；玩家头拆成独立的 player_head special 类型。
+                Shader63Upgrades.apply(workspace);
+                ItemModel63Upgrades.apply(workspace);
+                break;
             default:
                 // 其余发布节点未确认本类能安全执行的迁移；不是完整的语义覆盖声明。
                 break;
