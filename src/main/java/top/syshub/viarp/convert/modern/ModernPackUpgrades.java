@@ -63,6 +63,8 @@ public final class ModernPackUpgrades {
             Lightmap65Upgrades.apply(workspace);
         } else if (major == 67 && minor == 0) {
             migrateChainRename(workspace);
+        } else if (major == 68 && minor == 0) {
+            Shader68Upgrades.apply(workspace);
         } else if (major == 69 && minor == 0) {
             Shader69Diagnostics.inspect(workspace);
         } else if (major == 70 && minor == 0) {
