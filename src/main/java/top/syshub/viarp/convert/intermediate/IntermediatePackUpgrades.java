@@ -188,6 +188,10 @@ public final class IntermediatePackUpgrades {
                 Metadata45Upgrades.apply(workspace);
                 ItemModel45Upgrades.apply(workspace);
                 break;
+            case 46:
+                // 1.21.4-pre1：holder_type 改名 context_entity_type，time 必须声明 source，local_time pattern 校验收紧。
+                ItemModel46Upgrades.apply(workspace);
+                break;
             case 47:
                 // 25w02a (9d861cd57)：布尔 active 首次拆为三态，awake 的材质/模型有已知新 ID。
                 migrateCreakingHeart(workspace);
