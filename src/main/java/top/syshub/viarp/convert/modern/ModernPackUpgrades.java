@@ -90,6 +90,8 @@ public final class ModernPackUpgrades {
             Shader75Upgrades.apply(workspace);
         } else if (major == 76 && minor == 0) {
             Lightmap76Upgrades.apply(workspace);
+        } else if (major == 77 && minor == 0) {
+            EntityTextureMoves77Upgrade.apply(workspace);
         } else if (major == 80 && minor == 0) {
             Shader80Upgrades.apply(workspace);
         } else if (major == 83 && minor == 0) {
