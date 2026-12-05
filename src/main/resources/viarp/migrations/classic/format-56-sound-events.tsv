@@ -1,0 +1,5 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Dainsleif
+# 证据：docs/diff/format-55-to-56/sounds-and-pack-metadata.md（03.md:523 的 25w15a 条目；补丁只含 client，实现前应双端 JAR 复核）。仅 minecraft 命名空间。
+# 1.21.5(55) → 25w15a(56)：声音事件键改名，OGG 文件与引用路径不变。
+block.sand.wind	block.dry_grass.ambient

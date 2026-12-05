@@ -244,6 +244,10 @@ public final class IntermediatePackUpgrades {
                         { "misc/enchanted_glint_entity", "misc/enchanted_glint_armor" }
                 }, true);
                 break;
+            case 56:
+                // 25w15a：沙地风声事件改名为干草堆环境音，OGG 文件不变。
+                ClassicSoundUpgrades.migrateEvents(workspace, 56);
+                break;
             case 57:
                 PostEffectUpgrades.apply(entered, workspace);
                 break;
