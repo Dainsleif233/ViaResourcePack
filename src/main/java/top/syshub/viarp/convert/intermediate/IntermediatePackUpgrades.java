@@ -212,6 +212,10 @@ public final class IntermediatePackUpgrades {
                 // 25w04a：原版 test_block 的 BlockState 属性 test_block_mode 改名 mode。
                 TestBlock49Upgrades.apply(workspace);
                 break;
+            case 50:
+                // 25w05a：温带猪/牛纹理改名，CowModel 与红/棕哞菇画布扩到 64×64。
+                migratePigAndCowVariants50(workspace);
+                break;
             case 51:
                 // 25w06a：鸡纹理由 1 张拆成 3 张变体贴图；后处理顶点着色器的 Position 由像素坐标改为 [0,1] 单位四边形。
                 moveTexturePairs(workspace, 51, new String[][] {
@@ -1101,6 +1105,45 @@ public final class IntermediatePackUpgrades {
             }
             UpgradePng.write(workspace.path(file), expanded);
         }
+    }
+
+    /** 50：25w05a 把温带猪/牛纹理改名，CowModel 画布由 64×32 改为 64×64，红/棕哞菇同步。
+     *  画布只扩 2:1 的无动画贴图，原有像素坐标不变；左腿改为镜像采样与右腿相同的 UV 区域，
+     *  单张贴图无法同时满足两侧，扩完保留原图并告警。 */
+    private static void migratePigAndCowVariants50(UpgradeWorkspace workspace) throws IOException {
+        expandCowTextureCanvas50(workspace, "textures/entity/cow/cow.png");
+        expandCowTextureCanvas50(workspace, "textures/entity/cow/red_mooshroom.png");
+        expandCowTextureCanvas50(workspace, "textures/entity/cow/brown_mooshroom.png");
+        moveTexturePairs(workspace, 50, new String[][] {
+                { "entity/pig/pig", "entity/pig/temperate_pig" },
+                { "entity/cow/cow", "entity/cow/temperate_cow" }
+        }, true);
+    }
+
+    private static void expandCowTextureCanvas50(UpgradeWorkspace workspace, String texture) throws IOException {
+        String path = VANILLA + texture;
+        if (!workspace.hasFile(path)) {
+            return;
+        }
+        if (workspace.hasFile(path + ".mcmeta")) {
+            warn(workspace, 50, path, "animation metadata prevents safe canvas expansion; retained at the legacy size");
+            return;
+        }
+        UpgradePng.Png png = UpgradePng.dimensions(workspace.path(path));
+        if (png.height * 2 != png.width) {
+            return;
+        }
+        BufferedImage image = UpgradePng.image(workspace.path(path));
+        BufferedImage expanded = new BufferedImage(image.getWidth(), image.getWidth(), BufferedImage.TYPE_INT_ARGB);
+        Graphics2D graphics = expanded.createGraphics();
+        try {
+            graphics.drawImage(image, 0, 0, null);
+        } finally {
+            graphics.dispose();
+        }
+        UpgradePng.write(workspace.path(path), expanded);
+        warn(workspace, 50, path, "canvas expanded to " + image.getWidth() + "x" + image.getWidth()
+                + "; the mirrored left leg shares the right leg UV region and cannot be fixed in the texture");
     }
 
     private static void migrateMobEffectsAtlas(UpgradeWorkspace workspace) throws IOException {
