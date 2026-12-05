@@ -15,7 +15,7 @@
 
 ## 1. 版本跃迁与文件分组
 
-格式 64 对应 1.21.7-rc2 → 1.21.8（2025-06-26，仅提升格式号），65.0 对应 25w31a（2025-07-29），见 [resource-pack-versions/README.md:88-89](../../research/resource-pack-versions/README.md#L88-L89)。65.1（25w32a）与 65.2（25w33a）只加粒子、纹理与声音事件，同属 65 major，本项目按节点逐个进入、无迁移动作。
+格式 64 对应 1.21.7-rc2 → 1.21.8（2025-06-26，仅提升格式号），65.0 对应 25w31a（2025-07-29），见 [resource-pack-versions/README.md:88-89](../../research/resource-pack-versions/README.md#L88-L89)。65.1（25w32a）没有任何资源包定义变化（只有铜器新资产与内部重构，见 [format-65.0-to-65.1/README.md](../format-65.0-to-65.1/README.md)），65.2（25w33a）同属 65 major；本项目按节点逐个进入、无迁移动作。
 
 430 个文件：359 个修改 + 63 个新增 + 8 个删除。以下路径省略公共前缀 `net/minecraft/client/`：
 
