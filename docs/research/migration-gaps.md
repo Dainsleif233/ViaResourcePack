@@ -57,7 +57,7 @@
 
 | 格式号 | 首发版本 | 变更 | 现状 |
 | --- | --- | --- | --- |
-| 78.0 | 26.1-snapshot-3 | 绊线纹理改用 alpha cutout 渲染 | 不可做（同一个 PNG 的渲染通道由引擎决定，旧包的半透明像素会被硬切） |
+| 78.0 | 26.1-snapshot-3 | 绊线从半透明 `TRIPWIRE` 渲染组并入 `CUTOUT`；原版给 `tripwire.png` 新增 `alpha_cutoff_bias:0.1` 边车，10 个绊线模型 UV 由 0–2 行改到 4–6 行 | 不可做（混合模式由渲染管线决定，资源包无法改写；边车按 `FallbackResourceManager.java:178` 的 packIndex 规则不会作用到资源包的 PNG；复制像素属伪造）。详见 [format-77.0-to-78.0/README.md](../diff/format-77.0-to-78.0/README.md) |
 | 81.0 | 26.1-snapshot-7 | `textures` 映射的非字符串条目被拒绝；对象形式新增 `force_translucent` | 部分可做（对象形式是新增，不需要改；只有把 sprite 写成非字符串的旧包会被拒） |
 
 ---
