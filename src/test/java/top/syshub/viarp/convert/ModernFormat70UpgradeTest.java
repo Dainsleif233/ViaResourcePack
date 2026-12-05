@@ -24,6 +24,13 @@ class ModernFormat70UpgradeTest {
     private static final String GUI = "assets/minecraft/textures/gui/sprites/container/inventory/";
     private static final String INCLUDE = "assets/minecraft/shaders/include/dynamictransforms.glsl";
     private static final String LINES = "assets/minecraft/shaders/core/rendertype_lines.vsh";
+    private static final String MOON = "assets/minecraft/textures/environment/moon_phases.png";
+    private static final String MOON_DIR = "assets/minecraft/textures/environment/celestial/moon/";
+    private static final String[] PHASES = {
+            "full_moon", "waning_gibbous", "third_quarter", "waning_crescent",
+            "new_moon", "waxing_crescent", "first_quarter", "waxing_gibbous"
+    };
+
     private static final String NINE_SLICE =
             "{\"gui\":{\"scaling\":{\"type\":\"nine_slice\",\"width\":32,\"height\":32,\"border\":4}}}";
 
@@ -201,6 +208,57 @@ class ModernFormat70UpgradeTest {
         List<String> warnings = upgrade(70, 0);
 
         assertThat(warnings).noneMatch(w -> w.contains("Format 70"));
+    }
+
+    @Test
+    void slicesMoonPhasesIntoPerPhaseSprites() throws IOException {
+        writeModernMcmeta(69, 0);
+        writePng(MOON, 128, 64);
+
+        List<String> warnings = upgrade(70, 0);
+
+        for (String phase : PHASES) {
+            assertThat(temp.resolve(MOON_DIR + phase + ".png")).exists();
+        }
+        // 原图仍保留，与天体迁移的既有口径一致。
+        assertThat(temp.resolve(MOON)).exists();
+        assertThat(warnings).noneMatch(w -> w.contains("moon_phases"));
+    }
+
+    @Test
+    void mapsNonAnimationMoonSidecarToPhaseSprites() throws IOException {
+        writeModernMcmeta(69, 0);
+        writePng(MOON, 128, 64);
+        writeText(MOON + ".mcmeta", "{\"texture\":{\"blur\":false}}");
+
+        List<String> warnings = upgrade(70, 0);
+
+        assertThat(readText(MOON_DIR + "full_moon.png.mcmeta")).contains("\"blur\": false");
+        assertThat(warnings).anyMatch(w -> w.contains("mapped the moon_phases.png metadata"));
+    }
+
+    @Test
+    void keepsAnimatedMoonPhases() throws IOException {
+        writeModernMcmeta(69, 0);
+        writePng(MOON, 128, 64);
+        writeText(MOON + ".mcmeta", "{\"animation\":{\"frametime\":2}}");
+
+        List<String> warnings = upgrade(70, 0);
+
+        assertThat(temp.resolve(MOON_DIR + "full_moon.png")).doesNotExist();
+        assertThat(warnings).anyMatch(w -> w.contains("animated metadata sidecar"));
+    }
+
+    @Test
+    void keepsExistingMoonSprite() throws IOException {
+        writeModernMcmeta(69, 0);
+        writePng(MOON, 128, 64);
+        writePng(MOON_DIR + "full_moon.png", 16, 16);
+
+        List<String> warnings = upgrade(70, 0);
+
+        assertThat(temp.resolve(MOON_DIR + "waning_gibbous.png")).exists();
+        assertThat(warnings).anyMatch(w -> w.contains("kept existing moon sprite"));
     }
 
     private void writeModernMcmeta(int major, int minor) throws IOException {
