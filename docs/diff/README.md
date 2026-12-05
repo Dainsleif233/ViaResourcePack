@@ -51,6 +51,7 @@
 | `47 → 48` | `refer/diff/47-48.patch` | [format-47-to-48/README.md](format-47-to-48/README.md) | 已建立 |
 | `48 → 49` | `refer/diff/48-49.patch` | [format-48-to-49/README.md](format-48-to-49/README.md) | 已建立 |
 | `50 → 51` | `refer/diff/50-51.patch` | [format-50-to-51/README.md](format-50-to-51/README.md) | 已建立 |
+| `51 → 52` | `refer/diff/51-52.patch` | [format-51-to-52/README.md](format-51-to-52/README.md) | 已建立 |
 | `52 → 53` | `refer/diff/52-53.patch` | [format-52-to-53/README.md](format-52-to-53/README.md) | 已建立 |
 | `54 → 55` | `refer/diff/54-55.patch` | [format-54-to-55/README.md](format-54-to-55/README.md) | 已建立 |
 

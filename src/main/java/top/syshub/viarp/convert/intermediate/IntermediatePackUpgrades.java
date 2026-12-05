@@ -224,10 +224,10 @@ public final class IntermediatePackUpgrades {
                 Shader51Upgrades.apply(workspace);
                 break;
             case 52:
-                // 25w07a (02027c155)：精确匹配的原版后处理用独立 vertex_shader/fragment_shader。
+                // 25w07a (02027c155)：渲染管线由代码构建，后处理 pass 改用独立 vertex_shader/fragment_shader，
+                // shaders/core 与 shaders/post 下的程序 JSON 不再被读取。
                 PostEffectUpgrades.apply(entered, workspace);
-                warnAssets(workspace, 52, "vanilla migrated to rendering pipeline; custom shaders must check separate shader fields and includes",
-                        "/shaders/core/", "/shaders/post/");
+                PostEffectUpgrades.removeDeadPrograms(workspace);
                 break;
             case 53:
                 // 25w08a: 绵羊毛贴图改名；落叶堆物品改采样 item/leaf_litter；出生蛋改为每生物扁平贴图。
