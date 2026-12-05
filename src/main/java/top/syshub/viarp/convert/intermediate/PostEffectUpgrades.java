@@ -6,6 +6,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -18,7 +19,7 @@ import top.syshub.viarp.pack.PackFormat;
 
 /**
  * 迁移后处理链 JSON：52 起 pass 由 program 改为独立的 vertex_shader/fragment_shader、uniform 补 type；
- * 57 起 uniform 改为按 program 分组的对象。52 同时清理已无消费者的 shader 程序 JSON。
+ * 57 起 uniform 改为按 UBO 块分组的对象。52 同时清理已无消费者的 shader 程序 JSON。
  * 不改 shader 源文件。
  */
 final class PostEffectUpgrades {
@@ -29,10 +30,9 @@ final class PostEffectUpgrades {
 
     /* ---------------- 57 ---------------- */
 
-    private static final PassRule COLOR = new PassRule(null, "sobel", "color_convolve", "ColorConfig",
-            new Slot("RedMatrix", 3), new Slot("GreenMatrix", 3), new Slot("BlueMatrix", 3));
-    private static final PassRule BITS = new PassRule(null, "sobel", "bits", "BitsConfig",
-            new Slot("Resolution", 1), new Slot("MosaicSize", 1));
+    /** 57 的 pass 按 (vertex_shader, fragment_shader) 对齐；uniform 按着色器里的 std140 UBO 块分组，
+     *  同一 pass 可以同时写多个块（如 spider 的 RotScaleConfig + SpiderConfig）。 */
+    private static final Map<String, PassRule> PASSES_57 = passes57();
 
     /* ---------------- 52 ---------------- */
 
@@ -376,7 +376,7 @@ final class PostEffectUpgrades {
             if (filtered) {
                 throw new UnsupportedEffect("pack filter or unreadable metadata prevents establishing shader fallback");
             }
-            migrate57(effect, file, passes, packed);
+            migrate57(effect, file, passes, packed, workspace);
             workspace.writeText(file, Json.write(effect) + "\n");
         } catch (UnsupportedEffect e) {
             workspace.warn(context + " [" + file + "] " + e.getMessage() + "; retaining original file");
@@ -402,15 +402,7 @@ final class PostEffectUpgrades {
     }
 
     private static void migrate57(Map<String, Object> effect, String file, List<Object> passes,
-            Set<String> packed) throws UnsupportedEffect {
-        PassRule[] rules;
-        String external;
-        if ((EFFECTS + "creeper.json").equals(file)) {
-            rules = new PassRule[] {COLOR, BITS};
-            external = "minecraft:main";
-        } else {
-            throw new UnsupportedEffect("no verified vanilla pass graph at this boundary");
-        }
+            Set<String> packed, UpgradeWorkspace workspace) throws UnsupportedEffect {
         if (!hasOnly(effect, "targets", "passes")) {
             throw new UnsupportedEffect("unknown effect fields");
         }
@@ -422,22 +414,27 @@ final class PostEffectUpgrades {
             }
             for (Map.Entry<String, Object> entry : targets.entrySet()) {
                 String id = targetId(entry.getKey());
-                Map<String, Object> definition = asObject(entry.getValue());
-                if (id.isEmpty() || id.equals(external) || !internal.add(id)
-                        || definition == null || !definition.isEmpty()) {
-                    throw new UnsupportedEffect("only distinct empty fullscreen targets are verified");
+                if (id.isEmpty() || "minecraft:main".equals(id) || !internal.add(id)
+                        || !validTarget57(asObject(entry.getValue()))) {
+                    throw new UnsupportedEffect("only distinct internal targets are verified");
                 }
             }
         }
+        if (passes == null || passes.isEmpty()) {
+            throw new UnsupportedEffect("no passes");
+        }
         Set<String> ready = new HashSet<String>();
-        ready.add(external);
+        Set<String> defaulted = new LinkedHashSet<String>();
         String output = "";
         for (Object value : passes) {
             Map<String, Object> pass = asObject(value);
+            if (pass == null) {
+                throw new UnsupportedEffect("invalid pass");
+            }
+            PassRule rule = findRule57(pass);
             output = targetId(JsonAccess.string(pass, "output", ""));
-            PassRule rule = findRule57(pass, rules);
-            if (!validInput57(pass, ready, output) || (!external.equals(output) && !internal.contains(output))) {
-                throw new UnsupportedEffect("only one In color sampler and a closed target graph are verified");
+            if (output.isEmpty() || !validInputs57(pass, internal, ready, output)) {
+                throw new UnsupportedEffect("only a closed target graph with already written inputs is verified");
             }
             ready.add(output);
             if (overridden(packed, SHADERS + "post/" + rule.vertex + ".vsh")
@@ -445,80 +442,171 @@ final class PostEffectUpgrades {
                     || overridden(packed, SHADERS + "include/projection.glsl")) {
                 throw new UnsupportedEffect("uses a pack-supplied shader, program or include");
             }
-            rewritePass57(pass, rule);
+            rewritePass57(pass, rule, defaulted);
         }
-        if (!output.equals(external)) {
-            throw new UnsupportedEffect("the last pass must write the vanilla external target");
+        if (internal.contains(output)) {
+            throw new UnsupportedEffect("the last pass must write a vanilla external target");
+        }
+        if (!defaulted.isEmpty()) {
+            workspace.warnFormat(57, file,
+                    "uniform(s) without a value used the shader default 0: " + defaulted);
         }
     }
 
-    private static PassRule findRule57(Map<String, Object> pass, PassRule[] rules) throws UnsupportedEffect {
+    private static PassRule findRule57(Map<String, Object> pass) throws UnsupportedEffect {
         if (hasOnly(pass, "vertex_shader", "fragment_shader", "inputs", "output", "uniforms")) {
-            String vertex = JsonAccess.string(pass, "vertex_shader", "");
-            String fragment = JsonAccess.string(pass, "fragment_shader", "");
-            for (PassRule rule : rules) {
-                if (matchesPost(vertex, rule.vertex) && matchesPost(fragment, rule.fragment)) {
-                    return rule;
-                }
+            String vertex = postPath(JsonAccess.string(pass, "vertex_shader", ""));
+            String fragment = postPath(JsonAccess.string(pass, "fragment_shader", ""));
+            PassRule rule = vertex.isEmpty() || fragment.isEmpty() ? null : PASSES_57.get(vertex + "|" + fragment);
+            if (rule != null) {
+                return rule;
             }
         }
         throw new UnsupportedEffect("unverified shader pair or mixed pass schema");
     }
 
-    private static boolean validInput57(Map<String, Object> pass, Set<String> ready, String output) {
-        List<Object> inputs = JsonAccess.array(pass, "inputs");
-        if (inputs == null || inputs.size() != 1) {
-            return false;
+    /** 只认原版命名空间的 post 程序：其他命名空间里的同名文件不是原版着色器。 */
+    private static String postPath(String id) {
+        int colon = id.indexOf(':');
+        if (colon >= 0 && !"minecraft".equals(id.substring(0, colon))) {
+            return "";
         }
-        Map<String, Object> input = asObject(inputs.get(0));
-        if (!hasOnly(input, "sampler_name", "target", "bilinear", "use_depth_buffer")) {
-            return false;
-        }
-        String target = targetId(JsonAccess.string(input, "target", ""));
-        return "In".equals(input.get("sampler_name")) && ready.contains(target) && !target.equals(output)
-                && (!input.containsKey("bilinear") || input.get("bilinear") instanceof Boolean)
-                && (!input.containsKey("use_depth_buffer") || Boolean.FALSE.equals(input.get("use_depth_buffer")));
+        String path = colon < 0 ? id : id.substring(colon + 1);
+        return path.startsWith("post/") ? path.substring("post/".length()) : "";
     }
 
-    private static void rewritePass57(Map<String, Object> pass, PassRule rule) throws UnsupportedEffect {
+    private static boolean validInputs57(Map<String, Object> pass, Set<String> internal, Set<String> ready,
+            String output) {
+        List<Object> inputs = JsonAccess.array(pass, "inputs");
+        if (inputs == null) {
+            return false;
+        }
+        Set<String> samplers = new HashSet<String>();
+        for (Object value : inputs) {
+            Map<String, Object> input = asObject(value);
+            if (input == null || !hasOnly(input, "sampler_name", "target", "bilinear", "use_depth_buffer")) {
+                return false;
+            }
+            String sampler = JsonAccess.string(input, "sampler_name", "");
+            String target = targetId(JsonAccess.string(input, "target", ""));
+            if (sampler.isEmpty() || !samplers.add(sampler) || target.isEmpty() || target.equals(output)
+                    || (internal.contains(target) && !ready.contains(target))
+                    || (input.containsKey("bilinear") && !(input.get("bilinear") instanceof Boolean))
+                    || (input.containsKey("use_depth_buffer")
+                            && !(input.get("use_depth_buffer") instanceof Boolean))) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static void rewritePass57(Map<String, Object> pass, PassRule rule, Set<String> defaulted)
+            throws UnsupportedEffect {
         List<Object> overrides = JsonAccess.array(pass, "uniforms");
-        if (overrides == null) {
-            if (pass.containsKey("uniforms")) {
-                throw new UnsupportedEffect("mixed or invalid uniform schema");
-            }
-            overrides = Collections.emptyList();
+        if (overrides == null && pass.containsKey("uniforms")) {
+            throw new UnsupportedEffect("mixed or invalid uniform schema");
         }
-        Map<String, List<Object>> byName = new LinkedHashMap<String, List<Object>>();
-        for (Object entry : overrides) {
-            Map<String, Object> uniform = asObject(entry);
-            if (!hasOnly(uniform, "name", "type", "values")) {
-                throw new UnsupportedEffect("unknown or mixed uniform fields");
-            }
-            String name = JsonAccess.string(uniform, "name", "");
-            Slot slot = rule.slot(name);
-            List<Object> values = JsonAccess.array(uniform, "values");
-            if (slot == null || !validValues(values, slot.width) || !slot.type.equals(uniform.get("type"))
-                    || byName.put(name, values) != null) {
-                throw new UnsupportedEffect("unverified, duplicate or incorrectly typed uniform");
+        Set<String> seen = new HashSet<String>();
+        Map<String, List<Object>> declared = new LinkedHashMap<String, List<Object>>();
+        if (overrides != null) {
+            for (Object entry : overrides) {
+                Map<String, Object> uniform = asObject(entry);
+                if (uniform == null || !hasOnly(uniform, "name", "type", "values")) {
+                    throw new UnsupportedEffect("unknown or mixed uniform fields");
+                }
+                String name = JsonAccess.string(uniform, "name", "");
+                Slot slot = rule.slot(name);
+                List<Object> values = JsonAccess.array(uniform, "values");
+                if (slot == null || !seen.add(name) || (values != null && !validValues(values, slot.width))
+                        || !slot.type.equals(uniform.get("type"))) {
+                    throw new UnsupportedEffect("unverified, duplicate or incorrectly typed uniform");
+                }
+                if (values == null) {
+                    defaulted.add(name);
+                }
+                declared.put(name, values);
             }
         }
-        List<Object> output = new ArrayList<Object>();
-        for (Slot slot : rule.slots) {
-            List<?> values = byName.get(slot.name);
-            if (values == null) {
-                throw new UnsupportedEffect("missing explicit value for uniform " + slot.name);
+        Map<String, List<Object>> blocks = new LinkedHashMap<String, List<Object>>();
+        for (BlockRule block : rule.blocks) {
+            List<Object> entries = new ArrayList<Object>();
+            boolean declaredInBlock = false;
+            for (Slot slot : block.slots) {
+                declaredInBlock |= seen.contains(slot.name);
+                List<Object> values = declared.get(slot.name);
+                if (values == null) {
+                    values = new ArrayList<Object>();
+                    for (int i = 0; i < slot.width; i++) {
+                        values.add(Float.valueOf(0.0F));
+                    }
+                }
+                Map<String, Object> uniform = new LinkedHashMap<String, Object>();
+                uniform.put("name", slot.name);
+                uniform.put("type", slot.type);
+                uniform.put("value", slot.width == 1 ? values.get(0) : values);
+                entries.add(uniform);
             }
-            Map<String, Object> uniform = new LinkedHashMap<String, Object>();
-            uniform.put("name", slot.name);
-            uniform.put("type", slot.type);
-            uniform.put("value", slot.width == 1 ? values.get(0) : values);
-            output.add(uniform);
+            // 只写旧文件真正声明过的块：没声明的块不绑定，GL 默认值本来就是 0。
+            if (declaredInBlock) {
+                blocks.put(block.name, entries);
+            }
         }
-        if (!output.isEmpty()) {
-            pass.put("uniforms", Collections.singletonMap(rule.block, output));
+        if (!blocks.isEmpty()) {
+            pass.put("uniforms", blocks);
         } else if (pass.containsKey("uniforms")) {
             pass.remove("uniforms");
         }
+    }
+
+    /** 原版 post 程序 → 它经 UBO 绑定共享的 uniform 块与成员顺序；来自 57 客户端 assets。 */
+    private static Map<String, PassRule> passes57() {
+        Map<String, PassRule> rules = new LinkedHashMap<String, PassRule>();
+        rule(rules, "blur", "box_blur", block("BlurConfig", field("BlurDir", 2), field("Radius", 1)));
+        rule(rules, "sobel", "color_convolve",
+                block("ColorConfig", field("RedMatrix", 3), field("GreenMatrix", 3), field("BlueMatrix", 3)));
+        rule(rules, "sobel", "bits", block("BitsConfig", field("Resolution", 1), field("MosaicSize", 1)));
+        rule(rules, "sobel", "entity_sobel");
+        rule(rules, "blur", "entity_outline_box_blur",
+                block("BlurConfig", field("BlurDir", 2), field("Radius", 1)));
+        rule(rules, "blit", "blit", block("BlitConfig", field("ColorModulate", 4)));
+        rule(rules, "blit", "invert", block("InvertConfig", field("InverseAmount", 1)));
+        rule(rules, "rotscale", "spiderclip",
+                block("RotScaleConfig", field("InScale", 2), field("InOffset", 2), field("InRotation", 1)),
+                block("SpiderConfig", field("Scissor", 4), field("Vignette", 4)));
+        rule(rules, "screenquad", "transparency");
+        return Collections.unmodifiableMap(rules);
+    }
+
+    private static void rule(Map<String, PassRule> rules, String vertex, String fragment, BlockRule... blocks) {
+        rules.put(vertex + "|" + fragment, new PassRule(vertex, fragment, blocks));
+    }
+
+    private static BlockRule block(String name, Slot... slots) {
+        return new BlockRule(name, slots);
+    }
+
+    private static Slot field(String name, int width) {
+        return new Slot(name, width);
+    }
+
+    /** 56 的 InternalTarget 尺寸字段可选；57 也只接受 width/height 两个正整数声明。 */
+    private static boolean validTarget57(Map<String, Object> definition) {
+        if (definition == null) {
+            return false;
+        }
+        for (Map.Entry<String, Object> entry : definition.entrySet()) {
+            if (!"width".equals(entry.getKey()) && !"height".equals(entry.getKey())) {
+                return false;
+            }
+            if (!(entry.getValue() instanceof Number)) {
+                return false;
+            }
+            double size = ((Number) entry.getValue()).doubleValue();
+            if (!(size >= 1) || size != Math.rint(size)) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /* ---------------- 共用 ---------------- */
@@ -533,11 +621,6 @@ final class PostEffectUpgrades {
             }
         }
         return true;
-    }
-
-    private static boolean matchesPost(String id, String path) {
-        String post = "post/" + path;
-        return post.equals(id) || ("minecraft:" + post).equals(id);
     }
 
     private static String targetId(String value) {
@@ -560,18 +643,35 @@ final class PostEffectUpgrades {
         return value instanceof Map ? (Map<String, Object>) value : null;
     }
 
+    /** 一个 pass 的着色器对及其 uniform 块布局。 */
     private static final class PassRule {
-        final String program;
         final String vertex;
         final String fragment;
-        final String block;
-        final Slot[] slots;
+        final BlockRule[] blocks;
 
-        PassRule(String program, String vertex, String fragment, String block, Slot... slots) {
-            this.program = program;
+        PassRule(String vertex, String fragment, BlockRule... blocks) {
             this.vertex = vertex;
             this.fragment = fragment;
-            this.block = block;
+            this.blocks = blocks;
+        }
+
+        Slot slot(String name) {
+            for (BlockRule block : blocks) {
+                Slot slot = block.slot(name);
+                if (slot != null) {
+                    return slot;
+                }
+            }
+            return null;
+        }
+    }
+
+    private static final class BlockRule {
+        final String name;
+        final Slot[] slots;
+
+        BlockRule(String name, Slot... slots) {
+            this.name = name;
             this.slots = slots;
         }
 
