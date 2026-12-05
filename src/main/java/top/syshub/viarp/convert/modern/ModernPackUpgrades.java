@@ -72,6 +72,8 @@ public final class ModernPackUpgrades {
             aliases.texture("environment/sun", "environment/celestial/sun");
             aliases.texture("environment/end_flash", "environment/celestial/end_flash");
             CelestialMoonUpgrade.apply(workspace);
+            Gui70Upgrades.apply(workspace);
+            Shader70Upgrades.apply(workspace);
         } else if (major == 71 && minor == 0) {
             migrateMipmapMetadata(workspace);
         } else if (major == 73 && minor == 0) {
