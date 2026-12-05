@@ -49,6 +49,9 @@ public final class ModernPackUpgrades {
             {"textures/block/chain.png", "textures/block/iron_chain.png"},
             {"textures/item/chain.png", "textures/item/iron_chain.png"}
     };
+    // 71.0 的 MipmapStrategy.CODEC 只接受这些序列化名；未知值会让该纹理的 metadata 解析失败。
+    private static final List<String> MIPMAP_STRATEGIES_71 = Arrays.asList(
+            "auto", "mean", "cutout", "strict_cutout", "dark_cutout");
 
     private ModernPackUpgrades() {
     }
@@ -124,26 +127,41 @@ public final class ModernPackUpgrades {
             }
             Map<String, Object> root = readObject(workspace, file);
             Map<String, Object> texture = JsonAccess.object(root, "texture");
-            if (texture == null || !texture.containsKey("darkened_cutout_mipmap")) {
+            if (texture == null) {
                 continue;
             }
-            Object legacy = texture.get("darkened_cutout_mipmap");
-            if (!(legacy instanceof Boolean)) {
-                workspace.warn("71.0: retained invalid texture.darkened_cutout_mipmap in " + file);
-                continue;
+            boolean changed = false;
+            Object current = texture.get("mipmap_strategy");
+            if (current != null
+                    && !(current instanceof String && MIPMAP_STRATEGIES_71.contains(current))) {
+                // 71.0 的 codec 只接受这 5 个枚举名；其它值会让整张精灵的 metadata 解析失败并被丢弃。
+                texture.remove("mipmap_strategy");
+                workspace.warn("71.0: removed invalid texture.mipmap_strategy from " + file
+                        + "; the texture falls back to auto.");
+                changed = true;
+                current = null;
             }
-            String strategy = Boolean.TRUE.equals(legacy) ? "dark_cutout" : "auto";
-            if (texture.containsKey("mipmap_strategy") && !strategy.equals(texture.get("mipmap_strategy"))) {
-                workspace.warn("71.0: retained conflicting mipmap settings in " + file
-                        + "; the new mipmap_strategy takes precedence.");
-                continue;
+            if (texture.containsKey("darkened_cutout_mipmap")) {
+                Object legacy = texture.remove("darkened_cutout_mipmap");
+                changed = true;
+                if (!(legacy instanceof Boolean)) {
+                    workspace.warn("71.0: dropped invalid texture.darkened_cutout_mipmap from " + file);
+                } else {
+                    String strategy = Boolean.TRUE.equals(legacy) ? "dark_cutout" : "auto";
+                    if (current != null && !strategy.equals(current)) {
+                        workspace.warn("71.0: texture.mipmap_strategy conflicts with darkened_cutout_mipmap in "
+                                + file + "; the existing mipmap_strategy takes precedence.");
+                    } else {
+                        texture.put("mipmap_strategy", strategy);
+                        if (Boolean.FALSE.equals(legacy)) {
+                            workspace.warn("71.0: explicit non-darkened mipmaps now use auto; cutout mipmaps "
+                                    + "may look different: " + file);
+                        }
+                    }
+                }
             }
-            texture.remove("darkened_cutout_mipmap");
-            texture.put("mipmap_strategy", strategy);
-            writeObject(workspace, file, root);
-            if (Boolean.FALSE.equals(legacy)) {
-                workspace.warn("71.0: explicit non-darkened mipmaps now use auto; cutout mipmaps may look different: "
-                        + file);
+            if (changed) {
+                writeObject(workspace, file, root);
             }
         }
     }
