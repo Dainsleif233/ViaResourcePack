@@ -154,7 +154,9 @@ public final class ModernPackUpgrades {
         } else if (major == 94 && minor == 0) {
             migrateEquipmentTrimOverrides(workspace);
         } else if (major == 95 && minor == 0) {
-            removeLegacyMapTints(workspace);
+            replaceLegacyMapTints(workspace);
+            Shader95Upgrades.apply(workspace);
+            removeDeadMapMarkings(workspace);
         } else if (major == 96 && minor == 0) {
             migrateExplorerMaps(workspace, MAP_RENAMES_96);
         } else if (major == 97 && minor == 0) {
@@ -691,10 +693,11 @@ public final class ModernPackUpgrades {
     }
 
     /**
-     * 95.0 移除了 map_color 着色来源：留在 tints 里的旧条目会让整份物品定义在解码时被拒，
-     * 于是该物品彻底失去旧包定制。删掉这一条即可让其余条目与原版回退继续生效。
+     * 95.0 移除了 map_color 着色来源：留在 tints 里的旧条目会让整份物品定义在解码时被拒。
+     * tints 按下标对应 tintindex，直接删除会让后面的条目前移，所以原位换成白色常量
+     * （乘法中性色，对被替换项与删除视觉等价），其余条目和原版回退继续生效。
      */
-    private static void removeLegacyMapTints(UpgradeWorkspace workspace) throws IOException {
+    private static void replaceLegacyMapTints(UpgradeWorkspace workspace) throws IOException {
         for (String file : workspace.files()) {
             if (!isItemDefinition(file)) {
                 continue;
@@ -703,7 +706,7 @@ public final class ModernPackUpgrades {
             if (root == null) {
                 continue;
             }
-            int removed = 0;
+            int replaced = 0;
             for (Map<String, Object> node : itemNodes(root)) {
                 if (!"model".equals(vanillaPath(JsonAccess.string(node, "type", "")))) {
                     continue;
@@ -712,21 +715,83 @@ public final class ModernPackUpgrades {
                 if (tints == null) {
                     continue;
                 }
-                for (int i = tints.size() - 1; i >= 0; i--) {
-                    if ("map_color".equals(vanillaPath(JsonAccess.string(JsonAccess.object(tints.get(i)), "type", "")))) {
-                        tints.remove(i);
-                        removed++;
+                for (int i = 0; i < tints.size(); i++) {
+                    if (!"map_color".equals(vanillaPath(JsonAccess.string(JsonAccess.object(tints.get(i)), "type", "")))) {
+                        continue;
                     }
+                    Map<String, Object> replacement = new LinkedHashMap<String, Object>();
+                    replacement.put("type", "minecraft:constant");
+                    replacement.put("value", -1);
+                    tints.set(i, replacement);
+                    replaced++;
                 }
             }
-            if (removed == 0) {
+            if (replaced == 0) {
                 continue;
             }
             writeObject(workspace, file, root);
-            workspace.warn("95.0: removed " + removed + " map_color tint entr" + (removed == 1 ? "y" : "ies")
-                    + " from " + file + "; the tint source was removed in format 95 and an unknown tint type "
-                    + "rejects the whole item definition");
+            workspace.warn("95.0: replaced " + replaced + " map_color tint entr" + (replaced == 1 ? "y" : "ies")
+                    + " with a neutral constant in " + file + "; the tint source was removed in format 95 and an "
+                    + "unknown tint type rejects the whole item definition");
         }
+    }
+
+    /**
+     * 95.0 删除了 filled_map 的 markings 层：原版不再提供 textures/item/filled_map_markings.png，
+     * models/item/filled_map.json 也只剩 layer0。包内的 markings 贴图若没有任何包内引用就删除；
+     * 模型仍引用它、而包又没自带贴图时去掉该层，避免缺纹理。作者自带模型与贴图时保持原样。
+     */
+    private static void removeDeadMapMarkings(UpgradeWorkspace workspace) throws IOException {
+        String texture = VANILLA + "textures/item/filled_map_markings.png";
+        if (workspace.hasFile(texture) && !isFilledMapMarkingsReferenced(workspace)) {
+            workspace.deleteFile(texture);
+            if (workspace.hasFile(texture + ".mcmeta")) {
+                workspace.deleteFile(texture + ".mcmeta");
+            }
+            workspace.warnFormat(95, texture, "vanilla removed the filled_map markings layer in format 95 and no "
+                    + "file in the pack references it; removed the unreachable texture");
+        }
+        String model = VANILLA + "models/item/filled_map.json";
+        if (!workspace.hasFile(model) || workspace.hasFile(texture)) {
+            return;
+        }
+        Map<String, Object> root = readObject(workspace, model);
+        Map<String, Object> textures = JsonAccess.object(root, "textures");
+        if (textures == null) {
+            return;
+        }
+        List<String> removed = new ArrayList<String>();
+        for (String key : new ArrayList<String>(textures.keySet())) {
+            if ("item/filled_map_markings".equals(vanillaPath(String.valueOf(textures.get(key))))) {
+                textures.remove(key);
+                removed.add(key);
+            }
+        }
+        if (removed.isEmpty()) {
+            return;
+        }
+        writeObject(workspace, model, root);
+        workspace.warnFormat(95, model, "vanilla removed the filled_map markings layer in format 95 and the pack "
+                + "does not provide the texture; removed dangling texture entries " + removed);
+    }
+
+    /** 任何包内 JSON 提到 markings 就算仍被引用；读不了时保守地当作被引用。 */
+    private static boolean isFilledMapMarkingsReferenced(UpgradeWorkspace workspace) throws IOException {
+        for (String file : workspace.files()) {
+            if (!file.startsWith("assets/") || !file.endsWith(".json")) {
+                continue;
+            }
+            String text;
+            try {
+                text = workspace.readText(file, "Modern format migration");
+            } catch (IOException e) {
+                return true;
+            }
+            if (text.contains("filled_map_markings")) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** 只访问 vanilla item-model 子节点槽；不深入 NBT、自定义属性、tint 或 special 渲染器对象。 */

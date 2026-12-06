@@ -81,7 +81,7 @@ class ModernDeadResourceCleanupTest {
     }
 
     @Test
-    void removesMapColorTintThatWouldRejectTheWholeItemDefinitionInFormat95() throws IOException {
+    void replacesMapColorTintInPlaceSoLaterTintIndicesStayStableInFormat95() throws IOException {
         writeModernMcmeta(94, 0);
         String item = "assets/minecraft/items/filled_map.json";
         writeText(item, "{\"model\":{\"type\":\"minecraft:model\",\"model\":\"minecraft:item/filled_map\","
@@ -92,10 +92,69 @@ class ModernDeadResourceCleanupTest {
         List<String> warnings = upgrade(95, 0);
 
         List<Object> tints = JsonAccess.array(JsonAccess.object(Json.parseObject(readText(item)), "model"), "tints");
-        assertThat(tints).hasSize(1);
-        assertThat(JsonAccess.string(JsonAccess.object(tints.get(0)), "type", "")).isEqualTo("minecraft:dye");
+        // tints 按下标对应 tintindex，删掉 map_color 会让 dye 前移，所以原位换成白色常量。
+        assertThat(tints).hasSize(2);
+        Map<String, Object> neutral = JsonAccess.object(tints.get(0));
+        assertThat(JsonAccess.string(neutral, "type", "")).isEqualTo("minecraft:constant");
+        assertThat(JsonAccess.integer(neutral, "value", 0)).isEqualTo(-1);
+        assertThat(JsonAccess.string(JsonAccess.object(tints.get(1)), "type", "")).isEqualTo("minecraft:dye");
         assertThat(readText(untouched)).doesNotContain("tints");
-        assertThat(warnings).anyMatch(w -> w.contains("95.0: removed 1 map_color tint entry from " + item));
+        assertThat(warnings).anyMatch(w -> w.contains("95.0: replaced 1 map_color tint entry with a neutral constant in " + item));
+    }
+
+    @Test
+    void removesOitOverridesWhoseCoefficientAbiWasRewrittenInFormat95() throws IOException {
+        writeModernMcmeta(94, 0);
+        String shaders = "assets/minecraft/shaders/";
+        for (String name : new String[] {"include/oit.glsl", "include/oit_common.glsl", "include/oit_sample.glsl",
+                "include/oit_depth_sample.glsl", "include/oit_add_transmittance.glsl", "core/oit_composite.fsh"}) {
+            writeText(shaders + name, "#version 150\n");
+        }
+        writeText("assets/minecraft/shaders/include/oit_depth_bounds.glsl", "#version 150\n");
+        writeText("assets/mypack/shaders/include/oit.glsl", "custom namespace");
+
+        List<String> warnings = upgrade(95, 0);
+
+        assertThat(temp.resolve("assets/minecraft/shaders/include/oit.glsl")).doesNotExist();
+        assertThat(temp.resolve("assets/minecraft/shaders/core/oit_composite.fsh")).doesNotExist();
+        // 95.0 未改动的深度边界库保持原样；自定义命名空间不参与原版管线。
+        assertThat(temp.resolve("assets/minecraft/shaders/include/oit_depth_bounds.glsl")).exists();
+        assertThat(readText("assets/mypack/shaders/include/oit.glsl")).isEqualTo("custom namespace");
+        assertThat(warnings).anyMatch(w -> w.contains("Format 95 [assets/minecraft/shaders/include/oit.glsl]"));
+    }
+
+    @Test
+    void cleansFilledMapMarkingsAfterTheLayerRetiresInFormat95() throws IOException {
+        writeModernMcmeta(94, 0);
+        String texture = "assets/minecraft/textures/item/filled_map_markings.png";
+        String model = "assets/minecraft/models/item/filled_map.json";
+        writeText(texture, "png");
+        writeText(texture + ".mcmeta", "{}");
+        writeText(model, "{\"parent\":\"item/generated\",\"textures\":{\"layer0\":\"item/filled_map\"}}");
+
+        List<String> warnings = upgrade(95, 0);
+
+        assertThat(temp.resolve(texture)).doesNotExist();
+        assertThat(temp.resolve(texture + ".mcmeta")).doesNotExist();
+        assertThat(warnings).anyMatch(w -> w.contains("Format 95 [" + texture + "]"));
+
+        // 作者模型仍引用 markings、包又没自带贴图：去掉悬空层，其余纹理保留。
+        writeModernMcmeta(94, 0);
+        writeText(model, "{\"parent\":\"item/generated\",\"textures\":{\"layer0\":\"item/filled_map\","
+                + "\"layer1\":\"item/filled_map_markings\"}}");
+        warnings = upgrade(95, 0);
+
+        assertThat(readText(model)).doesNotContain("filled_map_markings").contains("item/filled_map");
+        assertThat(warnings).anyMatch(w -> w.contains("Format 95 [" + model + "]"));
+
+        // 作者自带模型和贴图时两者都保留。
+        writeModernMcmeta(94, 0);
+        writeText(texture, "png");
+        writeText(model, "{\"parent\":\"item/generated\",\"textures\":{\"layer0\":\"item/filled_map\","
+                + "\"layer1\":\"item/filled_map_markings\"}}");
+        upgrade(95, 0);
+        assertThat(temp.resolve(texture)).exists();
+        assertThat(readText(model)).contains("filled_map_markings");
     }
 
     @Test
