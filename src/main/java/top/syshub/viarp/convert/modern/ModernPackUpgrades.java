@@ -93,6 +93,11 @@ public final class ModernPackUpgrades {
     // 100.0 移除了 minecraft:item_snowball 粒子类型，对应的粒子描述没有消费者。
     private static final List<String> RETIRED_PARTICLE_DEFINITIONS_100 = Arrays.asList(
             "particles/item_snowball.json");
+    // 100.2：冰锥模板模型加 template_ 前缀；旧 id 不再被原版引用，包内 parent 引用要跟着改。
+    private static final String[][] ICICLE_TEMPLATE_RENAMES_100 = {
+            {"block/icicle", "block/template_icicle"},
+            {"block/icicle_base", "block/template_icicle_base"}
+    };
 
     private ModernPackUpgrades() {
     }
@@ -200,6 +205,9 @@ public final class ModernPackUpgrades {
                     "the 100.0 social-interaction screens were split into friends and player interactions, so this GUI sprite has no consumer; removed it");
             removeRetiredResources100(workspace, RETIRED_PARTICLE_DEFINITIONS_100,
                     "the item_snowball particle type was removed in 100.0, so this particle definition has no consumer; removed it");
+        } else if (major == 100 && minor == 2) {
+            migrateIcicleTemplates(workspace);
+            Shader100Upgrades.apply(workspace);
         } else if (major == 101 && minor == 0) {
             migrateCubeTopTemplate(workspace);
         } else if (major == 102 && minor == 0) {
@@ -608,6 +616,23 @@ public final class ModernPackUpgrades {
     }
 
     /**
+     * 100.2 把冰锥模板模型改名为 template_icicle(-base)：旧 id 在新版本没有消费者，
+     * 必须整体挪到新路径并同步改写引用；目标已存在说明包已自行适配，删旧保新。
+     */
+    private static void migrateIcicleTemplates(UpgradeWorkspace workspace) throws IOException {
+        Set<String> paths = workspace.foldedFiles();
+        Map<String, String> moves = new LinkedHashMap<String, String>();
+        Map<String, String> replacements = new LinkedHashMap<String, String>();
+        for (String[] rename : ICICLE_TEMPLATE_RENAMES_100) {
+            planRenameMove(workspace, paths, moves, VANILLA + "models/" + rename[0] + ".json",
+                    VANILLA + "models/" + rename[1] + ".json", false, "100.2");
+            replacements.put(rename[0], rename[1]);
+        }
+        workspace.moveFiles(moves);
+        rewriteReferencedIds(workspace, replacements, VANILLA);
+    }
+
+    /**
      * 102.0 把冰锥模型与交叉贴图去掉 down 段（attached 变体改成 icicle_base_<thickness>）：
      * 旧路径在新版本没有消费者，必须整体挪到新路径并同步改写引用；目标已存在说明包已自行适配，删旧保新。
      */
@@ -629,6 +654,11 @@ public final class ModernPackUpgrades {
     /** PNG 与 .mcmeta 侧车作为一个冲突单元，和 {@link AliasFiles} 的口径一致。 */
     private static void planRenameMove(UpgradeWorkspace workspace, Set<String> paths, Map<String, String> moves,
                                        String source, String target, boolean metadata, int format) throws IOException {
+        planRenameMove(workspace, paths, moves, source, target, metadata, format + ".0");
+    }
+
+    private static void planRenameMove(UpgradeWorkspace workspace, Set<String> paths, Map<String, String> moves,
+                                       String source, String target, boolean metadata, String version) throws IOException {
         boolean primary = workspace.hasFile(source);
         boolean sidecar = metadata && workspace.hasFile(source + ".mcmeta");
         if (!primary && !sidecar) {
@@ -641,7 +671,7 @@ public final class ModernPackUpgrades {
             if (sidecar) {
                 workspace.deleteFile(source + ".mcmeta");
             }
-            workspace.warn(format + ".0: removed legacy " + source + (sidecar ? " (+ .mcmeta)" : "")
+            workspace.warn(version + ": removed legacy " + source + (sidecar ? " (+ .mcmeta)" : "")
                     + "; the renamed destination " + target + " already exists and is kept");
             return;
         }
