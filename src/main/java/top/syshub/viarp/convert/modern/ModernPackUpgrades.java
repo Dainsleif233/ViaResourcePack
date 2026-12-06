@@ -155,6 +155,7 @@ public final class ModernPackUpgrades {
             Shader92Upgrades.apply(workspace);
         } else if (major == 94 && minor == 0) {
             migrateEquipmentTrimOverrides(workspace);
+            Shader94Upgrades.apply(workspace);
         } else if (major == 95 && minor == 0) {
             replaceLegacyMapTints(workspace);
             Shader95Upgrades.apply(workspace);
