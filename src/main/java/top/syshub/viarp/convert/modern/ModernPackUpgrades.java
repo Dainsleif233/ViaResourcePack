@@ -141,6 +141,8 @@ public final class ModernPackUpgrades {
         } else if (major == 89 && minor == 0) {
             migrateTrimPalettes(workspace);
             migrateIndentedTemplate(workspace);
+        } else if (major == 90 && minor == 0) {
+            Shader90Upgrades.apply(workspace);
         } else if (major == 91 && minor == 0) {
             migrateElementShade(workspace);
         } else if (major == 94 && minor == 0) {
