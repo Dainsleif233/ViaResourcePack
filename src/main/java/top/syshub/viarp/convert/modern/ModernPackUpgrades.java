@@ -52,6 +52,19 @@ public final class ModernPackUpgrades {
     // 71.0 的 MipmapStrategy.CODEC 只接受这些序列化名；未知值会让该纹理的 metadata 解析失败。
     private static final List<String> MIPMAP_STRATEGIES_71 = Arrays.asList(
             "auto", "mean", "cutout", "strict_cutout", "dark_cutout");
+    // 88.0：sign/bed 模板模型统一加 template_ 前缀；旧 id 不再被原版引用，包内 parent 引用要跟着改。
+    private static final List<String> RETIRED_TEMPLATE_MODELS_88 = Arrays.asList(
+            "block/sign_rot_0", "block/sign_rot_1", "block/sign_rot_2", "block/sign_rot_3",
+            "block/wall_sign",
+            "block/hanging_sign_rot_0", "block/hanging_sign_rot_1", "block/hanging_sign_rot_2",
+            "block/hanging_sign_rot_3",
+            "block/attached_hanging_sign_rot_0", "block/attached_hanging_sign_rot_1",
+            "block/attached_hanging_sign_rot_2", "block/attached_hanging_sign_rot_3",
+            "block/wall_hanging_sign", "block/bed_head", "block/bed_foot");
+    // 88.0 删除了引用这两个 GUI sprite 的好友联机界面；sprite id 已不存在。
+    private static final List<String> RETIRED_GUI_SPRITES_88 = Arrays.asList(
+            "textures/gui/sprites/friends/multiplayer/invite.png",
+            "textures/gui/sprites/friends/multiplayer/join_request.png");
 
     private ModernPackUpgrades() {
     }
@@ -116,7 +129,15 @@ public final class ModernPackUpgrades {
             for (String oldId : Arrays.asList("block/quartz_pillar", "block/purpur_pillar")) {
                 addTextureAlias(aliases, sprites, oldId, oldId + "_side");
             }
-            rewriteModelReferences(workspace, sprites, new LinkedHashMap<String, String>());
+            Map<String, String> models = new LinkedHashMap<String, String>();
+            for (String oldId : RETIRED_TEMPLATE_MODELS_88) {
+                String newId = "block/template_" + oldId.substring("block/".length());
+                if (aliases.file(VANILLA + "models/" + oldId + ".json", VANILLA + "models/" + newId + ".json")) {
+                    models.put(oldId, newId);
+                }
+            }
+            rewriteModelReferences(workspace, sprites, models);
+            removeRetiredGuiSprites88(workspace);
         } else if (major == 89 && minor == 0) {
             migrateTrimPalettes(workspace);
             migrateIndentedTemplate(workspace);
@@ -545,6 +566,21 @@ public final class ModernPackUpgrades {
             throws IOException {
         if (aliases.texture(from, to)) {
             sprites.put(from, to);
+        }
+    }
+
+    /** 88.0 删掉了唯一引用这两个 sprite 的好友联机界面：GUI sprite 按 id 取用，id 不在就没有消费者。 */
+    private static void removeRetiredGuiSprites88(UpgradeWorkspace workspace) throws IOException {
+        for (String relative : RETIRED_GUI_SPRITES_88) {
+            String expected = UpgradeWorkspace.fold(VANILLA + relative);
+            for (String file : workspace.files()) {
+                if (UpgradeWorkspace.fold(file).equals(expected)) {
+                    workspace.deleteFile(file);
+                    workspace.warnFormat(88, file,
+                            "the friends multiplayer screen was removed in 88.0, so this GUI sprite has no consumer; removed it");
+                    break;
+                }
+            }
         }
     }
 
