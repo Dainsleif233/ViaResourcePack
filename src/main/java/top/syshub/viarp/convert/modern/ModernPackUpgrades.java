@@ -213,6 +213,8 @@ public final class ModernPackUpgrades {
         } else if (major == 102 && minor == 0) {
             migrateIcicleRename(workspace);
             Shader102Upgrades.apply(workspace);
+        } else if (major == 103 && minor == 0) {
+            Shader103Upgrades.apply(workspace);
         } else if (major == 104 && minor == 0) {
             Lang104Upgrades.apply(workspace);
             Shader104Upgrades.apply(workspace);
