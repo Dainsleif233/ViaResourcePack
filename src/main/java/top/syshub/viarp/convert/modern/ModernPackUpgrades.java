@@ -153,6 +153,8 @@ public final class ModernPackUpgrades {
             Shader91Upgrades.apply(workspace);
         } else if (major == 92 && minor == 0) {
             Shader92Upgrades.apply(workspace);
+        } else if (major == 93 && minor == 0) {
+            Shader93Upgrades.apply(workspace);
         } else if (major == 94 && minor == 0) {
             migrateEquipmentTrimOverrides(workspace);
             Shader94Upgrades.apply(workspace);
@@ -166,8 +168,8 @@ public final class ModernPackUpgrades {
             migrateExplorerMaps(workspace, MAP_RENAMES_97);
         }
 
-        if (minor == 0 && (major == 85 || major == 93 || major == 96)) {
-            ShaderBoundaryDiagnostics.inspect(major, workspace, null);
+        if (minor == 0 && (major == 85 || major == 96)) {
+            ShaderBoundaryDiagnostics.inspect(major, workspace);
         }
         if ((major == 65 && minor == 0) || (major == 69 && minor == 0)
                 || (major == 75 && minor == 0) || (major == 84 && minor == 0)

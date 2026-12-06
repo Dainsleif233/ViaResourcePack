@@ -61,23 +61,26 @@ class ModernDeadResourceCleanupTest {
     }
 
     @Test
-    void removesShadersThatCannotCompileBecauseOfMojImportInFormat93() throws IOException {
+    void rewritesMojImportInsteadOfDeletingShadersInFormat93() throws IOException {
         writeModernMcmeta(92, 0);
-        writeText(CORE + "rendertype_solid.fsh", "#version 150\n#moj_import <fog.glsl>\nout vec4 fragColor;\n");
+        writeText(CORE + "block.vsh", "#version 330\n#moj_import <minecraft:fog.glsl>\nin vec3 Position;\n");
         writeText(CORE + "rendertype_cutout.fsh", "#version 150\nout vec4 fragColor;\n");
         writeText("assets/minecraft/shaders/include/custom.glsl", "// author helper\n#moj_import \"other.glsl\"\n");
         writeText("assets/mypack/shaders/core/mine.fsh", "#moj_import <fog.glsl>\n");
 
         List<String> warnings = upgrade(93, 0);
 
-        assertThat(temp.resolve(CORE + "rendertype_solid.fsh")).doesNotExist();
-        assertThat(temp.resolve("assets/minecraft/shaders/include/custom.glsl")).doesNotExist();
-        // 93.0 起所有命名空间的着色器都走 ShaderC，自定义命名空间里带该指令的阶段同样无法编译。
-        assertThat(temp.resolve("assets/mypack/shaders/core/mine.fsh")).doesNotExist();
-        // 不含该指令的阶段不受影响。
+        // ShaderC 的原生包含指令保留文件：改名为 #include 后旧包仍能编译。
+        assertThat(readText(CORE + "block.vsh"))
+                .contains("#include <minecraft:fog.glsl>")
+                .contains("layout(location = 0) in vec3 Position;");
+        assertThat(readText("assets/minecraft/shaders/include/custom.glsl"))
+                .isEqualTo("// author helper\n#include \"other.glsl\"\n");
+        assertThat(readText("assets/mypack/shaders/core/mine.fsh")).isEqualTo("#include <fog.glsl>\n");
+        // 自定义阶段没有原版接口可对照：保留并告警，而不是静默失败。
         assertThat(readText(CORE + "rendertype_cutout.fsh")).isEqualTo("#version 150\nout vec4 fragColor;\n");
-        assertThat(warnings).anyMatch(w -> w.contains("Format 93 [" + CORE + "rendertype_solid.fsh]")
-                && w.contains("line 2") && w.contains("#moj_import"));
+        assertThat(warnings).anyMatch(w -> w.contains("Format 93 [" + CORE + "rendertype_cutout.fsh]")
+                && w.contains("custom shader stage"));
     }
 
     @Test
