@@ -144,6 +144,7 @@
 | 97 | [`ModernPackUpgrades`](../../src/main/java/top/syshub/viarp/convert/modern/ModernPackUpgrades.java) 的 97.0 分支（`MAP_RENAMES_97` + `migrateExplorerMaps`） | **已实现**：5 组探宝地图物品改名（`ocean_explorer_map`→`ocean_monument_map` 等），items 入口、item 模型与贴图复制到新路径并改写模型/物品引用，`item.minecraft.*` 语言键同步；目标已存在时保留源并告警。`core/clouds.vsh` 接口未变，无需迁移。单测 `ModernFormat97UpgradeTest` | 详见 [format-96.0-to-97.0](../diff/format-96.0-to-97.0/README.md) |
 | 97.1 | 无专属分支（`ModernPackUpgrades.java:175-177` 只调 `warnUnsupportedExtensions`） | **无需迁移**：include 的注册范围收窄为 `shaders/include/*.glsl`，但可解析的 id 一直是 include 相对路径，97.0 上工作的包不受影响；OIT 深度边界改用 blit 管线，`core/oit_depth_bounds_cull.fsh` 只删一个空行，`core/blit_depth.fsh` 是原版新增程序（红线 12 不创建）；位图字体 PNG 保留原始通道格式属引擎行为。通用着色器/扩展告警在红线 15 下的必要性见 [format-97.0-to-97.1](../diff/format-97.0-to-97.1/README.md) §5.1 |
 | 100 | [`ModernPackUpgrades`](../../src/main/java/top/syshub/viarp/convert/modern/ModernPackUpgrades.java) 的 100.0 分支（`removeRetiredResources100`） | **已实现**：社交交互界面拆分后不再被引用的 4 个 GUI 精灵（`friends/loading.png` 及其 `.mcmeta`、`friends/remove.png`、`pause_menu/social_interactions.png`、`toast/social_interactions.png`）与 `particles/item_snowball.json` 存在才删并告警；`friends/button*.png.mcmeta` 对应的 png 仍在用，保留。9 个 core `.fsh` 的旧覆写仍可链接，不迁移。单测 `ModernFormat100UpgradeTest`；分析见 [format-99.0-to-100.0](../diff/format-99.0-to-100.0/README.md) |
+| 101 | [`ModernPackUpgrades`](../../src/main/java/top/syshub/viarp/convert/modern/ModernPackUpgrades.java) 的 101.0 分支（`migrateCubeTopTemplate`） | **已实现**：101.0 删除了 `models/block/cube_top.json`；parent 为 `block/cube_top` 的模型改写到 `minecraft:block/cube_bottom_top`，`textures.bottom` 缺失时补 `#side`（已有 `side` 字面量则复制其值），`bottom` 与 `side` 冲突时保留作者值并告警。包自带 `cube_top.json` 时整体保持原样。单测 `ModernFormat101UpgradeTest` | 详见 [format-100.2-to-101.0](../diff/format-100.2-to-101.0/README.md) |
 
 格式 30 的 `.mcmeta` 分支值得单独记一笔：早先 `GuiAtlasUpgrade.writeSprites` 一旦发现源图带 `.mcmeta` 就整体放弃切图（那套理由来自 16/18 的 GUI 图集，那里的精灵走 `SpriteContents` 路径），对 `map_icons.png` 并不成立——原版从未给这张图配过边车，作者自加的那份在 1.20.3 走 `RenderType.text` → `SimpleTexture`(`geg`)，`javap` 显示只引用 `TextureMetadataSection`(`ggj`) 而引用 `AnimationMetadataSection`(`gfx`) 0 次，图集路径的 `SpriteContents`(`geh`) 也完全不引用 `ggj`。现在格式 30 传 `splitDespiteSidecar = true` 照常切图，切完旧大图与失去挂载的边车一并删除、各自留痕，既保住作者的自定义图标，又不会留下孤立死文件。
 
@@ -166,12 +167,12 @@
 | 100.0 | 26.4-snapshot-3 | 新增 `minecraft:freezing` 粒子、移除 `minecraft:item_snowball`；JAR 差分另见 4 个 GUI 精灵被删（`friends/loading`、`friends/remove`、`pause_menu/social_interactions`、`toast/social_interactions`）与 9 个 core `.fsh` 的雾/OIT 顺序调整 | 已实现（[format-99.0-to-100.0](../diff/format-99.0-to-100.0/README.md)：删除无消费者的 4 个 GUI 精灵 + `loading.png.mcmeta` 与 `particles/item_snowball.json`；9 个 `.fsh` 的旧覆写仍可链接，不迁移） |
 | 100.1 | 26.4-snapshot-4 | 仅提升格式号 | 无需迁移 |
 | 100.2 | 26.4-snapshot-5 | 仅提升格式号 | 无需迁移 |
-| 101.0 | 26.4-snapshot-6 | 仅提升格式号 | 无需迁移 |
+| 101.0 | 26.4-snapshot-6 | 删除 `models/block/cube_top.json`（原版已无引用；雪砖方块与 5 个语言键属新增） | 已实现（[format-100.2-to-101.0](../diff/format-100.2-to-101.0/README.md)：`migrateCubeTopTemplate` 把 parent 为 `block/cube_top` 的模型改写到 `cube_bottom_top` 并补 `bottom`；包自带时保持原样；单测 ModernFormat101UpgradeTest） |
 | 102.0 | 26.4-snapshot-7 | 冰锥模型/贴图去掉 `down` 段（attached 改为 `icicle_base_<thickness>`）、`text.fsh` 的 OIT 累加移到雾后；另新增方解石家族、音乐唱片 flurry 与美术更新 | 已实现（[format-101.0-to-102.0](../diff/format-101.0-to-102.0/README.md)：`migrateIcicleRename` + `Shader102Upgrades`；单测 ModernFormat102UpgradeTest） |
 | 103.0 | 26.4-snapshot-8 | `terrain.vsh` 解码新顶点包；OIT 相关着色器改为依赖子通道（`oit_composite.fsh`、`oit_depth_bounds_cull.fsh`、`include/oit_depth_sample.glsl`、`include/oit_sample.glsl`）；水遮罩改渲染到独立目标，移除 `core/blit_depth.fsh` | 顶点格式再次变动，与 93.0 同类的硬失败风险 |
 | 104.0 | 26.4-snapshot-9 → 26.4-pre-1 | `menu.custom_options*`、`menu.custom_screen_info*` 本地化键不再允许被资源包替换；`core/terrain.fsh` 支持独立迷雾显示设置 | 语言键属「写了也不生效」，且不可检测；terrain 属着色器 ABI |
 
-结论：这 9 个节点里只有 100.1 / 100.2 / 101.0 是纯格式号或无资源包可见变更，其余全是着色器侧改动或资源改名。
+结论：这 9 个节点里只有 100.1 / 100.2 是纯格式号或无资源包可见变更，其余全是着色器侧改动或资源改名。
 **要么把客户端支持面推到 26.4 并按 103.0 重做顶点接口，要么就维持 97.1 上限并在日志里明确「本客户端格式超出模组支持面，不做转换」。**
 
 ---
