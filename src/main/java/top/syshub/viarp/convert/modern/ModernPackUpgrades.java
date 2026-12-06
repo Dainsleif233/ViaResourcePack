@@ -164,6 +164,7 @@ public final class ModernPackUpgrades {
             removeDeadMapMarkings(workspace);
         } else if (major == 96 && minor == 0) {
             migrateExplorerMaps(workspace, MAP_RENAMES_96);
+            Shader96Upgrades.apply(workspace);
         } else if (major == 97 && minor == 0) {
             migrateExplorerMaps(workspace, MAP_RENAMES_97);
         }
