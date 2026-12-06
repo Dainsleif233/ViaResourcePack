@@ -121,6 +121,54 @@ class ModernFormat83And89UpgradeTest {
                 .isEqualTo("minecraft:trim_base");
     }
 
+    @Test
+    void rewritesRetiredFarmlandTemplateParentInFormat89() throws IOException {
+        writeModernMcmeta(88);
+        writeText("assets/minecraft/models/block/farmland.json",
+                "{\"parent\":\"minecraft:block/template_farmland\",\"textures\":{\"particle\":\"#dirt\","
+                        + "\"top\":\"minecraft:block/farmland\",\"dirt\":\"minecraft:block/dirt\"}}");
+        writeText("assets/mypack/models/block/custom_soil.json",
+                "{\"parent\":\"block/template_farmland\",\"textures\":{\"top\":\"mypack:block/soil_top\","
+                        + "\"dirt\":\"mypack:block/soil\"}}");
+        writeText("assets/minecraft/models/block/already_migrated.json",
+                "{\"parent\":\"minecraft:block/template_cube_bottom_top_indented\"}");
+
+        List<String> warnings = upgrade(89);
+
+        assertThat(warnings).noneMatch(w -> w.contains("template_farmland"));
+        Map<String, Object> farmland = Json.parseObject(readText("assets/minecraft/models/block/farmland.json"));
+        assertThat(JsonAccess.string(farmland, "parent", ""))
+                .isEqualTo("minecraft:block/template_cube_bottom_top_indented");
+        Map<String, Object> textures = JsonAccess.object(farmland, "textures");
+        assertThat(textures).containsEntry("bottom", "minecraft:block/dirt");
+        assertThat(textures).containsEntry("side", "minecraft:block/dirt");
+        assertThat(textures).containsEntry("dirt", "minecraft:block/dirt");
+        assertThat(textures).containsEntry("top", "minecraft:block/farmland");
+
+        Map<String, Object> custom = Json.parseObject(readText("assets/mypack/models/block/custom_soil.json"));
+        assertThat(JsonAccess.string(custom, "parent", ""))
+                .isEqualTo("minecraft:block/template_cube_bottom_top_indented");
+        assertThat(JsonAccess.object(custom, "textures")).containsEntry("side", "mypack:block/soil");
+
+        assertThat(JsonAccess.string(Json.parseObject(readText("assets/minecraft/models/block/already_migrated.json")),
+                "parent", "")).isEqualTo("minecraft:block/template_cube_bottom_top_indented");
+    }
+
+    @Test
+    void keepsFarmlandTemplateParentWhenPackProvidesTheTemplate() throws IOException {
+        writeModernMcmeta(88);
+        writeText("assets/minecraft/models/block/template_farmland.json",
+                "{\"parent\":\"block/block\",\"textures\":{\"particle\":\"#dirt\"}}");
+        writeText("assets/minecraft/models/block/farmland.json",
+                "{\"parent\":\"minecraft:block/template_farmland\",\"textures\":{\"dirt\":\"minecraft:block/dirt\"}}");
+
+        upgrade(89);
+
+        Map<String, Object> farmland = Json.parseObject(readText("assets/minecraft/models/block/farmland.json"));
+        assertThat(JsonAccess.string(farmland, "parent", "")).isEqualTo("minecraft:block/template_farmland");
+        assertThat(JsonAccess.object(farmland, "textures")).doesNotContainKey("bottom");
+    }
+
     private String basePalette(String relative) throws IOException {
         return JsonAccess.string(JsonAccess.object(Json.parseObject(readText(relative)), "palette"), "base_palette", "");
     }

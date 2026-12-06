@@ -119,6 +119,7 @@ public final class ModernPackUpgrades {
             rewriteModelReferences(workspace, sprites, new LinkedHashMap<String, String>());
         } else if (major == 89 && minor == 0) {
             migrateTrimPalettes(workspace);
+            migrateIndentedTemplate(workspace);
         } else if (major == 91 && minor == 0) {
             migrateElementShade(workspace);
         } else if (major == 94 && minor == 0) {
@@ -215,6 +216,38 @@ public final class ModernPackUpgrades {
                 // 该路径仍被装备纹饰定义消费，补上运行期调色板基准即可保持旧观感。
                 ensureBasePalette(workspace, file);
             }
+        }
+    }
+
+    private static void migrateIndentedTemplate(UpgradeWorkspace workspace) throws IOException {
+        final String oldTemplate = "block/template_farmland";
+        final String newTemplate = "block/template_cube_bottom_top_indented";
+        if (workspace.hasFile(VANILLA + "models/" + oldTemplate + ".json")) {
+            // 包自带旧模板时 parent 仍能解析，作者也可能改过几何，保持原样。
+            return;
+        }
+        for (String file : workspace.files()) {
+            if (!isGeometry(file)) {
+                continue;
+            }
+            Map<String, Object> root = readObject(workspace, file);
+            if (root == null || !oldTemplate.equals(vanillaPath(JsonAccess.string(root, "parent", "")))) {
+                continue;
+            }
+            // 89.0 删除了旧模板，几何与 UV 完全相同，只把纹理变量拆成 bottom/side。
+            root.put("parent", "minecraft:" + newTemplate);
+            Map<String, Object> textures = JsonAccess.object(root, "textures");
+            if (textures != null && textures.containsKey("dirt")) {
+                Object dirt = textures.get("dirt");
+                // 保留 dirt 供 particle 等引用继续解析，只补新模板需要的变量。
+                if (!textures.containsKey("bottom")) {
+                    textures.put("bottom", dirt);
+                }
+                if (!textures.containsKey("side")) {
+                    textures.put("side", dirt);
+                }
+            }
+            writeObject(workspace, file, root);
         }
     }
 

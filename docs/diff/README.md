@@ -91,6 +91,7 @@
 | `85.0 → 86.0` | `refer/diff/85.0-86.0.patch` | [format-85.0-to-86.0/README.md](format-85.0-to-86.0/README.md) | 已建立 |
 | `86.0 → 86.1` | `refer/diff/86.0-86.1.patch` | [format-86.0-to-86.1/README.md](format-86.0-to-86.1/README.md) | 已建立 |
 | `86.1 → 86.2` | `refer/diff/86.1-86.2.patch` | [format-86.1-to-86.2/README.md](format-86.1-to-86.2/README.md) | 已建立 |
+| `88.0 → 89.0` | `refer/diff/88.0-89.0.patch` | [format-88.0-to-89.0/README.md](format-88.0-to-89.0/README.md) | 已建立 |
 
 ## 阅读约定
 
