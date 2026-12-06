@@ -170,7 +170,7 @@
 | 101.0 | 26.4-snapshot-6 | 删除 `models/block/cube_top.json`（原版已无引用；雪砖方块与 5 个语言键属新增） | 已实现（[format-100.2-to-101.0](../diff/format-100.2-to-101.0/README.md)：`migrateCubeTopTemplate` 把 parent 为 `block/cube_top` 的模型改写到 `cube_bottom_top` 并补 `bottom`；包自带时保持原样；单测 ModernFormat101UpgradeTest） |
 | 102.0 | 26.4-snapshot-7 | 冰锥模型/贴图去掉 `down` 段（attached 改为 `icicle_base_<thickness>`）、`text.fsh` 的 OIT 累加移到雾后；另新增方解石家族、音乐唱片 flurry 与美术更新 | 已实现（[format-101.0-to-102.0](../diff/format-101.0-to-102.0/README.md)：`migrateIcicleRename` + `Shader102Upgrades`；单测 ModernFormat102UpgradeTest） |
 | 103.0 | 26.4-snapshot-8 | `terrain.vsh` 解码新顶点包；OIT 相关着色器改为依赖子通道（`oit_composite.fsh`、`oit_depth_bounds_cull.fsh`、`include/oit_depth_sample.glsl`、`include/oit_sample.glsl`）；水遮罩改渲染到独立目标，移除 `core/blit_depth.fsh` | 顶点格式再次变动，与 93.0 同类的硬失败风险 |
-| 104.0 | 26.4-snapshot-9 → 26.4-pre-1 | `menu.custom_options*`、`menu.custom_screen_info*` 本地化键不再允许被资源包替换；`core/terrain.fsh` 支持独立迷雾显示设置 | 语言键属「写了也不生效」，且不可检测；terrain 属着色器 ABI |
+| 104.0 | 26.4-snapshot-9 → 26.4-pre-1 | `terrain.vsh` 的烘焙四边形索引改读第二个纹素（`packedData2.y`）；`terrain.fsh` 的云雾 sampler 与采样包进 `#ifdef CLOUDS_IN_FOG`；`menu.custom_options*`、`menu.custom_screen_info*` 本地化键不再允许被资源包替换；新增 `recipe_book/slot_highlight_{back,front}.png`、2 个 `.mcmeta` 与 32 个语言键 | 已实现（104.0 分支 → `Shader104Upgrades` 改写 terrain 两段、`Lang104Upgrades` 删除受保护语言键并汇总告警；单测 `ModernFormat104UpgradeTest`）；其余属「增」或画布不变的美术更新。详见 [format-103.0-to-104.0](../diff/format-103.0-to-104.0/README.md) |
 
 结论：这 9 个节点里只有 100.1 / 100.2 是纯格式号或无资源包可见变更，其余全是着色器侧改动或资源改名。
 **要么把客户端支持面推到 26.4 并按 103.0 重做顶点接口，要么就维持 97.1 上限并在日志里明确「本客户端格式超出模组支持面，不做转换」。**

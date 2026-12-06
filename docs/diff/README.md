@@ -108,6 +108,7 @@
 | `100.0 → 100.1` | `refer/diff/100.0-100.1.patch` | [format-100.0-to-100.1/README.md](format-100.0-to-100.1/README.md) | 已建立 |
 | `100.2 → 101.0` | `refer/diff/100.2-101.0.patch` | [format-100.2-to-101.0/README.md](format-100.2-to-101.0/README.md) | 已建立 |
 | `101.0 → 102.0` | `refer/diff/101.0-102.0.patch` | [format-101.0-to-102.0/README.md](format-101.0-to-102.0/README.md) | 已建立 |
+| `103.0 → 104.0` | `refer/diff/103.0-104.0.patch` | [format-103.0-to-104.0/README.md](format-103.0-to-104.0/README.md) | 已建立 |
 | `97.0 → 97.1` | `refer/diff/97.0-97.1.patch` | [format-97.0-to-97.1/README.md](format-97.0-to-97.1/README.md) | 已建立 |
 | `98.0 → 99.0` | `refer/diff/98.0-99.0.patch` | [format-98.0-to-99.0/README.md](format-98.0-to-99.0/README.md) | 已建立 |
 
