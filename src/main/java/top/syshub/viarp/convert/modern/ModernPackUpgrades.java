@@ -200,6 +200,8 @@ public final class ModernPackUpgrades {
                     "the 100.0 social-interaction screens were split into friends and player interactions, so this GUI sprite has no consumer; removed it");
             removeRetiredResources100(workspace, RETIRED_PARTICLE_DEFINITIONS_100,
                     "the item_snowball particle type was removed in 100.0, so this particle definition has no consumer; removed it");
+        } else if (major == 101 && minor == 0) {
+            migrateCubeTopTemplate(workspace);
         } else if (major == 102 && minor == 0) {
             migrateIcicleRename(workspace);
             Shader102Upgrades.apply(workspace);
@@ -319,6 +321,41 @@ public final class ModernPackUpgrades {
                 if (!textures.containsKey("side")) {
                     textures.put("side", dirt);
                 }
+            }
+            writeObject(workspace, file, root);
+        }
+    }
+
+    private static void migrateCubeTopTemplate(UpgradeWorkspace workspace) throws IOException {
+        final String oldTemplate = "block/cube_top";
+        final String newTemplate = "block/cube_bottom_top";
+        if (workspace.hasFile(VANILLA + "models/" + oldTemplate + ".json")) {
+            // 包自带旧模板时 parent 仍能解析，作者也可能改过几何，保持原样。
+            return;
+        }
+        for (String file : workspace.files()) {
+            if (!isGeometry(file)) {
+                continue;
+            }
+            Map<String, Object> root = readObject(workspace, file);
+            if (root == null || !oldTemplate.equals(vanillaPath(JsonAccess.string(root, "parent", "")))) {
+                continue;
+            }
+            // 101.0 删除了旧模板：几何相同，但旧模板的 down 面取 #side，新模板取 #bottom，补一个等价的 bottom。
+            root.put("parent", "minecraft:" + newTemplate);
+            Map<String, Object> textures = JsonAccess.object(root, "textures");
+            if (textures == null) {
+                textures = new LinkedHashMap<String, Object>();
+                root.put("textures", textures);
+            }
+            Object side = textures.get("side");
+            if (!textures.containsKey("bottom")) {
+                // 本文件已有 side 时直接复制，避免新模板里多一跳解析。
+                textures.put("bottom", side != null ? side : "#side");
+            } else if (side != null && !side.equals(textures.get("bottom"))) {
+                workspace.warn("101.0: " + file + " defines bottom=" + textures.get("bottom")
+                        + " while cube_top rendered the down face from side=" + side
+                        + "; kept the author's bottom, so the down face may differ");
             }
             writeObject(workspace, file, root);
         }
