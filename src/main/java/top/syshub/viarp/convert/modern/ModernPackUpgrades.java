@@ -10,6 +10,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 import top.syshub.viarp.convert.UpgradeWorkspace;
 import top.syshub.viarp.json.Json;
@@ -20,6 +21,9 @@ import top.syshub.viarp.pack.PackFormat;
 public final class ModernPackUpgrades {
 
     private static final String VANILLA = UpgradeWorkspace.VANILLA;
+    /** light 物品的旧单模型/单贴图引用；item/light_00 这类带后缀的新模型不算。 */
+    private static final Pattern LIGHT_ITEM_REFERENCE =
+            Pattern.compile("(?:minecraft:)?item/light(?![A-Za-z0-9_.-])");
     private static final String LEGACY_PALETTE = "trims/color_palettes/";
     private static final List<String> TRIM_MATERIALS = Arrays.asList("amethyst", "copper", "diamond", "emerald",
             "gold", "iron", "lapis", "netherite", "quartz", "redstone", "resin");
@@ -145,6 +149,8 @@ public final class ModernPackUpgrades {
             Shader90Upgrades.apply(workspace);
         } else if (major == 91 && minor == 0) {
             migrateElementShade(workspace);
+            migrateLightItem(workspace);
+            Shader91Upgrades.apply(workspace);
         } else if (major == 94 && minor == 0) {
             migrateEquipmentTrimOverrides(workspace);
         } else if (major == 95 && minor == 0) {
@@ -414,6 +420,52 @@ public final class ModernPackUpgrades {
                 writeObject(workspace, file, model);
             }
         }
+    }
+
+    /**
+     * 91.0 的 light 物品改为按 block state 的 level 选 item/light_00..15，旧的单模型与单贴图失去消费者。
+     * 只有包内没有其它文件引用它们时才删除：作者可能自带 items/light.json，或别的模型仍以它为 parent。
+     */
+    private static void migrateLightItem(UpgradeWorkspace workspace) throws IOException {
+        List<String> files = workspace.files();
+        String model = findFolded(files, VANILLA + "models/item/light.json");
+        String texture = findFolded(files, VANILLA + "textures/item/light.png");
+        if (model == null && texture == null) {
+            return;
+        }
+        for (String file : files) {
+            if (file.equals(model) || file.equals(texture) || !file.endsWith(".json")) {
+                continue;
+            }
+            String text = workspace.readText(file, "Format 91 light item");
+            if (text != null && LIGHT_ITEM_REFERENCE.matcher(text).find()) {
+                return;
+            }
+        }
+        if (model != null) {
+            workspace.deleteFile(model);
+            workspace.warn("91.0: " + model + " has no consumer; the light item now selects item/light_00..15 by "
+                    + "block state level. Removed the legacy model.");
+        }
+        if (texture != null) {
+            workspace.deleteFile(texture);
+            workspace.warn("91.0: " + texture + " has no consumer; the light item now uses item/light_00..15. "
+                    + "Removed the legacy texture.");
+            String metadata = findFolded(files, texture + ".mcmeta");
+            if (metadata != null) {
+                workspace.deleteFile(metadata);
+            }
+        }
+    }
+
+    private static String findFolded(List<String> files, String expected) {
+        String folded = UpgradeWorkspace.fold(expected);
+        for (String file : files) {
+            if (UpgradeWorkspace.fold(file).equals(folded)) {
+                return file;
+            }
+        }
+        return null;
     }
 
     private static void migrateExplorerMaps(UpgradeWorkspace workspace, String[][] renames) throws IOException {
