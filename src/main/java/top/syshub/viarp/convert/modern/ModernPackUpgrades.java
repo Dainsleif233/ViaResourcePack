@@ -97,6 +97,9 @@ public final class ModernPackUpgrades {
             Shader79Upgrades.apply(workspace);
         } else if (major == 80 && minor == 0) {
             Shader80Upgrades.apply(workspace);
+        } else if (major == 81 && minor == 0) {
+            BannerBase81Upgrades.apply(workspace);
+            TranslucentModel81Upgrades.apply(workspace);
         } else if (major == 82 && minor == 0) {
             Shader82Upgrades.apply(workspace);
         } else if (major == 83 && minor == 0) {

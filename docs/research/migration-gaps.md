@@ -59,7 +59,7 @@
 | 格式号 | 首发版本 | 变更 | 现状 |
 | --- | --- | --- | --- |
 | 78.0 | 26.1-snapshot-3 | 绊线从半透明 `TRIPWIRE` 渲染组并入 `CUTOUT`；原版给 `tripwire.png` 新增 `alpha_cutoff_bias:0.1` 边车，10 个绊线模型 UV 由 0–2 行改到 4–6 行 | 不可做（混合模式由渲染管线决定，资源包无法改写；边车按 `FallbackResourceManager.java:178` 的 packIndex 规则不会作用到资源包的 PNG；复制像素属伪造）。详见 [format-77.0-to-78.0/README.md](../diff/format-77.0-to-78.0/README.md) |
-| 81.0 | 26.1-snapshot-7 | `textures` 映射的非字符串条目被拒绝；对象形式新增 `force_translucent` | 部分可做（对象形式是新增，不需要改；只有把 sprite 写成非字符串的旧包会被拒） |
+| 81.0 | 26.1-snapshot-7 | `textures` 映射接受对象形式 `{"sprite": ..., "force_translucent": ...}`（字符串形式保留）；方块渲染层由 `ItemBlockRenderTypes` 的方块表改为「贴图像素透明度 + `force_translucent`」；9 个 core `.vsh` 把光照贴图采样除以 `textureSize` | 已实现（case 81.0 → `TranslucentModel81Upgrades` + `BannerBase81Upgrades`，单测 `ModernFormat81UpgradeTest`）：旧包覆写原版钉住的 110 个玻璃/玻璃板/染色玻璃/红石粉模型时，把除 `particle` 外的字符串纹理条目补成 `{"sprite": ..., "force_translucent": true}`，恢复 80.0 的 TRANSLUCENT 渲染层；覆写的 `entity/banner/base.png`、`entity/shield/base.png` 复制到 81.0 的底色层精灵 `banner_base`/`shield_base`（旧文件仍作图案底图，保留）；其余（幼体纹理、装备层、语言新键）属增（红线 12），9 个着色器在 16×16 光照贴图上等价。详见 [format-80.0-to-81.0](../diff/format-80.0-to-81.0/README.md) |
 
 ---
 
