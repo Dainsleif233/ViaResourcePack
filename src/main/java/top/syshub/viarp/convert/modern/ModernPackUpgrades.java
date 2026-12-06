@@ -94,6 +94,7 @@ public final class ModernPackUpgrades {
             EntityTextureMoves77Upgrade.apply(workspace);
         } else if (major == 79 && minor == 0) {
             Gui79Upgrades.apply(workspace);
+            Shader79Upgrades.apply(workspace);
         } else if (major == 80 && minor == 0) {
             Shader80Upgrades.apply(workspace);
         } else if (major == 82 && minor == 0) {

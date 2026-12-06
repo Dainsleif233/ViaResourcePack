@@ -65,6 +65,41 @@ class ModernFormat79UpgradeTest {
         assertThat(warnings).noneMatch(w -> w.contains("demo_background"));
     }
 
+    @Test
+    void followsTheVanillaLightmapSample() throws IOException {
+        writeModernMcmeta(78, 1);
+        writeText("assets/minecraft/shaders/core/entity.vsh",
+                "void main() {\n    lightMapColor = texelFetch(Sampler2, UV2 / 16, 0);\n}\n");
+
+        List<String> warnings = upgrade(79, 0);
+
+        assertThat(read("assets/minecraft/shaders/core/entity.vsh"))
+                .contains("lightMapColor = texture(Sampler2, UV2 / 16);");
+        assertThat(warnings).noneMatch(w -> w.contains("entity.vsh"));
+    }
+
+    @Test
+    void keepsCustomLightmapSampling() throws IOException {
+        writeModernMcmeta(78, 1);
+        String source = "vec4 custom = texelFetch(Sampler2, ivec2(UV2) / 32, 0);\n";
+        writeText("assets/minecraft/shaders/core/entity.vsh", source);
+
+        upgrade(79, 0);
+
+        assertThat(read("assets/minecraft/shaders/core/entity.vsh")).isEqualTo(source);
+    }
+
+    @Test
+    void leavesCustomNamespaceShadersAlone() throws IOException {
+        writeModernMcmeta(78, 1);
+        String source = "vec4 light = texelFetch(Sampler2, UV2 / 16, 0);\n";
+        writeText("assets/mypack/shaders/core/entity.vsh", source);
+
+        upgrade(79, 0);
+
+        assertThat(read("assets/mypack/shaders/core/entity.vsh")).isEqualTo(source);
+    }
+
     private void writeModernMcmeta(int major, int minor) throws IOException {
         writeText("pack.mcmeta", "{\"pack\":{\"pack_format\":" + major + ",\"min_format\":[" + major + "," + minor
                 + "],\"max_format\":[" + major + "," + minor + "],\"description\":\"test\"}}");

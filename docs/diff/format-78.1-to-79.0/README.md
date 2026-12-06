@@ -36,7 +36,7 @@
 +lightMapColor = texture(Sampler2, UV2 / 16);
 ```
 
-`Sampler2` 仍是 `sampler2D`，没有 uniform 增删，`LightTexture` 也不在本补丁内。另一个同时使用光照图的 include（`smooth_lighting.glsl`，两端相同）把同一个 `UV2` 按 16×16 光照图归一化：`texture(lightMap, clamp((uv / 256.0) + 0.5 / 16.0, vec2(0.5 / 16.0), vec2(15.5 / 16.0)))`，即 `UV2 ∈ [0,255]`、光照贴图 16×16，`texelFetch(Sampler2, UV2 / 16, 0)` 恰好取到 `(block, sky)` 对应的纹素。新行把同一坐标当归一化 uv 且没有半纹素偏移：在 `[0,15]` 内是插值/错位，超过 1 后全部 clamp 到边缘。旧覆盖保留 `texelFetch` 仍是合法 GLSL、照常编译，且保持 78.1 的呈现。
+`Sampler2` 仍是 `sampler2D`，没有 uniform 增删，`LightTexture` 也不在本补丁内。另一个同时使用光照图的 include（`smooth_lighting.glsl`，两端相同）把同一个 `UV2` 按 16×16 光照图归一化：`texture(lightMap, clamp((uv / 256.0) + 0.5 / 16.0, vec2(0.5 / 16.0), vec2(15.5 / 16.0)))`，即 `UV2 ∈ [0,255]`、光照贴图 16×16，`texelFetch(Sampler2, UV2 / 16, 0)` 恰好取到 `(block, sky)` 对应的纹素。新行把同一坐标当归一化 uv 且没有半纹素偏移：在 `[0,15]` 内是插值/错位，超过 1 后全部 clamp 到边缘。旧覆盖保留 `texelFetch` 仍是合法 GLSL、照常编译（不影响加载），只是渲染结果与新原版不同。按红线 13「改」的原则，`Shader79Upgrades` 跟随原版把这一行改写成 `texture(Sampler2, UV2 / 16)`（允许空白差异），作者改过的采样表达式保持原样。
 
 ### 3.3 新增与美术更新
 
@@ -53,7 +53,7 @@
 | 资源变化 | 迁移语义 | 当前实现 | 结论 |
 | --- | --- | --- | --- |
 | `textures/gui/demo_background.png` 删除 | 删：唯一消费者（`DemoIntroScreen`）在 79.0 消失，旧包覆盖成为死资源（红线 13） | `Gui79Upgrades` 删除并告警 | **已实现** |
-| 8 个 core vsh 的 `texelFetch` → `texture` | 改：原版源码微调，uniform/契约不变，旧覆盖仍可编译 | 无 | 不迁（证据不足以证明等价，见 §5） |
+| 8 个 core vsh 的 `texelFetch` → `texture` | 改：跟随原版改写 lightmap 采样表达式，作者自定义的采样不动 | `Shader79Upgrades` 改写，成功时静默 | **已实现** |
 | 金蒲公英、幼年生物贴图、语言键、字幕 | 增 | 无 | 不迁 |
 | 幼年鸡/兔贴图美术更新 | 改（美术不可迁移） | 无 | 不迁 |
 | 幼年模型/动画拆分、GUI 重构、粒子不透明 | 内部代码 | 无 | 不迁 |
@@ -61,7 +61,7 @@
 当前代码位置：
 
 - `PackFormatHistory.FORMATS` 含 79（[src/main/java/top/syshub/viarp/convert/PackFormatHistory.java](../../../src/main/java/top/syshub/viarp/convert/PackFormatHistory.java)）。
-- `ModernPackUpgrades.apply` 的 `79.0` 分支调用 `Gui79Upgrades`（删除 `textures/gui/demo_background.png` 与其伴随 `.mcmeta`，并记录原因）；单测 `ModernFormat79UpgradeTest`。
+- `ModernPackUpgrades.apply` 的 `79.0` 分支调用 `Gui79Upgrades`（删除 `textures/gui/demo_background.png` 与其伴随 `.mcmeta`，并记录原因）和 `Shader79Upgrades`（改写 core vsh 的原版 lightmap 采样行）；单测 `ModernFormat79UpgradeTest`。
 - [migration-gaps.md](../research/migration-gaps.md) 已登记 79.0 行为「缺」。
 
 ## 5. 结论与完善方案
@@ -75,6 +75,6 @@
 3. 只处理 `assets/minecraft/` 命名空间；其它 GUI 贴图不动。
 4. 4 个单元测试覆盖：删除两个文件、保留其它 GUI 贴图、文件不存在时无动作、自定义命名空间不动。
 
-**光照采样行：不迁（已定）**。8 个 core vsh 的旧行 `texelFetch(Sampler2, UV2 / 16, 0)` 与新行 `texture(Sampler2, UV2 / 16)` 不等价：按 `smooth_lighting.glsl`（两端相同）的归一化公式，`UV2` 是 `[0,255]` 的纹素坐标（除 16 得 `[0,15]`），新行却当作归一化 uv 使用。除非同时改变了 `UV2` 的语义或光照贴图，否则改写会把旧包的正确照射改坏，而这些证据不在补丁内（`LightTexture` 未变）。按红线 12/14 不装作已知：保留原行，不设诊断噪声；若后续版本证实 `UV2` 语义变化，由对应节点处理。
+**光照采样行（已实现）**：红线 13 没有「保留原样」的选项——改得动就改，改不动就删。8 个 core vsh 的旧行 `texelFetch(Sampler2, UV2 / 16, 0)` 与新行 `texture(Sampler2, UV2 / 16)` 不等价（§3.2），但原版自己在 79.0 做了这个改动，所以跟随原版是唯一可证明的「改」：`Shader79Upgrades` 只在表达式确实是原版那一行（允许空白差异）时替换，作者自定义的采样保持原样。保留旧行不影响加载（仍是合法 GLSL），只是渲染与新原版不同；删掉整个文件又会连带丢掉作者对同一文件的其他改动，因此选择改写而不是删除。
 
 **不迁移清单**（红线 12/13）：金蒲公英与新幼年生物贴图、语言键、字幕、幼年鸡/兔美术更新、幼年模型与动画、GUI 渲染重构。
