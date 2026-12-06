@@ -69,6 +69,17 @@ public final class ModernPackUpgrades {
     private static final List<String> RETIRED_GUI_SPRITES_88 = Arrays.asList(
             "textures/gui/sprites/friends/multiplayer/invite.png",
             "textures/gui/sprites/friends/multiplayer/join_request.png");
+    // 100.0：社交交互界面拆成 friends / player interactions，这些 GUI 精灵不再被引用。
+    // button*.png 仍在用，只删 png 已删的边车。
+    private static final List<String> RETIRED_GUI_SPRITES_100 = Arrays.asList(
+            "textures/gui/sprites/friends/loading.png",
+            "textures/gui/sprites/friends/loading.png.mcmeta",
+            "textures/gui/sprites/friends/remove.png",
+            "textures/gui/sprites/pause_menu/social_interactions.png",
+            "textures/gui/sprites/toast/social_interactions.png");
+    // 100.0 移除了 minecraft:item_snowball 粒子类型，对应的粒子描述没有消费者。
+    private static final List<String> RETIRED_PARTICLE_DEFINITIONS_100 = Arrays.asList(
+            "particles/item_snowball.json");
 
     private ModernPackUpgrades() {
     }
@@ -167,6 +178,11 @@ public final class ModernPackUpgrades {
             Shader96Upgrades.apply(workspace);
         } else if (major == 97 && minor == 0) {
             migrateExplorerMaps(workspace, MAP_RENAMES_97);
+        } else if (major == 100 && minor == 0) {
+            removeRetiredResources100(workspace, RETIRED_GUI_SPRITES_100,
+                    "the 100.0 social-interaction screens were split into friends and player interactions, so this GUI sprite has no consumer; removed it");
+            removeRetiredResources100(workspace, RETIRED_PARTICLE_DEFINITIONS_100,
+                    "the item_snowball particle type was removed in 100.0, so this particle definition has no consumer; removed it");
         }
 
         if (minor == 0 && (major == 85 || major == 96)) {
@@ -642,6 +658,18 @@ public final class ModernPackUpgrades {
                             "the friends multiplayer screen was removed in 88.0, so this GUI sprite has no consumer; removed it");
                     break;
                 }
+            }
+        }
+    }
+
+    /** 100.0 删掉的 id 不再被原版引用：按 id 取用的资源在包里留着只会占位。 */
+    private static void removeRetiredResources100(UpgradeWorkspace workspace, List<String> relatives, String reason)
+            throws IOException {
+        for (String relative : relatives) {
+            String file = findFolded(workspace.files(), VANILLA + relative);
+            if (file != null) {
+                workspace.deleteFile(file);
+                workspace.warnFormat(100, file, reason);
             }
         }
     }
