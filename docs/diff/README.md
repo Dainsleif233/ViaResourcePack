@@ -97,6 +97,7 @@
 | `88.0 → 89.0` | `refer/diff/88.0-89.0.patch` | [format-88.0-to-89.0/README.md](format-88.0-to-89.0/README.md) | 已建立 |
 | `89.0 → 90.0` | `refer/diff/89.0-90.0.patch` | [format-89.0-to-90.0/README.md](format-89.0-to-90.0/README.md) | 已建立 |
 | `90.0 → 91.0` | `refer/diff/90.0-91.0.patch` | [format-90.0-to-91.0/README.md](format-90.0-to-91.0/README.md) | 已建立 |
+| `92.0 → 93.0` | `refer/diff/92.0-93.0.patch` | [format-92.0-to-93.0/README.md](format-92.0-to-93.0/README.md) | 已建立 |
 | `91.0 → 92.0` | `refer/diff/91.0-92.0.patch` | [format-91.0-to-92.0/README.md](format-91.0-to-92.0/README.md) | 已建立 |
 | `93.0 → 94.0` | `refer/diff/93.0-94.0.patch` | [format-93.0-to-94.0/README.md](format-93.0-to-94.0/README.md) | 已建立 |
 | `94.0 → 95.0` | `refer/diff/94.0-95.0.patch` | [format-94.0-to-95.0/README.md](format-94.0-to-95.0/README.md) | 已建立 |
