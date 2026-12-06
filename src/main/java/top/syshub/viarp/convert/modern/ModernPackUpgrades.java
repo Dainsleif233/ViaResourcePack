@@ -151,6 +151,8 @@ public final class ModernPackUpgrades {
             migrateElementShade(workspace);
             migrateLightItem(workspace);
             Shader91Upgrades.apply(workspace);
+        } else if (major == 92 && minor == 0) {
+            Shader92Upgrades.apply(workspace);
         } else if (major == 94 && minor == 0) {
             migrateEquipmentTrimOverrides(workspace);
         } else if (major == 95 && minor == 0) {
