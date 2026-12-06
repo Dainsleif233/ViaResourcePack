@@ -53,6 +53,19 @@ public final class ModernPackUpgrades {
             {"textures/block/chain.png", "textures/block/iron_chain.png"},
             {"textures/item/chain.png", "textures/item/iron_chain.png"}
     };
+    // 102.0：冰锥模型与交叉贴图去掉 down 段，attached 变体改成 icicle_base_<thickness>；旧路径不再被原版引用。
+    private static final String[][] ICICLE_RENAMES_102 = {
+            {"block/icicle_down_base", "block/icicle_base"},
+            {"block/icicle_down_frustum", "block/icicle_frustum"},
+            {"block/icicle_down_middle", "block/icicle_middle"},
+            {"block/icicle_down_tip", "block/icicle_tip"},
+            {"block/icicle_down_tip_merge", "block/icicle_tip_merge"},
+            {"block/icicle_down_base_base", "block/icicle_base_base"},
+            {"block/icicle_down_frustum_base", "block/icicle_base_frustum"},
+            {"block/icicle_down_middle_base", "block/icicle_base_middle"},
+            {"block/icicle_down_tip_base", "block/icicle_base_tip"},
+            {"block/icicle_down_tip_merge_base", "block/icicle_base_tip_merge"}
+    };
     // 71.0 的 MipmapStrategy.CODEC 只接受这些序列化名；未知值会让该纹理的 metadata 解析失败。
     private static final List<String> MIPMAP_STRATEGIES_71 = Arrays.asList(
             "auto", "mean", "cutout", "strict_cutout", "dark_cutout");
@@ -187,6 +200,9 @@ public final class ModernPackUpgrades {
                     "the 100.0 social-interaction screens were split into friends and player interactions, so this GUI sprite has no consumer; removed it");
             removeRetiredResources100(workspace, RETIRED_PARTICLE_DEFINITIONS_100,
                     "the item_snowball particle type was removed in 100.0, so this particle definition has no consumer; removed it");
+        } else if (major == 102 && minor == 0) {
+            migrateIcicleRename(workspace);
+            Shader102Upgrades.apply(workspace);
         }
 
         if (minor == 0 && (major == 85 || major == 96)) {
@@ -545,18 +561,37 @@ public final class ModernPackUpgrades {
         Set<String> paths = workspace.foldedFiles();
         Map<String, String> moves = new LinkedHashMap<String, String>();
         for (String[] rename : CHAIN_RENAMES_67) {
-            planChainMove(workspace, paths, moves, VANILLA + rename[0], VANILLA + rename[1], false);
+            planRenameMove(workspace, paths, moves, VANILLA + rename[0], VANILLA + rename[1], false, 67);
         }
         for (String[] rename : CHAIN_TEXTURE_RENAMES_67) {
-            planChainMove(workspace, paths, moves, VANILLA + rename[0], VANILLA + rename[1], true);
+            planRenameMove(workspace, paths, moves, VANILLA + rename[0], VANILLA + rename[1], true, 67);
         }
         workspace.moveFiles(moves);
         rewriteChainReferences(workspace);
     }
 
+    /**
+     * 102.0 把冰锥模型与交叉贴图去掉 down 段（attached 变体改成 icicle_base_<thickness>）：
+     * 旧路径在新版本没有消费者，必须整体挪到新路径并同步改写引用；目标已存在说明包已自行适配，删旧保新。
+     */
+    private static void migrateIcicleRename(UpgradeWorkspace workspace) throws IOException {
+        Set<String> paths = workspace.foldedFiles();
+        Map<String, String> moves = new LinkedHashMap<String, String>();
+        Map<String, String> replacements = new LinkedHashMap<String, String>();
+        for (String[] rename : ICICLE_RENAMES_102) {
+            planRenameMove(workspace, paths, moves, VANILLA + "models/" + rename[0] + ".json",
+                    VANILLA + "models/" + rename[1] + ".json", false, 102);
+            planRenameMove(workspace, paths, moves, VANILLA + "textures/" + rename[0] + ".png",
+                    VANILLA + "textures/" + rename[1] + ".png", true, 102);
+            replacements.put(rename[0], rename[1]);
+        }
+        workspace.moveFiles(moves);
+        rewriteReferencedIds(workspace, replacements, "assets/");
+    }
+
     /** PNG 与 .mcmeta 侧车作为一个冲突单元，和 {@link AliasFiles} 的口径一致。 */
-    private static void planChainMove(UpgradeWorkspace workspace, Set<String> paths, Map<String, String> moves,
-                                      String source, String target, boolean metadata) throws IOException {
+    private static void planRenameMove(UpgradeWorkspace workspace, Set<String> paths, Map<String, String> moves,
+                                       String source, String target, boolean metadata, int format) throws IOException {
         boolean primary = workspace.hasFile(source);
         boolean sidecar = metadata && workspace.hasFile(source + ".mcmeta");
         if (!primary && !sidecar) {
@@ -569,7 +604,7 @@ public final class ModernPackUpgrades {
             if (sidecar) {
                 workspace.deleteFile(source + ".mcmeta");
             }
-            workspace.warn("67.0: removed legacy " + source + (sidecar ? " (+ .mcmeta)" : "")
+            workspace.warn(format + ".0: removed legacy " + source + (sidecar ? " (+ .mcmeta)" : "")
                     + "; the renamed destination " + target + " already exists and is kept");
             return;
         }
@@ -586,31 +621,37 @@ public final class ModernPackUpgrades {
         Map<String, String> replacements = new LinkedHashMap<String, String>();
         replacements.put("block/chain", "block/iron_chain");
         replacements.put("item/chain", "item/iron_chain");
+        rewriteReferencedIds(workspace, replacements, VANILLA);
+    }
+
+    /** 逐个 JSON 节点改写精确资源 ID；scope 限定扫描的文件前缀。 */
+    private static void rewriteReferencedIds(UpgradeWorkspace workspace, Map<String, String> replacements,
+                                             String scope) throws IOException {
         for (String file : workspace.files()) {
-            if (!file.startsWith(VANILLA) || !file.endsWith(".json")) {
+            if (!file.startsWith(scope) || !file.endsWith(".json")) {
                 continue;
             }
             Map<String, Object> root = readObject(workspace, file);
-            if (root != null && rewriteChainIds(root, replacements)) {
+            if (root != null && rewriteExactIds(root, replacements)) {
                 writeObject(workspace, file, root);
             }
         }
     }
 
     @SuppressWarnings("unchecked")
-    private static boolean rewriteChainIds(Object node, Map<String, String> replacements) {
+    private static boolean rewriteExactIds(Object node, Map<String, String> replacements) {
         boolean changed = false;
         if (node instanceof Map) {
             for (Map.Entry<String, Object> entry : ((Map<String, Object>) node).entrySet()) {
                 Object value = entry.getValue();
                 if (value instanceof String) {
-                    String replacement = chainReplacement((String) value, replacements);
+                    String replacement = exactIdReplacement((String) value, replacements);
                     if (replacement != null) {
                         entry.setValue(replacement);
                         changed = true;
                     }
                 } else {
-                    changed |= rewriteChainIds(value, replacements);
+                    changed |= rewriteExactIds(value, replacements);
                 }
             }
         } else if (node instanceof List) {
@@ -618,20 +659,20 @@ public final class ModernPackUpgrades {
             for (int i = 0; i < list.size(); i++) {
                 Object value = list.get(i);
                 if (value instanceof String) {
-                    String replacement = chainReplacement((String) value, replacements);
+                    String replacement = exactIdReplacement((String) value, replacements);
                     if (replacement != null) {
                         list.set(i, replacement);
                         changed = true;
                     }
                 } else {
-                    changed |= rewriteChainIds(value, replacements);
+                    changed |= rewriteExactIds(value, replacements);
                 }
             }
         }
         return changed;
     }
 
-    private static String chainReplacement(String id, Map<String, String> replacements) {
+    private static String exactIdReplacement(String id, Map<String, String> replacements) {
         int colon = id.indexOf(':');
         if (colon >= 0 && !"minecraft".equals(id.substring(0, colon))) {
             return null;
