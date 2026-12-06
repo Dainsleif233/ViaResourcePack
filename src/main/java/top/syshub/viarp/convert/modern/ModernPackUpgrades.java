@@ -104,6 +104,8 @@ public final class ModernPackUpgrades {
             Shader82Upgrades.apply(workspace);
         } else if (major == 83 && minor == 0) {
             SpecialItemTransforms.apply(workspace);
+        } else if (major == 84 && minor == 0) {
+            Shader84Upgrades.apply(workspace);
         } else if (major == 85 && minor == 0) {
             Shader85Upgrades.apply(workspace);
         } else if ((major == 86 && minor <= 1) || (major == 87 && minor == 0)) {
