@@ -101,6 +101,7 @@
 | `91.0 → 92.0` | `refer/diff/91.0-92.0.patch` | [format-91.0-to-92.0/README.md](format-91.0-to-92.0/README.md) | 已建立 |
 | `93.0 → 94.0` | `refer/diff/93.0-94.0.patch` | [format-93.0-to-94.0/README.md](format-93.0-to-94.0/README.md) | 已建立 |
 | `94.0 → 95.0` | `refer/diff/94.0-95.0.patch` | [format-94.0-to-95.0/README.md](format-94.0-to-95.0/README.md) | 已建立 |
+| `95.0 → 96.0` | `refer/diff/95.0-96.0.patch` | [format-95.0-to-96.0/README.md](format-95.0-to-96.0/README.md) | 已建立 |
 
 ## 阅读约定
 
