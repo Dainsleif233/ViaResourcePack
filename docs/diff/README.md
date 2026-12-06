@@ -88,6 +88,7 @@
 | `81.1 → 82.0` | `refer/diff/81.1-82.0.patch` | [format-81.1-to-82.0/README.md](format-81.1-to-82.0/README.md) | 已建立 |
 | `83.0 → 84.0` | `refer/diff/83.0-84.0.patch` | [format-83.0-to-84.0/README.md](format-83.0-to-84.0/README.md) | 已建立 |
 | `84.0 → 85.0` | `refer/diff/84.0-85.0.patch` | [format-84.0-to-85.0/README.md](format-84.0-to-85.0/README.md) | 已建立 |
+| `85.0 → 86.0` | `refer/diff/85.0-86.0.patch` | [format-85.0-to-86.0/README.md](format-85.0-to-86.0/README.md) | 已建立 |
 
 ## 阅读约定
 

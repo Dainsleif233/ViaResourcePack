@@ -22,6 +22,9 @@ final class EntitySheetUpgrades {
 
     private static final String VANILLA = "assets/minecraft/";
     private static final String TEXTURES = VANILLA + "textures/";
+    private static final String ITEMS = VANILLA + "items/";
+    private static final String BLOCKSTATES = VANILLA + "blockstates/";
+    private static final String MODELS = VANILLA + "models/";
     private static final String BEDS = "entity/bed/";
     private static final String SIGNS = "entity/signs/";
     private static final String HANGING = SIGNS + "hanging/";
@@ -151,6 +154,7 @@ final class EntitySheetUpgrades {
         }
 
         void beds() throws IOException {
+            bedModels();
             Set<String> supported = new HashSet<String>();
             for (String color : COLORS) {
                 supported.add(TEXTURES + BEDS + color + ".png");
@@ -169,6 +173,120 @@ final class EntitySheetUpgrades {
             }
             warn("bed_down and bed_head_north are shared between all colors and only mapped from black.png; "
                     + "custom per-color undersides, head ends and leg undersides have no equivalent override here.");
+        }
+
+        /**
+         * 86.0 把床从特殊渲染改成普通方块模型：物品模型里的 minecraft:bed 特殊类型、
+         * 单变体的方块状态和失去消费者的占位模型都跟着失效，留着会让资源包解码失败或显示旧结构。
+         */
+        private void bedModels() throws IOException {
+            for (String color : COLORS) {
+                removeRemovedBedItem(color);
+                removeOldBedState(color);
+                removeDeadBedModel(MODELS + "item/" + color + "_bed.json");
+            }
+            removeDeadBedModel(MODELS + "item/template_bed.json");
+            removeDeadBedModel(MODELS + "block/bed.json");
+        }
+
+        /** 特殊类型已被删除，客户端按未知类型解码失败；无法等价拆成 head/foot 模型，只能恢复原版。 */
+        private void removeRemovedBedItem(String color) throws IOException {
+            String path = ITEMS + color + "_bed.json";
+            if (!originals.contains(path)) {
+                return;
+            }
+            Map<String, Object> root;
+            try {
+                root = workspace.readObject(path, "bed item model migration");
+            } catch (IOException ex) {
+                warn("kept " + path + "; unreadable item definition: " + ex.getMessage());
+                return;
+            }
+            if (root != null && usesRemovedBedType(root)) {
+                remove(path, "item definition still uses the minecraft:bed special model type removed in 86.0; "
+                        + "the vanilla composite of block/" + color + "_bed_head and _bed_foot is restored");
+            }
+        }
+
+        /** 旧状态只有一个变体，86.0 需要 facing x part 八个变体；保留只会把同一模型贴在两半上。 */
+        private void removeOldBedState(String color) throws IOException {
+            String path = BLOCKSTATES + color + "_bed.json";
+            if (!originals.contains(path)) {
+                return;
+            }
+            Map<String, Object> root;
+            try {
+                root = workspace.readObject(path, "bed blockstate migration");
+            } catch (IOException ex) {
+                warn("kept " + path + "; unreadable blockstate: " + ex.getMessage());
+                return;
+            }
+            Object variants = root == null ? null : root.get("variants");
+            if (!(variants instanceof Map)) {
+                return;
+            }
+            for (Object key : ((Map<?, ?>) variants).keySet()) {
+                String variant = String.valueOf(key);
+                if (!variant.contains("part=") || !variant.contains("facing=")) {
+                    remove(path, "blockstate still uses the pre-86.0 bed shape (" + variant + "); the client now "
+                            + "selects block/<color>_bed_head and _bed_foot by facing and part");
+                    return;
+                }
+            }
+        }
+
+        /** 无消费者的模型删除；任何仍引用它的文件（含无法读取的）都让它保留。 */
+        private void removeDeadBedModel(String path) throws IOException {
+            if (!originals.contains(path)) {
+                return;
+            }
+            String reference = path.substring(MODELS.length(), path.length() - ".json".length());
+            for (String file : workspace.files()) {
+                if (file.equals(path) || !file.endsWith(".json")) {
+                    continue;
+                }
+                String text;
+                try {
+                    text = workspace.readText(file, "bed model cleanup");
+                } catch (IOException ex) {
+                    return;
+                }
+                if (text == null || text.contains(reference)) {
+                    return;
+                }
+            }
+            remove(path, "no remaining file references this model; 86.0 renders beds from block models");
+        }
+
+        private static boolean usesRemovedBedType(Object node) {
+            if (node instanceof Map) {
+                Map<?, ?> map = (Map<?, ?>) node;
+                Object type = map.get("type");
+                if (type instanceof String && "bed".equals(vanillaPath((String) type))) {
+                    return true;
+                }
+                for (Object value : map.values()) {
+                    if (usesRemovedBedType(value)) {
+                        return true;
+                    }
+                }
+            } else if (node instanceof List) {
+                for (Object value : (List<?>) node) {
+                    if (usesRemovedBedType(value)) {
+                        return true;
+                    }
+                }
+            }
+            return false;
+        }
+
+        private static String vanillaPath(String id) {
+            return id.startsWith("minecraft:") ? id.substring("minecraft:".length()) : id;
+        }
+
+        private void remove(String path, String reason) throws IOException {
+            workspace.deleteFile(path);
+            warn("removed " + path + "; " + reason);
         }
 
         void signs() throws IOException {
