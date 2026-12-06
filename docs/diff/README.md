@@ -71,13 +71,15 @@
 | `65.2 → 66.0` | `refer/diff/65.2-66.0.patch` | [format-65.2-to-66.0/README.md](format-65.2-to-66.0/README.md) | 已建立 |
 | `66.0 → 67.0` | `refer/diff/66.0-67.0.patch` | [format-66.0-to-67.0/README.md](format-66.0-to-67.0/README.md) | 已建立 |
 | `67.0 → 68.0` | `refer/diff/67.0-68.0.patch` | [format-67.0-to-68.0/README.md](format-67.0-to-68.0/README.md) | 已建立 |
-| `68.0 → 69.0` | `refer/diff/68.0-69.0.patch` | [format-68.0-to-69.0/README.md](format-68.0-to-69.0/README.md) | 已建立 |
-| `69.0 → 70.0` | `refer/diff/69.0-70.0.patch` | [format-69-to-70/README.md](format-69-to-70/README.md) | 已建立 |
 | `70.0 → 70.1` | `refer/diff/70.0-70.1.patch` | [format-70.0-to-70.1/README.md](format-70.0-to-70.1/README.md) | 已建立 |
 | `70.1 → 71.0` | `refer/diff/70.1-71.0.patch` | [format-70.1-to-71.0/README.md](format-70.1-to-71.0/README.md) | 已建立 |
+| `68.0 → 69.0` | `refer/diff/68.0-69.0.patch` | [format-68.0-to-69.0/README.md](format-68.0-to-69.0/README.md) | 已建立 |
+| `69.0 → 70.0` | `refer/diff/69.0-70.0.patch` | [format-69-to-70/README.md](format-69-to-70/README.md) | 已建立 |
 | `71.0 → 72.0` | `refer/diff/71.0-72.0.patch` | [format-71.0-to-72.0/README.md](format-71.0-to-72.0/README.md) | 已建立 |
+| `72.0 → 73.0` | `refer/diff/72.0-73.0.patch` | [format-72.0-to-73.0/README.md](format-72.0-to-73.0/README.md) | 已建立 |
 | `73.0 → 74.0` | `refer/diff/73.0-74.0.patch` | [format-73-to-74/README.md](format-73-to-74/README.md) | 已建立 |
 | `74.0 → 75.0` | `refer/diff/74.0-75.0.patch` | [format-74.0-to-75.0/README.md](format-74.0-to-75.0/README.md) | 已建立 |
+| `75.0 → 76.0` | `refer/diff/75.0-76.0.patch` | [format-75.0-to-76.0/README.md](format-75.0-to-76.0/README.md) | 已建立 |
 | `76.0 → 77.0` | `refer/diff/76.0-77.0.patch` | [format-76.0-to-77.0/README.md](format-76.0-to-77.0/README.md) | 已建立 |
 | `77.0 → 78.0` | `refer/diff/77.0-78.0.patch` | [format-77.0-to-78.0/README.md](format-77.0-to-78.0/README.md) | 已建立 |
 | `78.0 → 78.1` | `refer/diff/78.0-78.1.patch` | [format-78.0-to-78.1/README.md](format-78.0-to-78.1/README.md) | 已建立 |
@@ -97,13 +99,15 @@
 | `88.0 → 89.0` | `refer/diff/88.0-89.0.patch` | [format-88.0-to-89.0/README.md](format-88.0-to-89.0/README.md) | 已建立 |
 | `89.0 → 90.0` | `refer/diff/89.0-90.0.patch` | [format-89.0-to-90.0/README.md](format-89.0-to-90.0/README.md) | 已建立 |
 | `90.0 → 91.0` | `refer/diff/90.0-91.0.patch` | [format-90.0-to-91.0/README.md](format-90.0-to-91.0/README.md) | 已建立 |
-| `92.0 → 93.0` | `refer/diff/92.0-93.0.patch` | [format-92.0-to-93.0/README.md](format-92.0-to-93.0/README.md) | 已建立 |
 | `91.0 → 92.0` | `refer/diff/91.0-92.0.patch` | [format-91.0-to-92.0/README.md](format-91.0-to-92.0/README.md) | 已建立 |
 | `93.0 → 94.0` | `refer/diff/93.0-94.0.patch` | [format-93.0-to-94.0/README.md](format-93.0-to-94.0/README.md) | 已建立 |
+| `92.0 → 93.0` | `refer/diff/92.0-93.0.patch` | [format-92.0-to-93.0/README.md](format-92.0-to-93.0/README.md) | 已建立 |
 | `94.0 → 95.0` | `refer/diff/94.0-95.0.patch` | [format-94.0-to-95.0/README.md](format-94.0-to-95.0/README.md) | 已建立 |
 | `95.0 → 96.0` | `refer/diff/95.0-96.0.patch` | [format-95.0-to-96.0/README.md](format-95.0-to-96.0/README.md) | 已建立 |
 | `96.0 → 97.0` | `refer/diff/96.0-97.0.patch` | [format-96.0-to-97.0/README.md](format-96.0-to-97.0/README.md) | 已建立 |
 | `97.1 → 98.0` | `refer/diff/97.1-98.0.patch` | [format-97.1-to-98.0/README.md](format-97.1-to-98.0/README.md) | 已建立 |
+| `97.0 → 97.1` | `refer/diff/97.0-97.1.patch` | [format-97.0-to-97.1/README.md](format-97.0-to-97.1/README.md) | 已建立 |
+| `98.0 → 99.0` | `refer/diff/98.0-99.0.patch` | [format-98.0-to-99.0/README.md](format-98.0-to-99.0/README.md) | 已建立 |
 | `99.0 → 100.0` | `refer/diff/99.0-100.0.patch` | [format-99.0-to-100.0/README.md](format-99.0-to-100.0/README.md) | 已建立 |
 | `100.0 → 100.1` | `refer/diff/100.0-100.1.patch` | [format-100.0-to-100.1/README.md](format-100.0-to-100.1/README.md) | 已建立 |
 | `100.1 → 100.2` | `refer/diff/100.1-100.2.patch` | [format-100.1-to-100.2/README.md](format-100.1-to-100.2/README.md) | 已建立 |
@@ -111,8 +115,6 @@
 | `101.0 → 102.0` | `refer/diff/101.0-102.0.patch` | [format-101.0-to-102.0/README.md](format-101.0-to-102.0/README.md) | 已建立 |
 | `102.0 → 103.0` | `refer/diff/102.0-103.0.patch` | [format-102.0-to-103.0/README.md](format-102.0-to-103.0/README.md) | 已建立 |
 | `103.0 → 104.0` | `refer/diff/103.0-104.0.patch` | [format-103.0-to-104.0/README.md](format-103.0-to-104.0/README.md) | 已建立 |
-| `97.0 → 97.1` | `refer/diff/97.0-97.1.patch` | [format-97.0-to-97.1/README.md](format-97.0-to-97.1/README.md) | 已建立 |
-| `98.0 → 99.0` | `refer/diff/98.0-99.0.patch` | [format-98.0-to-99.0/README.md](format-98.0-to-99.0/README.md) | 已建立 |
 
 ## 阅读约定
 

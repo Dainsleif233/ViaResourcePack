@@ -125,11 +125,10 @@ public final class ModernPackUpgrades {
             Shader70Upgrades.apply(workspace);
         } else if (major == 71 && minor == 0) {
             migrateMipmapMetadata(workspace);
+        } else if (major == 72 && minor == 0) {
+            Shader72Upgrades.apply(workspace);
         } else if (major == 73 && minor == 0) {
-            if (workspace.hasFile(VANILLA + "atlases/blocks.json")) {
-                workspace.warn("73.0: retained custom blocks atlas; review item sprite sources for the separate items atlas.");
-            }
-            ItemAtlasSplitDiagnostics.inspect(workspace);
+            ItemModelAtlasUpgrade.apply(workspace);
         } else if (major == 74 && minor == 0) {
             BlockModelAtlasUpgrade.apply(workspace);
         } else if (major == 75 && minor == 0) {
