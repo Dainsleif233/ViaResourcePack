@@ -290,6 +290,7 @@ final class EntitySheetUpgrades {
         }
 
         void signs() throws IOException {
+            signDefinitions();
             Set<String> supported = new HashSet<String>();
             for (String wood : WOODS) {
                 supported.add(TEXTURES + SIGNS + wood + ".png");
@@ -302,6 +303,168 @@ final class EntitySheetUpgrades {
             for (String wood : WOODS) {
                 slice(TEXTURES + SIGNS + wood + ".png", wood, 32, new Output[] { SIGN_BLOCK, SIGN_EDITOR });
                 slice(TEXTURES + HANGING + wood + ".png", wood, 32, new Output[] { HANGING_BLOCK });
+            }
+        }
+
+        /**
+         * 87.0 把告示牌改成普通方块模型：旧的单变体方块状态、失去消费者的占位模型和
+         * 已注销的特殊模型类型都会让资源包解码失败或继续显示旧结构。
+         */
+        private void signDefinitions() throws IOException {
+            for (String wood : WOODS) {
+                removeOldSignState(wood, "_sign");
+                removeOldSignState(wood, "_wall_sign");
+                removeOldSignState(wood, "_hanging_sign");
+                removeOldSignState(wood, "_wall_hanging_sign");
+                removeDeadSignModel(MODELS + "block/" + wood + "_sign.json");
+                removeDeadSignModel(MODELS + "block/" + wood + "_hanging_sign.json");
+            }
+            removeRemovedSignItems();
+        }
+
+        /** 旧状态只有一个默认变体；87.0 按 rotation/attached/facing 选模型，旧模型也没有牌体几何。 */
+        private void removeOldSignState(String wood, String suffix) throws IOException {
+            String path = BLOCKSTATES + wood + suffix + ".json";
+            if (!originals.contains(path)) {
+                return;
+            }
+            Map<String, Object> root;
+            try {
+                root = workspace.readObject(path, "sign blockstate migration");
+            } catch (IOException ex) {
+                warn("kept " + path + "; unreadable blockstate: " + ex.getMessage());
+                return;
+            }
+            Object variants = root == null ? null : root.get("variants");
+            if (!(variants instanceof Map)) {
+                return;
+            }
+            boolean legacyShape = true;
+            boolean removedModel = false;
+            for (Map.Entry<?, ?> entry : ((Map<?, ?>) variants).entrySet()) {
+                if (String.valueOf(entry.getKey()).contains("=")) {
+                    legacyShape = false;
+                }
+                for (String model : modelReferences(entry.getValue())) {
+                    if (isRemovedSignModel(model)) {
+                        removedModel = true;
+                    }
+                }
+            }
+            if (!removedModel) {
+                return;
+            }
+            if (legacyShape) {
+                remove(path, "blockstate still uses the pre-87.0 single default variant; the client"
+                        + " now selects sign models by rotation, attached and facing");
+            } else {
+                warn("kept " + path + "; it still references a sign model removed in 87.0 and cannot be"
+                        + " rewritten equivalently.");
+            }
+        }
+
+        private void removeDeadSignModel(String path) throws IOException {
+            if (!originals.contains(path)) {
+                return;
+            }
+            String reference = path.substring(MODELS.length(), path.length() - ".json".length());
+            for (String file : workspace.files()) {
+                if (file.equals(path) || !file.endsWith(".json")) {
+                    continue;
+                }
+                String text;
+                try {
+                    text = workspace.readText(file, "sign model cleanup");
+                } catch (IOException ex) {
+                    return;
+                }
+                if (text == null || text.contains(reference)) {
+                    return;
+                }
+            }
+            remove(path, "no remaining file references this model; 87.0 renders signs from block models");
+        }
+
+        /** 特殊类型已注销，客户端按未知类型解码失败；原版物品定义两版相同，恢复原版即可。 */
+        private void removeRemovedSignItems() throws IOException {
+            for (String file : files) {
+                if (!file.startsWith(ITEMS) || !file.endsWith(".json")) {
+                    continue;
+                }
+                Map<String, Object> root;
+                try {
+                    root = workspace.readObject(file, "sign item model migration");
+                } catch (IOException ex) {
+                    warn("kept " + file + "; unreadable item definition: " + ex.getMessage());
+                    continue;
+                }
+                if (root != null && usesRemovedSignType(root)) {
+                    remove(file, "item definition still uses the minecraft:standing_sign or"
+                            + " minecraft:hanging_sign special model type removed in 87.0;"
+                            + " the vanilla item model is restored");
+                }
+            }
+        }
+
+        private static boolean usesRemovedSignType(Object node) {
+            if (node instanceof Map) {
+                Map<?, ?> map = (Map<?, ?>) node;
+                Object type = map.get("type");
+                if (type instanceof String) {
+                    String path = vanillaPath((String) type);
+                    if ("standing_sign".equals(path) || "hanging_sign".equals(path)) {
+                        return true;
+                    }
+                }
+                for (Object value : map.values()) {
+                    if (usesRemovedSignType(value)) {
+                        return true;
+                    }
+                }
+            } else if (node instanceof List) {
+                for (Object value : (List<?>) node) {
+                    if (usesRemovedSignType(value)) {
+                        return true;
+                    }
+                }
+            }
+            return false;
+        }
+
+        private static boolean isRemovedSignModel(String id) {
+            String path = vanillaPath(id);
+            if (!path.startsWith("block/")) {
+                return false;
+            }
+            String name = path.substring("block/".length());
+            for (String wood : WOODS) {
+                if (name.equals(wood + "_sign") || name.equals(wood + "_hanging_sign")) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        private static List<String> modelReferences(Object node) {
+            List<String> result = new ArrayList<String>();
+            collectModelReferences(node, result);
+            return result;
+        }
+
+        private static void collectModelReferences(Object node, List<String> out) {
+            if (node instanceof Map) {
+                Map<?, ?> map = (Map<?, ?>) node;
+                Object model = map.get("model");
+                if (model instanceof String) {
+                    out.add((String) model);
+                }
+                for (Object value : map.values()) {
+                    collectModelReferences(value, out);
+                }
+            } else if (node instanceof List) {
+                for (Object value : (List<?>) node) {
+                    collectModelReferences(value, out);
+                }
             }
         }
 
