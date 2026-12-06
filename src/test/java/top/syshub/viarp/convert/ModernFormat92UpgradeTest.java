@@ -18,6 +18,8 @@ class ModernFormat92UpgradeTest {
     @TempDir
     Path temp;
 
+    private static final String ITEM_VSH = "assets/minecraft/shaders/core/item.vsh";
+
     private static final String LEGACY_OIT =
             "void handleOpaquePartDiscards(float alpha) {\n"
             + "    #ifdef OIT\n"
@@ -273,6 +275,73 @@ class ModernFormat92UpgradeTest {
         List<String> warnings = upgrade(92);
 
         assertThat(warnings).noneMatch(warning -> warning.contains("Format 92"));
+    }
+
+
+    @Test
+    void addsGlintOutputToLegacyItemVertex() throws IOException {
+        writeModernMcmeta(91);
+        writeText(ITEM_VSH, "#version 330\n"
+                + "#moj_import <minecraft:dynamictransforms.glsl>\n"
+                + "out vec2 texCoord0;\n"
+                + "void main() {\n"
+                + "    texCoord0 = UV0;\n"
+                + "}\n");
+
+        List<String> warnings = upgrade(92);
+
+        String migrated = readText(ITEM_VSH);
+        assertThat(migrated).contains("#ifdef GLINT")
+                .contains("out vec2 texCoordGlint;")
+                .contains("texCoordGlint = (TextureMat * vec4(UV0, 0.0, 1.0)).xy;");
+        assertThat(warnings).noneMatch(warning -> warning.contains("item.vsh"));
+    }
+
+    @Test
+    void guardsOitOnlyMembersInLegacyItemVertex() throws IOException {
+        writeModernMcmeta(91);
+        writeText(ITEM_VSH, "#version 330\n"
+                + "#moj_import <minecraft:dynamictransforms.glsl>\n"
+                + "uniform sampler2D Sampler2;\n"
+                + "out vec4 lightMapColor;\n"
+                + "out vec2 texCoord0;\n"
+                + "void main() {\n"
+                + "    lightMapColor = sample_lightmap(Sampler2, UV2);\n"
+                + "    texCoord0 = UV0;\n"
+                + "}\n");
+
+        upgrade(92);
+
+        String migrated = readText(ITEM_VSH);
+        assertThat(migrated)
+                .contains("#ifndef OIT_ALPHA_ONLY\nuniform sampler2D Sampler2;\n#endif")
+                .contains("#ifndef OIT_ALPHA_ONLY\n    lightMapColor = sample_lightmap(Sampler2, UV2);\n#endif")
+                .contains("#ifdef GLINT");
+    }
+
+    @Test
+    void removesItemVertexThatCannotAdapt() throws IOException {
+        writeModernMcmeta(91);
+        writeText(ITEM_VSH, "#version 330\nout vec2 texCoord0;\n");
+
+        List<String> warnings = upgrade(92);
+
+        assertThat(temp.resolve(ITEM_VSH)).doesNotExist();
+        assertThat(warnings).anyMatch(warning -> warning.contains("item.vsh"));
+    }
+
+    @Test
+    void leavesAdaptedItemVertexAlone() throws IOException {
+        writeModernMcmeta(91);
+        String adapted = "#version 330\n#ifndef OIT_ALPHA_ONLY\nuniform sampler2D Sampler2;\n#endif\n"
+                + "out vec2 texCoord0;\n#ifdef GLINT\nout vec2 texCoordGlint;\n#endif\nvoid main() {\n"
+                + "    texCoord0 = UV0;\n}\n";
+        writeText(ITEM_VSH, adapted);
+
+        List<String> warnings = upgrade(92);
+
+        assertThat(readText(ITEM_VSH)).isEqualTo(adapted);
+        assertThat(warnings).noneMatch(warning -> warning.contains("item.vsh"));
     }
 
     private void writeText(String relative, String text) throws IOException {

@@ -134,6 +134,7 @@ final class Shader92Upgrades {
         migrateCommon(workspace);
         removeOpaquePartDiscards(workspace, ENTITY_FRAGMENT);
         removeOpaquePartDiscards(workspace, ITEM_FRAGMENT);
+        migrateItemVertex(workspace);
         migrateComposite(workspace);
         verifyOitContract(workspace);
     }
@@ -514,5 +515,119 @@ final class Shader92Upgrades {
             }
         }
         return null;
+    }
+
+    /**
+     * 92.0 起 item 顶点阶段要多输出 texCoordGlint（GLINT 变体），且 alpha-only 变体不再绑定
+     * Sampler1/Sampler2 与 lightMapColor/overlayColor。旧覆写缺这些结构会让 item 管线编译失败、
+     * 中止整个资源重载，所以能按原版结构补齐的补齐，补不了就删除并告警。
+     */
+    private static void migrateItemVertex(UpgradeWorkspace workspace) throws IOException {
+        String file = findFolded(workspace, CORE + "item.vsh");
+        if (file == null) {
+            return;
+        }
+        String text = workspace.readText(file, CONTEXT);
+        if (text == null) {
+            return;
+        }
+        String migrated = text;
+        if (!migrated.contains("OIT_ALPHA_ONLY")) {
+            String guarded = guardOitAlphaOnly(migrated);
+            if (guarded == null) {
+                discardItemVertex(workspace, file, "declares the pre-92 item interface without OIT_ALPHA_ONLY guards");
+                return;
+            }
+            migrated = guarded;
+        }
+        if (!migrated.contains("texCoordGlint")) {
+            String glint = addGlintOutput(migrated);
+            if (glint == null) {
+                discardItemVertex(workspace, file, "does not expose the texCoordGlint output that the 92.0 fragment stage reads");
+                return;
+            }
+            migrated = glint;
+        }
+        if (!migrated.equals(text)) {
+            workspace.writeText(file, migrated);
+        }
+    }
+
+    /** 把只属于非 alpha-only 变体的声明与赋值包进 #ifndef OIT_ALPHA_ONLY；没有 main 时返回 null。 */
+    private static String guardOitAlphaOnly(String text) {
+        if (!text.contains("void main")) {
+            return null;
+        }
+        List<String> out = new ArrayList<String>();
+        for (String line : text.split("\n", -1)) {
+            String trimmed = line.trim();
+            boolean declaration = trimmed.equals("uniform sampler2D Sampler1;")
+                    || trimmed.equals("uniform sampler2D Sampler2;")
+                    || trimmed.equals("out float sphericalVertexDistance;")
+                    || trimmed.equals("out float cylindricalVertexDistance;")
+                    || trimmed.equals("out vec4 lightMapColor;")
+                    || trimmed.equals("out vec4 overlayColor;");
+            boolean assignment = (trimmed.contains("sphericalVertexDistance =")
+                        || trimmed.contains("cylindricalVertexDistance =")
+                        || trimmed.contains("lightMapColor =") || trimmed.contains("overlayColor ="))
+                    && !trimmed.startsWith("out ") && !trimmed.startsWith("in ") && !trimmed.startsWith("//");
+            if (declaration || assignment) {
+                out.add("#ifndef OIT_ALPHA_ONLY");
+                out.add(line);
+                out.add("#endif");
+            } else {
+                out.add(line);
+            }
+        }
+        return String.join("\n", out);
+    }
+
+    /** 按原版写法补出 GLINT 守卫的 texCoordGlint 声明与赋值；结构不匹配时返回 null。 */
+    private static String addGlintOutput(String text) {
+        if (!text.contains("dynamictransforms")) {
+            return null;
+        }
+        String[] lines = text.split("\n", -1);
+        int lastOut = -1;
+        int main = -1;
+        int texCoord0 = -1;
+        for (int i = 0; i < lines.length; i++) {
+            String trimmed = lines[i].trim();
+            if (trimmed.startsWith("out ")) {
+                lastOut = i;
+            }
+            if (trimmed.startsWith("void main")) {
+                main = i;
+            }
+            if (trimmed.equals("texCoord0 = UV0;")) {
+                texCoord0 = i;
+            }
+        }
+        if (lastOut < 0 || main < 0 || texCoord0 < main) {
+            return null;
+        }
+        String anchor = lines[texCoord0];
+        String indent = anchor.substring(0, anchor.indexOf("texCoord0"));
+        List<String> out = new ArrayList<String>();
+        for (int i = 0; i < lines.length; i++) {
+            out.add(lines[i]);
+            if (i == lastOut) {
+                out.add("#ifdef GLINT");
+                out.add("out vec2 texCoordGlint;");
+                out.add("#endif");
+            }
+            if (i == texCoord0) {
+                out.add("#ifdef GLINT");
+                out.add(indent + "texCoordGlint = (TextureMat * vec4(UV0, 0.0, 1.0)).xy;");
+                out.add("#endif");
+            }
+        }
+        return String.join("\n", out);
+    }
+
+    private static void discardItemVertex(UpgradeWorkspace workspace, String file, String reason) throws IOException {
+        workspace.deleteFile(file);
+        workspace.warnFormat(FORMAT, file, reason
+                + "; removed it so the vanilla item shader applies instead of failing the pipeline link");
     }
 }
