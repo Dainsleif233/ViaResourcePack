@@ -44,8 +44,7 @@ class ModernFormat74UpgradeTest {
         assertThat(readText(MODEL)).contains("block/test_texture").doesNotContain("item/test_texture");
         assertThat(readText(PARENT)).contains("block/test_texture").doesNotContain("item/test_texture");
         assertThat(temp.resolve(ITEM_TEXTURE)).exists();
-        assertThat(warnings).anyMatch(w -> w.contains("Format 74 [" + MODEL + "]")
-                && w.contains("rewrote the reference to block/test_texture"));
+        assertThat(warnings).noneMatch(w -> w.contains("Format 74"));
     }
 
     @Test
@@ -155,8 +154,7 @@ class ModernFormat74UpgradeTest {
 
         assertThat(readText(MODEL)).contains("block/test_texture");
         assertThat(readText("assets/minecraft/models/block/test_second.json")).contains("block/test_texture");
-        assertThat(warnings).noneMatch(w -> w.contains("already exists"));
-        assertThat(warnings.stream().filter(w -> w.contains("copied it to")).count()).isEqualTo(2L);
+        assertThat(warnings).noneMatch(w -> w.contains("Format 74"));
     }
 
     private void writeBlockstate() throws IOException {

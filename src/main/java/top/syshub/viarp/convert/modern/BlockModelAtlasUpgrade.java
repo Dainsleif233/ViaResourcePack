@@ -193,9 +193,6 @@ final class BlockModelAtlasUpgrade {
             }
             entry.setValue("block/" + path);
             changed = true;
-            workspace.warnFormat(FORMAT, file, "texture " + value
-                    + " resolves from the items atlas, which format 74 rejects; copied it to " + target
-                    + " and rewrote the reference to block/" + path);
         }
         if (changed) {
             workspace.writeText(file, Json.write(root));
