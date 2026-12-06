@@ -60,7 +60,7 @@ class ModernFormat83And89UpgradeTest {
         Map<String, Object> conduitRoot = Json.parseObject(readText("assets/mypack/items/heart_conduit.json"));
         Map<String, Object> conduitTransform = JsonAccess.object(JsonAccess.object(conduitRoot, "model"), "transformation");
         assertThat(conduitTransform).isNotNull();
-        assertThat(JsonAccess.array(conduitTransform, "translation")).containsExactly(0.5D, 0.5D, 0.5D);
+        assertThat(JsonAccess.array(conduitTransform, "translation")).containsExactly(0.5, 0.5, 0.5);
 
         Map<String, Object> preservedRoot = Json.parseObject(readText("assets/minecraft/items/preserved_shield.json"));
         Map<String, Object> preservedTransform = JsonAccess.object(JsonAccess.object(preservedRoot, "model"), "transformation");
@@ -70,6 +70,91 @@ class ModernFormat83And89UpgradeTest {
         assertThat(warnings).anyMatch(w -> w.contains("extra_renderer_field.json"));
         assertThat(JsonAccess.object(JsonAccess.object(Json.parseObject(readText("assets/minecraft/items/invalid_shield.json")), "model"), "transformation")).isNull();
         assertThat(JsonAccess.object(JsonAccess.object(Json.parseObject(readText("assets/minecraft/items/extra_renderer_field.json")), "model"), "transformation")).isNull();
+    }
+
+    @Test
+    void writesTheBuiltInPosesIntoLegacySpecialItemModels() throws IOException {
+        writeModernMcmeta(82);
+        writeText("assets/minecraft/items/red_bed.json",
+                "{\"model\":{\"type\":\"minecraft:special\",\"base\":\"minecraft:item/red_bed\","
+                        + "\"model\":{\"type\":\"minecraft:bed\",\"texture\":\"minecraft:red\"}}}");
+        writeText("assets/minecraft/items/oak_sign.json",
+                "{\"model\":{\"type\":\"minecraft:special\",\"base\":\"minecraft:item/oak_sign\","
+                        + "\"model\":{\"type\":\"minecraft:standing_sign\",\"wood\":\"oak\"}}}");
+        writeText("assets/minecraft/items/player_head.json",
+                "{\"model\":{\"type\":\"minecraft:special\",\"base\":\"minecraft:item/player_head\","
+                        + "\"model\":{\"type\":\"minecraft:player_head\"}}}");
+        writeText("assets/minecraft/items/white_banner.json",
+                "{\"model\":{\"type\":\"minecraft:special\",\"base\":\"minecraft:item/white_banner\","
+                        + "\"model\":{\"type\":\"minecraft:banner\",\"color\":\"white\"}}}");
+        writeText("assets/minecraft/items/copper_golem_statue.json",
+                "{\"model\":{\"type\":\"minecraft:select\",\"property\":\"minecraft:block_state\","
+                        + "\"cases\":[{\"when\":\"sitting\",\"model\":{\"type\":\"minecraft:special\","
+                        + "\"base\":\"minecraft:item/template_copper_golem_statue\","
+                        + "\"model\":{\"type\":\"minecraft:copper_golem_statue\",\"pose\":\"sitting\"}}}],"
+                        + "\"fallback\":{\"type\":\"minecraft:special\",\"base\":\"minecraft:item/template_copper_golem_statue\","
+                        + "\"model\":{\"type\":\"minecraft:copper_golem_statue\",\"pose\":\"standing\"}}}}");
+        writeText("assets/minecraft/items/shulker_box.json",
+                "{\"model\":{\"type\":\"minecraft:special\",\"base\":\"minecraft:item/shulker_box\","
+                        + "\"model\":{\"type\":\"minecraft:shulker_box\",\"texture\":\"minecraft:shulker\",\"orientation\":\"up\"}}}");
+        writeText("assets/minecraft/items/sideways_shulker_box.json",
+                "{\"model\":{\"type\":\"minecraft:special\",\"base\":\"minecraft:item/shulker_box\","
+                        + "\"model\":{\"type\":\"minecraft:shulker_box\",\"texture\":\"minecraft:shulker\",\"orientation\":\"east\"}}}");
+        writeText("assets/minecraft/items/already_bed.json",
+                "{\"model\":{\"type\":\"minecraft:special\",\"base\":\"minecraft:item/blue_bed\","
+                        + "\"model\":{\"type\":\"minecraft:bed\",\"part\":\"foot\",\"texture\":\"minecraft:blue\"}}}");
+        writeText("assets/minecraft/items/odd_bed.json",
+                "{\"model\":{\"type\":\"minecraft:special\",\"base\":\"minecraft:item/lime_bed\","
+                        + "\"model\":{\"type\":\"minecraft:bed\",\"texture\":\"minecraft:lime\",\"extra\":true}}}");
+
+        List<String> warnings = upgrade(83);
+
+        Map<String, Object> bed = JsonAccess.object(Json.parseObject(readText("assets/minecraft/items/red_bed.json")), "model");
+        assertThat(JsonAccess.string(bed, "type", "")).isEqualTo("minecraft:composite");
+        List<Object> halves = JsonAccess.array(bed, "models");
+        assertThat(halves).hasSize(2);
+        Map<String, Object> head = JsonAccess.object(halves.get(0));
+        assertThat(JsonAccess.string(JsonAccess.object(head, "model"), "part", "")).isEqualTo("head");
+        assertThat(JsonAccess.array(JsonAccess.object(head, "transformation"), "translation"))
+                .containsExactly(0.99999994, 0.5625, 0.99999994);
+        Map<String, Object> foot = JsonAccess.object(halves.get(1));
+        assertThat(JsonAccess.string(JsonAccess.object(foot, "model"), "part", "")).isEqualTo("foot");
+        assertThat(JsonAccess.array(JsonAccess.object(foot, "transformation"), "translation"))
+                .containsExactly(0.99999994, 0.5625, -5.9604645E-8);
+
+        Map<String, Object> oddBed = JsonAccess.object(Json.parseObject(readText("assets/minecraft/items/odd_bed.json")), "model");
+        assertThat(JsonAccess.string(JsonAccess.object(oddBed, "model"), "part", "")).isEqualTo("head");
+        assertThat(warnings).anyMatch(w -> w.contains("odd_bed.json"));
+
+        Map<String, Object> alreadyBed = JsonAccess.object(Json.parseObject(readText("assets/minecraft/items/already_bed.json")), "model");
+        assertThat(JsonAccess.string(JsonAccess.object(alreadyBed, "model"), "part", "")).isEqualTo("foot");
+
+        // 标志类 special 的姿态只在 getExtents 里，物品模型不变，也不该告警。
+        assertThat(warnings).noneMatch(w -> w.contains("oak_sign.json"));
+        assertThat(readText("assets/minecraft/items/oak_sign.json")).contains("standing_sign");
+
+        Map<String, Object> headPose = JsonAccess.object(JsonAccess.object(Json.parseObject(readText("assets/minecraft/items/player_head.json")), "model"), "transformation");
+        assertThat(JsonAccess.array(headPose, "left_rotation")).containsExactly(1L, 0L, 0L, 0L);
+        assertThat(JsonAccess.array(headPose, "translation")).containsExactly(0.5, 0L, 0.5);
+
+        Map<String, Object> banner = JsonAccess.object(JsonAccess.object(Json.parseObject(readText("assets/minecraft/items/white_banner.json")), "model"), "transformation");
+        assertThat(JsonAccess.array(banner, "scale")).containsExactly(0.6666667, -0.6666667, -0.6666667);
+
+        Map<String, Object> statue = JsonAccess.object(Json.parseObject(readText("assets/minecraft/items/copper_golem_statue.json")), "model");
+        Map<String, Object> sitting = JsonAccess.object(JsonAccess.object(JsonAccess.array(statue, "cases").get(0)), "model");
+        assertThat(JsonAccess.object(sitting, "transformation")).isNull();
+        Map<String, Object> standing = JsonAccess.object(statue, "fallback");
+        assertThat(JsonAccess.array(JsonAccess.object(standing, "transformation"), "translation")).containsExactly(0.5, 1.5, 0.5);
+
+        Map<String, Object> shulker = JsonAccess.object(JsonAccess.object(Json.parseObject(readText("assets/minecraft/items/shulker_box.json")), "model"), "model");
+        assertThat(shulker).doesNotContainKey("orientation");
+        Map<String, Object> shulkerTransform = JsonAccess.object(JsonAccess.object(Json.parseObject(readText("assets/minecraft/items/shulker_box.json")), "model"), "transformation");
+        assertThat(JsonAccess.array(shulkerTransform, "translation")).containsExactly(0.5, 1.4995, 0.5);
+
+        Map<String, Object> sideways = JsonAccess.object(Json.parseObject(readText("assets/minecraft/items/sideways_shulker_box.json")), "model");
+        assertThat(JsonAccess.object(sideways, "transformation")).isNull();
+        assertThat(JsonAccess.object(sideways, "model")).containsEntry("orientation", "east");
+        assertThat(warnings).anyMatch(w -> w.contains("sideways_shulker_box.json") && w.contains("orientation east"));
     }
 
     @Test
