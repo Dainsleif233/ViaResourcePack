@@ -62,31 +62,32 @@ class IntermediateFormat60UpgradeTest {
     }
 
     @Test
-    void retainsAnimatedPanoramaFaces() throws IOException {
+    void removesAnimatedPanoramaFaces() throws IOException {
         writeMcmeta(59);
         writeFaces(8, 4);
         writeText(PANORAMA + "2.png.mcmeta", "{\"animation\":{\"frametime\":2}}");
 
         List<String> warnings = upgrade(60);
 
-        assertThat(dimensions(PANORAMA + "2.png")).containsExactly(8, 4);
+        assertThat(temp.resolve(PANORAMA + "2.png")).doesNotExist();
+        assertThat(temp.resolve(PANORAMA + "0.png")).doesNotExist();
         assertThat(warnings).anyMatch(w -> w.contains("animation metadata"));
     }
 
     @Test
-    void retainsInconsistentPanoramaFaces() throws IOException {
+    void removesInconsistentPanoramaFaces() throws IOException {
         writeMcmeta(59);
         writeFaces(8, 4);
         writePng(PANORAMA + "3.png", 8, 8);
 
         List<String> warnings = upgrade(60);
 
-        assertThat(dimensions(PANORAMA + "0.png")).containsExactly(8, 4);
+        assertThat(temp.resolve(PANORAMA + "0.png")).doesNotExist();
         assertThat(warnings).anyMatch(w -> w.contains("inconsistent face dimensions"));
     }
 
     @Test
-    void retainsIncompletePanorama() throws IOException {
+    void removesIncompletePanorama() throws IOException {
         writeMcmeta(59);
         for (int i = 0; i < 3; i++) {
             writePng(PANORAMA + i + ".png", 8, 4);
@@ -94,7 +95,7 @@ class IntermediateFormat60UpgradeTest {
 
         List<String> warnings = upgrade(60);
 
-        assertThat(dimensions(PANORAMA + "0.png")).containsExactly(8, 4);
+        assertThat(temp.resolve(PANORAMA + "0.png")).doesNotExist();
         assertThat(warnings).anyMatch(w -> w.contains("incomplete panorama"));
     }
 
@@ -144,7 +145,7 @@ class IntermediateFormat60UpgradeTest {
 
         List<String> warnings = upgrade(60);
 
-        assertThat(temp.resolve(ATLASES + "mob_effects.json")).exists();
+        assertThat(temp.resolve(ATLASES + "mob_effects.json")).doesNotExist();
         assertThat(temp.resolve(ATLASES + "gui.json")).doesNotExist();
         assertThat(warnings).anyMatch(w -> w.contains("only directory and single"));
     }
@@ -161,7 +162,7 @@ class IntermediateFormat60UpgradeTest {
     }
 
     @Test
-    void retainsLegacyFogIncludeReferencedByStage() throws IOException {
+    void removesLegacyFogIncludeAndTheStagesThatNeedIt() throws IOException {
         writeMcmeta(59);
         writeText(SHADERS + "include/fog.glsl", LEGACY_FOG);
         writeText(SHADERS + "core/position.vsh",
@@ -169,9 +170,11 @@ class IntermediateFormat60UpgradeTest {
 
         List<String> warnings = upgrade(60);
 
-        assertThat(temp.resolve(SHADERS + "include/fog.glsl")).exists();
+        // 旧 include 与依赖它的阶段都无法在新契约下编译：一并删除，由原版同名资源接管。
+        assertThat(temp.resolve(SHADERS + "include/fog.glsl")).doesNotExist();
+        assertThat(temp.resolve(SHADERS + "core/position.vsh")).doesNotExist();
         assertThat(warnings).anyMatch(w -> w.contains("position.vsh") && w.contains("pre-25w19a"));
-        assertThat(warnings).anyMatch(w -> w.contains("fog.glsl") && w.contains("retained"));
+        assertThat(warnings).anyMatch(w -> w.contains("fog.glsl") && w.contains("removed"));
     }
 
     @Test

@@ -104,13 +104,13 @@ class ModernFormat93UpgradeTest {
     }
 
     @Test
-    void warnsAboutCustomStagesWithoutLocations() throws IOException {
+    void removesCustomStagesWithoutLocations() throws IOException {
         String custom = SHADERS + "core/custom_stage.vsh";
         writeText(custom, "#version 330\nout vec4 color;\n");
 
         List<String> warnings = upgrade();
 
-        assertThat(readText(custom)).isEqualTo("#version 330\nout vec4 color;\n");
+        assertThat(temp.resolve(custom)).doesNotExist();
         assertThat(warnings).anyMatch(w -> w.contains(custom) && w.contains("custom shader stage"));
     }
 

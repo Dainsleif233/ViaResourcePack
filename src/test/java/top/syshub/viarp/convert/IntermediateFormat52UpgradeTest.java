@@ -131,7 +131,7 @@ class IntermediateFormat52UpgradeTest {
 
         List<String> warnings = upgrade(52);
 
-        assertThat(readText(EFFECTS + "custom.json")).isEqualTo(effect);
+        assertThat(temp.resolve(EFFECTS + "custom.json")).doesNotExist();
         assertThat(warnings).anyMatch(w -> w.contains("post_effect/custom.json") && w.contains("unknown shader program"));
     }
 
@@ -144,7 +144,7 @@ class IntermediateFormat52UpgradeTest {
 
         List<String> warnings = upgrade(52);
 
-        assertThat(readText(EFFECTS + "invert.json")).isEqualTo(effect);
+        assertThat(temp.resolve(EFFECTS + "invert.json")).doesNotExist();
         assertThat(warnings).anyMatch(w -> w.contains("invert.json") && w.contains("pack-supplied"));
     }
 
@@ -157,7 +157,7 @@ class IntermediateFormat52UpgradeTest {
 
         List<String> warnings = upgrade(52);
 
-        assertThat(readText(EFFECTS + "invert.json")).isEqualTo(effect);
+        assertThat(temp.resolve(EFFECTS + "invert.json")).doesNotExist();
         assertThat(warnings).anyMatch(w -> w.contains("invert.json") && w.contains("pack-supplied"));
     }
 
@@ -198,7 +198,7 @@ class IntermediateFormat52UpgradeTest {
 
         List<String> warnings = upgrade(52);
 
-        assertThat(readText(EFFECTS + "invert.json")).isEqualTo(effect);
+        assertThat(temp.resolve(EFFECTS + "invert.json")).doesNotExist();
         assertThat(warnings).anyMatch(w -> w.contains("pack filter"));
     }
 
@@ -211,7 +211,7 @@ class IntermediateFormat52UpgradeTest {
 
         List<String> warnings = upgrade(52);
 
-        assertThat(readText(EFFECTS + "invert.json")).isEqualTo(effect);
+        assertThat(temp.resolve(EFFECTS + "invert.json")).doesNotExist();
         assertThat(warnings).anyMatch(w -> w.contains("closed target graph"));
     }
 

@@ -169,7 +169,7 @@ final class ClassicAssetRewriter {
                 || files.contains(UpgradeWorkspace.fold("assets/" + parsed.namespace + "/" + folder + parsed.path + suffix))) {
             return lower;
         }
-        workspace.warnFormat(3, id, "Custom resource reference has no verifiable path in pack; retaining original ID");
+        // 自定义命名空间的引用本就不改，也不必为此告警。
         return id;
     }
 

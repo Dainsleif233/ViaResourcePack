@@ -77,7 +77,7 @@ class ModernFormat75UpgradeTest {
 
         List<String> warnings = upgrade(75, 0);
 
-        assertThat(read(GLOBALS)).isEqualTo(source);
+        assertThat(temp.resolve(GLOBALS)).doesNotExist();
         assertThat(warnings).anyMatch(w -> w.contains("Format 75 [" + GLOBALS + "]") && w.contains("UseRgss"));
     }
 

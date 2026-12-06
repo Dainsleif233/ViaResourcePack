@@ -187,7 +187,8 @@ final class Lightmap76Upgrades {
             return;
         }
         if (!lines.equals(NORMALIZED_75)) {
-            workspace.warn("76.0: retained lightmap shader; it differs from the 75.0 vanilla body and the "
+            workspace.deleteFile(file);
+            workspace.warn("76.0: removed lightmap shader; it differs from the 75.0 vanilla body and the "
                     + "LightmapInfo layout changed (AmbientLightFactor removed, BlockLightTint and NightVisionColor "
                     + "added), so it reads every later field at the wrong offset: " + file);
             return;

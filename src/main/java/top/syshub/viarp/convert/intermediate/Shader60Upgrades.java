@@ -1,7 +1,6 @@
 package top.syshub.viarp.convert.intermediate;
 
 import java.io.IOException;
-import java.nio.file.Files;
 import java.util.LinkedHashSet;
 import java.util.Set;
 import java.util.regex.Pattern;
@@ -14,7 +13,6 @@ final class Shader60Upgrades {
     private static final int FORMAT = 60;
     private static final String SHADERS = UpgradeWorkspace.VANILLA + "shaders/";
     private static final String FOG_INCLUDE = SHADERS + "include/fog.glsl";
-    private static final long MAX_SCAN_BYTES = 16L * 1024 * 1024;
 
     /** 25w18a 及以前的 fog 契约。 */
     private static final Pattern[] LEGACY = patterns(
@@ -32,34 +30,26 @@ final class Shader60Upgrades {
         if (workspace.hasFile(FOG_INCLUDE)) {
             String text = workspace.readText(FOG_INCLUDE, "Format 60");
             String masked = text == null ? null : stripComments(text);
-            if (masked != null) {
-                boolean legacy = matchesAny(masked, LEGACY);
-                boolean modern = matchesAny(masked, MODERN);
-                if (legacy && !modern) {
-                    if (legacyUsers.isEmpty()) {
-                        workspace.deleteFile(FOG_INCLUDE);
-                        workspace.warnFormat(FORMAT, FOG_INCLUDE,
-                                "defines the pre-25w19a fog API and no other shader source references it; removed so the rewritten vanilla include applies");
-                    } else {
-                        workspace.warnFormat(FORMAT, FOG_INCLUDE,
-                                "keeps the pre-25w19a fog API while other shader sources still reference it; retained");
-                    }
-                } else if (legacy) {
-                    workspace.warnFormat(FORMAT, FOG_INCLUDE, "mixes pre- and post-25w19a fog symbols; retained");
-                }
+            if (masked != null && matchesAny(masked, LEGACY)) {
+                workspace.deleteFile(FOG_INCLUDE);
+                workspace.warnFormat(FORMAT, FOG_INCLUDE,
+                        "defines the pre-25w19a fog API that 25w19a removed; removed the override so the rewritten vanilla include applies");
             }
         }
         for (String file : legacyUsers) {
+            if (!workspace.hasFile(file)) {
+                continue;
+            }
+            workspace.deleteFile(file);
             workspace.warnFormat(FORMAT, file,
-                    "references the pre-25w19a fog API; 25w19a rewrote include/fog.glsl and this file may fail to compile");
+                    "references the pre-25w19a fog API; 25w19a removed it and this stage cannot compile against the new include, "
+                            + "so it was removed and the vanilla stage applies");
         }
     }
 
     /** 除 fog.glsl 外仍引用旧 fog 符号的着色器源码；决定是否还能安全删除旧 include。 */
     private static Set<String> legacyUsers(UpgradeWorkspace workspace) throws IOException {
         Set<String> users = new LinkedHashSet<String>();
-        long remaining = MAX_SCAN_BYTES;
-        boolean budgetReported = false;
         for (String file : workspace.files()) {
             if (!file.startsWith(SHADERS) || file.equals(FOG_INCLUDE)) {
                 continue;
@@ -67,16 +57,6 @@ final class Shader60Upgrades {
             if (!file.endsWith(".vsh") && !file.endsWith(".fsh") && !file.endsWith(".glsl")) {
                 continue;
             }
-            long size = Files.size(workspace.path(file));
-            if (size > remaining) {
-                if (!budgetReported) {
-                    workspace.warnFormat(FORMAT, file,
-                            "shader scan budget exceeded; remaining sources were not checked for the pre-25w19a fog API");
-                    budgetReported = true;
-                }
-                break;
-            }
-            remaining -= size;
             String text = workspace.readText(file, "Format 60");
             if (text != null && matchesAny(stripComments(text), LEGACY)) {
                 users.add(file);

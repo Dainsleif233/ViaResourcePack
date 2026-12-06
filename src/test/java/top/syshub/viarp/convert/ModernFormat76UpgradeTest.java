@@ -36,7 +36,7 @@ class ModernFormat76UpgradeTest {
     }
 
     @Test
-    void keepsAuthorModifiedLightmap() throws IOException {
+    void removesAuthorModifiedLightmap() throws IOException {
         writeModernMcmeta(75, 0);
         String modified = vanilla("lightmap-75.0.fsh").replace("fragColor = vec4(color, 1.0);",
                 "fragColor = vec4(color * 1.1, 1.0);");
@@ -44,8 +44,8 @@ class ModernFormat76UpgradeTest {
 
         List<String> warnings = upgrade(76, 0);
 
-        assertThat(readText(LIGHTMAP)).isEqualTo(modified);
-        assertThat(warnings).anyMatch(w -> w.contains("retained lightmap shader"));
+        assertThat(temp.resolve(LIGHTMAP)).doesNotExist();
+        assertThat(warnings).anyMatch(w -> w.contains("removed lightmap shader"));
     }
 
     @Test

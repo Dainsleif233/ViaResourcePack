@@ -15,7 +15,8 @@ import top.syshub.viarp.pack.PackFormat;
 
 /**
  * 格式 69.0（25w37a）的着色器消费关系变化：版本行 150 → 330 本身不需要改写，
- * 需要提示的是 CELESTIAL 换用 position_tex 与 light.glsl 的接口扩展。
+ * CELESTIAL 换用 position_tex 但 position_tex_color 仍有其它消费者；light.glsl 的接口扩展
+ * 令旧覆写可能编译失败，无法合并时删除。
  */
 class ModernFormat69UpgradeTest {
 
@@ -26,19 +27,17 @@ class ModernFormat69UpgradeTest {
     Path temp;
 
     @Test
-    void warnsAboutPositionTexColorOverrideNoLongerUsedByCelestial() throws IOException {
+    void keepsPositionTexColorOverrideQuietly() throws IOException {
         writeModernMcmeta(68, 0);
         writeText(CORE + "position_tex_color.vsh", "#version 150\nvoid main() {}\n");
         writeText(CORE + "position_tex_color.fsh", "#version 150\nvoid main() {}\n");
 
         List<String> warnings = upgrade(69, 0);
 
-        // 只告警、不删除：单处管线证据不能证明零消费者。
+        // 其它管线仍消费 position_tex_color：保持不动，也不发无动作的告警。
         assertThat(temp.resolve(CORE + "position_tex_color.vsh")).exists();
         assertThat(temp.resolve(CORE + "position_tex_color.fsh")).exists();
-        assertThat(warnings).anyMatch(w -> w.contains("Format 69 [" + CORE + "position_tex_color.vsh]")
-                && w.contains("CELESTIAL") && w.contains("core/position_tex"));
-        assertThat(warnings).anyMatch(w -> w.contains("Format 69 [" + CORE + "position_tex_color.fsh]"));
+        assertThat(warnings).noneMatch(w -> w.contains("position_tex_color"));
     }
 
     @Test
@@ -58,7 +57,7 @@ class ModernFormat69UpgradeTest {
 
         List<String> warnings = upgrade(69, 0);
 
-        assertThat(temp.resolve(LIGHT)).exists();
+        assertThat(temp.resolve(LIGHT)).doesNotExist();
         assertThat(warnings).anyMatch(w -> w.contains("Format 69 [" + LIGHT + "]")
                 && w.contains("minecraft_compute_light") && w.contains("PER_FACE_LIGHTING"));
     }

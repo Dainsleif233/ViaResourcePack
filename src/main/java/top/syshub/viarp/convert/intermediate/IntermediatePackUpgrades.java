@@ -589,7 +589,9 @@ public final class IntermediatePackUpgrades {
                     workspace.deleteFile(from + ".mcmeta");
                 }
             } else if (!png) {
-                warn(workspace, 48, from + ".mcmeta", "pig saddle sidecar has no PNG; retained");
+                workspace.deleteFile(from + ".mcmeta");
+                warn(workspace, 48, from + ".mcmeta",
+                        "pig saddle sidecar has no PNG and the old texture is no longer consumed; removed it");
             } else {
                 expandPigSaddle(workspace, from, to, meta);
             }
@@ -606,7 +608,7 @@ public final class IntermediatePackUpgrades {
         try {
             image = UpgradePng.image(workspace.path(from));
         } catch (IOException ex) {
-            warn(workspace, 48, from, "retained; " + ex.getMessage());
+            discardPigSaddle(workspace, from, "could not be read (" + ex.getMessage() + ")");
             return;
         }
         try {
@@ -614,7 +616,7 @@ public final class IntermediatePackUpgrades {
             int height = image.getHeight();
             for (int bits : image.getColorModel().getComponentSize()) {
                 if (bits > 8) {
-                    warn(workspace, 48, from, "retained; canvas expansion to RGBA8 would lose pixel precision");
+                    discardPigSaddle(workspace, from, "canvas expansion to RGBA8 would lose pixel precision");
                     return;
                 }
             }
@@ -624,11 +626,11 @@ public final class IntermediatePackUpgrades {
                 moves.put(from + ".mcmeta", to + ".mcmeta");
                 workspace.moveFiles(moves);
             } else if (width != height * 2) {
-                warn(workspace, 48, from, "retained; expected a 2:1 pig saddle sheet, got " + width + "x" + height);
+                discardPigSaddle(workspace, from, "expected a 2:1 pig saddle sheet, got " + width + "x" + height);
             } else if (meta) {
                 Map<String, Object> sidecar = workspace.readObject(from + ".mcmeta", "Format 48");
                 if (sidecar == null) {
-                    warn(workspace, 48, from, "retained; unreadable pig saddle metadata");
+                    discardPigSaddle(workspace, from, "unreadable pig saddle metadata");
                 } else if (sidecar.get("animation") instanceof Map) {
                     warn(workspace, 48, from,
                             "animation metadata prevents safe canvas expansion; obsolete texture pair removed");
@@ -644,6 +646,13 @@ public final class IntermediatePackUpgrades {
         } finally {
             image.flush();
         }
+    }
+
+    /** 旧路径在 48 之后没有消费者：迁移不了就删掉，免得留下永不生效的影子贴图。 */
+    private static void discardPigSaddle(UpgradeWorkspace workspace, String from, String reason) throws IOException {
+        workspace.deleteFile(from);
+        workspace.deleteFile(from + ".mcmeta");
+        warn(workspace, 48, from, reason + "; the old pig saddle texture has no consumer any more, so it was removed");
     }
 
     private static void writePaddedPigSaddle(UpgradeWorkspace workspace, BufferedImage image, String from, String to)
@@ -875,7 +884,9 @@ public final class IntermediatePackUpgrades {
                 continue;
             }
             if (root.size() != 1 || !compatibleEquipmentLayers(layers)) {
-                warn(workspace, 44, file, "cannot confirm equipment layers match target codec; preserving at original location");
+                warn(workspace, 44, file, "cannot confirm equipment layers match target codec;"
+                        + " the old models/equipment location is no longer read, so the file was removed");
+                workspace.deleteFile(file);
                 continue;
             }
             String assetRoot = file.substring(0, file.length() - relative.length());
@@ -1237,11 +1248,15 @@ public final class IntermediatePackUpgrades {
         }
         Map<String, Object> atlas = readObject(workspace, 60, old);
         if (atlas == null) {
+            workspace.deleteFile(old);
+            warn(workspace, 60, old, "unreadable status effects atlas; the atlas is no longer registered, so the file was removed");
             return;
         }
         Object sources = atlas.get("sources");
         if (atlas.size() != 1 || !(sources instanceof List)) {
-            warn(workspace, 60, old, "unknown status effects atlas structure; preserving original for manual merging");
+            workspace.deleteFile(old);
+            warn(workspace, 60, old, "unknown status effects atlas structure; the atlas is no longer registered,"
+                    + " so the file was removed - merge its sources into gui.json by hand");
             return;
         }
         List<Object> migrated = new ArrayList<Object>();
@@ -1249,7 +1264,9 @@ public final class IntermediatePackUpgrades {
             Map<String, Object> entry = migrateMobEffectsSource(JsonAccess.object(source));
             if (entry == null) {
                 // 过滤和未知源依赖此前的输出与顺序，不能只复制列表中的一部分。
-                warn(workspace, 60, old, "only directory and single atlas sources are supported; preserving original without applying legacy filter rules to GUI");
+                workspace.deleteFile(old);
+                warn(workspace, 60, old, "only directory and single atlas sources are supported; the atlas is no longer"
+                        + " registered, so the file was removed - merge its sources into gui.json by hand");
                 return;
             }
             migrated.add(entry);
@@ -1264,7 +1281,9 @@ public final class IntermediatePackUpgrades {
             Map<String, Object> existing = readObject(workspace, 60, target);
             Object existingSources = existing == null ? null : existing.get("sources");
             if (!(existingSources instanceof List)) {
-                warn(workspace, 60, old, "existing GUI atlas has no readable sources list; preserving both files for manual merging");
+                workspace.deleteFile(old);
+                warn(workspace, 60, old, "existing GUI atlas has no readable sources list; the old atlas is no longer"
+                        + " registered, so it was removed - merge its sources into gui.json by hand");
                 return;
             }
             gui.putAll(existing);
@@ -1855,14 +1874,13 @@ public final class IntermediatePackUpgrades {
         }
         String style = VANILLA + "waypoint_style/default.json";
         if (workspace.hasFile(style)) {
-            warn(workspace, 58, legacy, "the pack already ships waypoint_style/default.json; keeping the author's"
-                    + " adaptation and the legacy locator dot untouched");
+            discardLocatorDot58(workspace, legacy, "the pack already ships waypoint_style/default.json; keeping the author's"
+                    + " adaptation");
             return;
         }
         String target = VANILLA + "textures/gui/sprites/hud/locator_bar_dot/locator_bar_player.png";
         if (workspace.hasFile(target)) {
-            warn(workspace, 58, legacy, "hud/locator_bar_dot/locator_bar_player.png already exists; keeping it and"
-                    + " leaving the legacy locator dot untouched");
+            discardLocatorDot58(workspace, legacy, "hud/locator_bar_dot/locator_bar_player.png already exists; keeping it");
             return;
         }
         workspace.copyFile(legacy, target);
@@ -1871,11 +1889,21 @@ public final class IntermediatePackUpgrades {
                 + " (hud/locator_bar_dot/locator_bar_player.png + waypoint_style/default.json); the newer renderer"
                 + " picks between several 9x9 sprites by distance and no longer fades by distance, so the dot keeps"
                 + " one fixed tier and the 7x7 art is scaled to 9x9");
+        workspace.deleteFile(legacy);
         if (workspace.hasFile(legacy + ".mcmeta")) {
-            warn(workspace, 58, legacy + ".mcmeta", "sprite metadata was not copied: the waypoint sprite has a"
-                    + " different size and the old sidecar may describe frames that no longer line up; the original"
-                    + " sprite is kept");
+            workspace.deleteFile(legacy + ".mcmeta");
+            warn(workspace, 58, legacy + ".mcmeta", "sprite metadata was not carried over: the waypoint sprite has a"
+                    + " different size and the old sidecar may describe frames that no longer line up; removed it"
+                    + " together with the unread legacy sprite");
         }
+    }
+
+    /** 旧定位点路径在 58 之后不再被读取：作者已适配或无法搬运时删掉，不留影子文件。 */
+    private static void discardLocatorDot58(UpgradeWorkspace workspace, String legacy, String reason)
+            throws IOException {
+        workspace.deleteFile(legacy);
+        workspace.deleteFile(legacy + ".mcmeta");
+        warn(workspace, 58, legacy, reason + "; the legacy locator dot has no consumer any more, so it was removed");
     }
 
     /** 58(25w17a)：天空与星星从 position 拆成 core/sky 与 core/stars。

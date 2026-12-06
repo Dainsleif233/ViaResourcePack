@@ -31,7 +31,7 @@ class IntermediateFormat58UpgradeTest {
         assertThat(readText(MC + "waypoint_style/default.json")).contains("minecraft:locator_bar_player");
         assertThat(readText(MC + "textures/gui/sprites/hud/locator_bar_dot/locator_bar_player.png"))
                 .isEqualTo("legacy-dot");
-        assertThat(readText(DOT)).isEqualTo("legacy-dot");
+        assertThat(temp.resolve(DOT)).doesNotExist();
         assertThat(warnings).anyMatch(w -> w.contains("locator_bar_player.png") && w.contains("waypoint_style"));
     }
 

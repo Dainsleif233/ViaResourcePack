@@ -49,8 +49,9 @@ final class Lightmap65Upgrades {
             return;
         }
         if (source.contains("AmbientColor")) {
-            workspace.warn("65.2: retained partially adapted lightmap shader; it still reads UseBrightLightmap "
-                    + "but already declares AmbientColor: " + file);
+            workspace.deleteFile(file);
+            workspace.warn("65.2: removed partially adapted lightmap shader; it still reads UseBrightLightmap "
+                    + "but already declares AmbientColor, so the uniform layout cannot be trusted: " + file);
             return;
         }
         String separator = source.contains("\r\n") ? "\r\n" : "\n";
@@ -64,12 +65,14 @@ final class Lightmap65Upgrades {
             failure = foldBranches(lines, notices);
         }
         if (failure != null) {
-            workspace.warn("65.2: retained lightmap shader; " + failure + ": " + file);
+            workspace.deleteFile(file);
+            workspace.warn("65.2: removed lightmap shader; " + failure + ": " + file);
             return;
         }
         String result = String.join(separator, lines);
         if (result.contains("UseBrightLightmap")) {
-            workspace.warn("65.2: retained lightmap shader; UseBrightLightmap is still read outside the two known "
+            workspace.deleteFile(file);
+            workspace.warn("65.2: removed lightmap shader; UseBrightLightmap is still read outside the two known "
                     + "branches: " + file);
             return;
         }

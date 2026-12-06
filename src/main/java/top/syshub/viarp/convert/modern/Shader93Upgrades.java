@@ -3,7 +3,6 @@ package top.syshub.viarp.convert.modern;
 import top.syshub.viarp.convert.UpgradeWorkspace;
 
 import java.io.IOException;
-import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -22,8 +21,6 @@ import java.util.regex.Pattern;
 final class Shader93Upgrades {
     private static final String MINECRAFT_STAGES = "assets/minecraft/shaders/";
     private static final String EXTENSION = "#extension GL_ARB_separate_shader_objects : require";
-    private static final int SCAN_FILES = 512;
-    private static final long SCAN_BYTES = 32L * 1024 * 1024;
     private static final int UNKNOWN_LOCATION = 8;
     private static final Pattern IMPORT = Pattern.compile("^(\\s*)#\\s*moj_import(\\s+.*)$");
     private static final Pattern VERSION = Pattern.compile("^\\s*#\\s*version\\b");
@@ -116,9 +113,6 @@ final class Shader93Upgrades {
     }
 
     static void apply(UpgradeWorkspace workspace) throws IOException {
-        int remainingFiles = SCAN_FILES;
-        long remainingBytes = SCAN_BYTES;
-        boolean limited = false;
         for (String file : workspace.files()) {
             if (!file.startsWith("assets/")) {
                 continue;
@@ -130,17 +124,7 @@ final class Shader93Upgrades {
             if (!file.endsWith(".vsh") && !file.endsWith(".fsh") && !file.endsWith(".glsl")) {
                 continue;
             }
-            long bytes = remainingFiles > 0 ? Files.size(workspace.path(file)) : Long.MAX_VALUE;
-            if (remainingFiles == 0 || bytes > remainingBytes) {
-                limited = true;
-                continue;
-            }
-            remainingFiles--;
-            remainingBytes -= bytes;
             migrate(workspace, file);
-        }
-        if (limited) {
-            workspace.warn("Format 93: shader scan budget exceeded; some shaders were not migrated.");
         }
     }
 
@@ -186,7 +170,8 @@ final class Shader93Upgrades {
     }
 
     /** 按原版接口补全缺失的 layout(location)，并补上 varying 需要的扩展声明。 */
-    private static boolean completeInterface(UpgradeWorkspace workspace, String file, List<String> lines, Interface iface) {
+    private static boolean completeInterface(UpgradeWorkspace workspace, String file, List<String> lines, Interface iface)
+            throws IOException {
         String[] visible = mask(lines);
         int version = -1;
         boolean extension = false;
@@ -206,7 +191,9 @@ final class Shader93Upgrades {
             return false;
         }
         if (version < 0) {
-            workspace.warn("Format 93 [" + file + "] stage has no #version directive; explicit locations were not added.");
+            workspace.deleteFile(file);
+            workspace.warn("Format 93 [" + file + "] stage declares in/out without a #version directive, so explicit locations "
+                    + "cannot be placed; removed it because it cannot compile under ShaderC.");
             return false;
         }
         boolean changed = false;
@@ -257,14 +244,15 @@ final class Shader93Upgrades {
     }
 
     /** 自定义阶段没有原版接口可对照：只报告无法推导位置，不改动作者的内容。 */
-    private static void warnCustomStage(UpgradeWorkspace workspace, String file, List<String> lines) {
+    private static void warnCustomStage(UpgradeWorkspace workspace, String file, List<String> lines) throws IOException {
         String[] visible = mask(lines);
         for (String line : visible) {
             Matcher declaration = DECLARATION.matcher(line);
             if (declaration.matches()
                     && (declaration.group(2) == null || !LOCATION.matcher(declaration.group(2)).find())) {
+                workspace.deleteFile(file);
                 workspace.warn("Format 93 [" + file + "] custom shader stage is not part of the vanilla interface; "
-                        + "ShaderC requires explicit locations, which could not be derived without guessing.");
+                        + "ShaderC requires explicit locations, which could not be derived without guessing, so it was removed.");
                 return;
             }
         }

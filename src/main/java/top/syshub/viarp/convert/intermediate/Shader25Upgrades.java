@@ -3,7 +3,6 @@ package top.syshub.viarp.convert.intermediate;
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.StringReader;
-import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -32,8 +31,6 @@ final class Shader25Upgrades {
     private static final String NEW_CLOUD_ID = "rendertype_clouds";
     private static final String NEW_CLOUD = CORE + NEW_CLOUD_ID;
     private static final String OLD_CLOUD_FRAGMENT = OLD_CLOUD + ".fsh";
-    private static final int MAX_PROGRAMS = 512;
-    private static final long MAX_SCAN_BYTES = 32L * 1024 * 1024;
     private static final String[] CLOUD_COMPANIONS = {
             OLD_CLOUD + ".json", OLD_CLOUD + ".vsh", NEW_CLOUD + ".json", NEW_CLOUD + ".vsh", NEW_CLOUD + ".fsh",
             FOG_INCLUDE
@@ -153,8 +150,8 @@ final class Shader25Upgrades {
         // 6. 目标版本已没有任何原版程序引用的旧核心阶段属于死文件，删除后让原版同名资源接管。
         deleteRetiredVanillaStages(workspace, warnedOrRemoved);
 
-        // 7. 对其余仍会被原版消费、但语义已变的着色器保留原文件并警告。
-        warnRetainedShaders(workspace, corePrograms, cleanedNormalFsh, warnedOrRemoved);
+        // 7. 对其余语义已变、无法安全迁移的着色器直接删除，让原版同名资源接管并告警说明。
+        removeUnusableShaders(workspace, corePrograms, cleanedNormalFsh, warnedOrRemoved);
     }
 
     private static void handleFogInclude(UpgradeWorkspace workspace, Set<String> warnedOrRemoved) throws IOException {
@@ -175,19 +172,10 @@ final class Shader25Upgrades {
     private static Map<String, CoreProgramJson> readCoreProgramJsons(UpgradeWorkspace workspace,
             Set<String> warnedOrRemoved) throws IOException {
         Map<String, CoreProgramJson> result = new LinkedHashMap<String, CoreProgramJson>();
-        int remainingFiles = MAX_PROGRAMS;
-        long remainingBytes = MAX_SCAN_BYTES;
         for (String file : workspace.files()) {
             if (!file.startsWith(CORE) || !file.endsWith(".json")) {
                 continue;
             }
-            long size = Files.size(workspace.path(file));
-            if (remainingFiles-- == 0 || size > remainingBytes) {
-                workspace.warnFormat(FORMAT, file,
-                        "core program scan budget exceeded; skipping further shader reference checks");
-                break;
-            }
-            remainingBytes -= size;
             Map<String, Object> json = workspace.readObject(file, "Format 25");
             if (json == null) {
                 warnedOrRemoved.add(file);
@@ -327,16 +315,16 @@ final class Shader25Upgrades {
             }
             if (hasFilter) {
                 warnedOrRemoved.add(fshPath);
+                workspace.deleteFile(fshPath);
                 workspace.warnFormat(FORMAT, fshPath,
-                        "pack metadata filter or unreadable metadata prevents verifying vanilla vertex interface; retaining original file");
+                        "pack metadata filter or unreadable metadata prevents verifying the vanilla vertex interface, so the "
+                                + "fragment could not be checked safely; removed it and the vanilla stage applies");
                 continue;
             }
             String pairedVertex = resolveActiveVertexForFragment(workspace, corePrograms, stem);
             if (stillPairedWithAuthorVertex(workspace, pairedVertex, deletedActiveVsh)) {
                 // 作者自带的顶点阶段仍在包内成对生效，保留该片元与顶点阶段的原有配对，不删 normal。
                 warnedOrRemoved.add(fshPath);
-                workspace.warnFormat(FORMAT, fshPath,
-                        "paired vertex shader " + pairedVertex + " is retained in pack; preserving fragment shader unmodified");
                 continue;
             }
             NormalAdaptResult adapted = stripUnusedNormalIfSafe(source, masked, false, existingIncludes);
@@ -515,7 +503,7 @@ final class Shader25Upgrades {
         return null;
     }
 
-    private static void warnRetainedShaders(UpgradeWorkspace workspace, Map<String, CoreProgramJson> corePrograms,
+    private static void removeUnusableShaders(UpgradeWorkspace workspace, Map<String, CoreProgramJson> corePrograms,
             Set<String> cleanedNormalFsh, Set<String> warnedOrRemoved) throws IOException {
         for (String file : workspace.files()) {
             if (warnedOrRemoved.contains(file) || cleanedNormalFsh.contains(file) || !file.startsWith(SHADERS)) {
@@ -523,9 +511,10 @@ final class Shader25Upgrades {
             }
             if (LIGHT_INCLUDE.equals(file)) {
                 warnedOrRemoved.add(file);
+                workspace.deleteFile(file);
                 workspace.warnFormat(FORMAT, file,
                         "vanilla lighting directions stopped being pre-multiplied by view matrix and minecraft_mix_light stopped normalizing inputs; "
-                                + "retaining original file");
+                                + "removed the incompatible override so the vanilla include applies");
                 continue;
             }
             if (!file.startsWith(CORE) || !file.endsWith(".vsh")) {
@@ -534,9 +523,10 @@ final class Shader25Upgrades {
             String stem = file.substring(CORE.length(), file.length() - ".vsh".length());
             if (isRetainedAffectedVertexShader(workspace, corePrograms, file, stem)) {
                 warnedOrRemoved.add(file);
+                workspace.deleteFile(file);
                 workspace.warnFormat(FORMAT, file,
                         "vanilla removed IViewRotMat / out normal and changed world-space Position, fog_distance, and lighting contracts; "
-                                + "could not safely auto-migrate vertex shader, retaining original file");
+                                + "could not safely auto-migrate vertex shader, removed it so the vanilla stage applies");
             }
         }
     }

@@ -70,9 +70,10 @@ final class Shader72Upgrades {
         }
         if (!code.contains(DYNAMIC_IMPORT) || !oldPosition
                 || MEMBER.matcher(code.replace(OLD_POSITION, " ")).find()) {
+            workspace.deleteFile(TERRAIN_VSH);
             workspace.warnFormat(FORMAT, TERRAIN_VSH,
                     "reads DynamicTransforms members that the terrain program no longer provides; "
-                            + "merge the ChunkSection/Globals contract manually or delete the override");
+                            + "removed the override so the vanilla terrain shader applies - merge the ChunkSection/Globals contract by hand if the customization must be kept");
             return;
         }
         String migrated = replaceLine(text, DYNAMIC_IMPORT, GLOBALS_IMPORT + "\n" + CHUNKSECTION_IMPORT);
@@ -97,9 +98,10 @@ final class Shader72Upgrades {
             return;
         }
         if (!code.contains(OLD_COLOR) || MEMBER.matcher(code.replace(OLD_COLOR, " ")).find()) {
+            workspace.deleteFile(TERRAIN_FSH);
             workspace.warnFormat(FORMAT, TERRAIN_FSH,
                     "reads DynamicTransforms members that the terrain program no longer provides; "
-                            + "merge the ChunkSection contract manually or delete the override");
+                            + "removed the override so the vanilla terrain shader applies - merge the ChunkSection contract by hand if the customization must be kept");
             return;
         }
         String migrated = replaceLine(text, OLD_COLOR, NEW_COLOR);
@@ -130,9 +132,10 @@ final class Shader72Upgrades {
         }
         int end = indexOf(lines, BLOCK_END, start);
         if (end < 0) {
+            workspace.deleteFile(GLOBALS);
             workspace.warnFormat(FORMAT, GLOBALS,
-                    "Globals block is not terminated; the std140 layout cannot be verified - merge "
-                            + "CameraBlockPos and CameraOffset manually");
+                    "Globals block is not terminated, so the std140 layout cannot be verified; removed the override "
+                            + "so the vanilla block applies - merge CameraBlockPos and CameraOffset by hand if the customization must be kept");
             return;
         }
         List<String> members = new ArrayList<String>();
@@ -149,10 +152,11 @@ final class Shader72Upgrades {
             members.add(trimmed);
         }
         if (hasPosition || hasOffset || !members.equals(OLD_GLOBALS)) {
+            workspace.deleteFile(GLOBALS);
             workspace.warnFormat(FORMAT, GLOBALS,
-                    "Globals block differs from the original layout; ScreenSize/GlintAlpha/GameTime/"
-                            + "MenuBlurRadius shifted by 32 bytes - merge CameraBlockPos and CameraOffset "
-                            + "manually or delete the override");
+                    "Globals block differs from the original layout, so every member after the insertion point "
+                            + "has a wrong std140 offset; removed the override so the vanilla block applies - merge CameraBlockPos "
+                            + "and CameraOffset by hand if the customization must be kept");
             return;
         }
         lines.add(start + 1, indent + CAMERA_OFFSET);

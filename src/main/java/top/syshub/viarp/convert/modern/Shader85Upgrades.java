@@ -75,8 +75,10 @@ final class Shader85Upgrades {
             if (migrated != null) {
                 workspace.writeText(ITEM_FSH, migrated);
             } else {
-                workspace.warnFormat(FORMAT, ITEM_FSH, "the fragment stage still reads the pre-85 interface; the vertex stage no longer "
-                        + "folds the lightmap into vertexColor, so the item loses its lightmap and overlay unless the shader is adapted by hand");
+                workspace.deleteFile(ITEM_FSH);
+                workspace.warnFormat(FORMAT, ITEM_FSH, "the fragment stage still reads the pre-85 interface and could not be "
+                        + "adapted (the expected statements are missing); removed it so the vanilla item pair applies with correct "
+                        + "lightmap and overlay");
             }
         }
     }

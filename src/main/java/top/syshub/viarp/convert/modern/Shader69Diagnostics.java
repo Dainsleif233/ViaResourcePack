@@ -14,7 +14,8 @@ import java.io.IOException;
  * （旧 {@code minecraft_mix_light} 保留并委托），包内旧副本缺这两个函数时，定义了
  * {@code PER_FACE_LIGHTING} 的实体程序会因找不到函数而编译失败。</li>
  * </ul>
- * 两处都只告警保留：单处管线证据不足以证明零消费者，也不该替作者改写或删除覆写。
+ * position_tex_color 仍被其它管线消费，覆写保持不动；light.glsl 缺新函数会导致编译失败，
+ * 无法可靠合并时删除覆写让原版 include 接管。
  * 原版只从 {@code assets/minecraft/} 装载 core 阶段，自定义命名空间不读不改不报。
  */
 final class Shader69Diagnostics {
@@ -27,20 +28,14 @@ final class Shader69Diagnostics {
     }
 
     static void inspect(UpgradeWorkspace workspace) throws IOException {
-        for (String suffix : new String[] {".vsh", ".fsh"}) {
-            String file = CORE + "position_tex_color" + suffix;
-            if (workspace.hasFile(file)) {
-                workspace.warnFormat(FORMAT, file, "the CELESTIAL pipeline now uses core/position_tex with POSITION_TEX;"
-                        + " this override may no longer be consumed by any program - verify the intended effect or delete it");
-            }
-        }
         if (!workspace.hasFile(LIGHT_INCLUDE)) {
             return;
         }
         String light = workspace.readText(LIGHT_INCLUDE, "Format " + FORMAT);
         if (light != null && !light.contains("minecraft_compute_light")) {
-            workspace.warnFormat(FORMAT, LIGHT_INCLUDE, "retained override without minecraft_compute_light;"
-                    + " entity programs using PER_FACE_LIGHTING may fail to compile - merge the new functions or delete it");
+            workspace.deleteFile(LIGHT_INCLUDE);
+            workspace.warnFormat(FORMAT, LIGHT_INCLUDE, "the override lacks minecraft_compute_light;"
+                    + " entity programs using PER_FACE_LIGHTING would fail to compile, so it was removed and the vanilla include applies");
         }
     }
 }

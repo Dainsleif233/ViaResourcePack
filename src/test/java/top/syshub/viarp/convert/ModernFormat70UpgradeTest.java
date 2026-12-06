@@ -41,17 +41,16 @@ class ModernFormat70UpgradeTest {
     void copiesSmallEffectBackgroundAndWritesNineSliceSidecar() throws IOException {
         writeModernMcmeta(69, 0);
         writePng(GUI + "effect_background_small.png", 32, 32);
+        byte[] original = Files.readAllBytes(temp.resolve(GUI + "effect_background_small.png"));
 
         List<String> warnings = upgrade(70, 0);
 
         assertThat(temp.resolve(GUI + "effect_background.png")).exists();
-        assertThat(Files.readAllBytes(temp.resolve(GUI + "effect_background.png")))
-                .isEqualTo(Files.readAllBytes(temp.resolve(GUI + "effect_background_small.png")));
+        assertThat(Files.readAllBytes(temp.resolve(GUI + "effect_background.png"))).isEqualTo(original);
         assertThat(readText(GUI + "effect_background.png.mcmeta")).isEqualTo(NINE_SLICE);
-        // 旧图仍保留，供不受管理的引用使用。
-        assertThat(temp.resolve(GUI + "effect_background_small.png")).exists();
-        assertThat(warnings).anyMatch(w -> w.contains("Format 70 [" + GUI + "effect_background_small.png]")
-                && w.contains("copied to effect_background.png"));
+        // 旧图在 70 之后没有消费者：搬完即删，成功时不告警。
+        assertThat(temp.resolve(GUI + "effect_background_small.png")).doesNotExist();
+        assertThat(warnings).noneMatch(w -> w.contains("effect_background_small"));
     }
 
     @Test
@@ -76,7 +75,7 @@ class ModernFormat70UpgradeTest {
         List<String> warnings = upgrade(70, 0);
 
         assertThat(temp.resolve(GUI + "effect_background.png")).doesNotExist();
-        assertThat(temp.resolve(GUI + "effect_background_large.png")).exists();
+        assertThat(temp.resolve(GUI + "effect_background_large.png")).doesNotExist();
         assertThat(warnings).anyMatch(w -> w.contains("Format 70 [" + GUI + "effect_background_large.png]")
                 && w.contains("no equivalent"));
     }
@@ -90,8 +89,12 @@ class ModernFormat70UpgradeTest {
 
         upgrade(70, 0);
 
-        assertThat(Files.readAllBytes(temp.resolve(GUI + "effect_background.png")))
-                .isEqualTo(Files.readAllBytes(temp.resolve(GUI + "effect_background_small.png")));
+        // 旧图已删，只能按尺寸确认用的是 32x32 的 small 而不是 120x32 的 large。
+        BufferedImage merged = ImageIO.read(temp.resolve(GUI + "effect_background.png").toFile());
+        assertThat(merged.getWidth()).isEqualTo(32);
+        assertThat(merged.getHeight()).isEqualTo(32);
+        assertThat(temp.resolve(GUI + "effect_background_small.png")).doesNotExist();
+        assertThat(temp.resolve(GUI + "effect_background_large.png")).doesNotExist();
     }
 
     @Test
@@ -220,8 +223,8 @@ class ModernFormat70UpgradeTest {
         for (String phase : PHASES) {
             assertThat(temp.resolve(MOON_DIR + phase + ".png")).exists();
         }
-        // 原图仍保留，与天体迁移的既有口径一致。
-        assertThat(temp.resolve(MOON)).exists();
+        // 旧总图在 70 之后没有消费者：切完即删。
+        assertThat(temp.resolve(MOON)).doesNotExist();
         assertThat(warnings).noneMatch(w -> w.contains("moon_phases"));
     }
 
@@ -234,6 +237,7 @@ class ModernFormat70UpgradeTest {
         List<String> warnings = upgrade(70, 0);
 
         assertThat(readText(MOON_DIR + "full_moon.png.mcmeta")).contains("\"blur\": false");
+        assertThat(temp.resolve(MOON)).doesNotExist();
         // 迁移成功时保持安静（红线 15）。
         assertThat(warnings).noneMatch(w -> w.contains("moon_phases"));
     }
@@ -247,6 +251,7 @@ class ModernFormat70UpgradeTest {
         List<String> warnings = upgrade(70, 0);
 
         assertThat(temp.resolve(MOON_DIR + "full_moon.png")).doesNotExist();
+        assertThat(temp.resolve(MOON)).doesNotExist();
         assertThat(warnings).anyMatch(w -> w.contains("animated metadata sidecar"));
     }
 

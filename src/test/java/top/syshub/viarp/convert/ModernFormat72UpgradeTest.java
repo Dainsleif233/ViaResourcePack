@@ -60,7 +60,7 @@ class ModernFormat72UpgradeTest {
 
         List<String> warnings = upgrade(72, 0);
 
-        assertThat(read(CORE + "terrain.vsh")).isEqualTo(source);
+        assertThat(temp.resolve(CORE + "terrain.vsh")).doesNotExist();
         assertThat(warnings).anyMatch(w -> w.contains("Format 72 [" + CORE + "terrain.vsh]")
                 && w.contains("DynamicTransforms"));
     }
@@ -100,7 +100,7 @@ class ModernFormat72UpgradeTest {
 
         List<String> warnings = upgrade(72, 0);
 
-        assertThat(read(CORE + "terrain.fsh")).isEqualTo(source);
+        assertThat(temp.resolve(CORE + "terrain.fsh")).doesNotExist();
         assertThat(warnings).anyMatch(w -> w.contains("Format 72 [" + CORE + "terrain.fsh]"));
     }
 
@@ -136,9 +136,9 @@ class ModernFormat72UpgradeTest {
 
         List<String> warnings = upgrade(72, 0);
 
-        assertThat(read(GLOBALS)).isEqualTo(source);
+        assertThat(temp.resolve(GLOBALS)).doesNotExist();
         assertThat(warnings).anyMatch(w -> w.contains("Format 72 [" + GLOBALS + "]")
-                && w.contains("32 bytes"));
+                && w.contains("std140 offset"));
     }
 
     @Test

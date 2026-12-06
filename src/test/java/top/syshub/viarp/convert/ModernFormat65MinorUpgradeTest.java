@@ -227,7 +227,7 @@ class ModernFormat65MinorUpgradeTest {
     }
 
     @Test
-    void retainsUnrecognizedLightmapShader() throws IOException {
+    void removesUnrecognizedLightmapShader() throws IOException {
         writeMcmeta();
         String custom = shader(
                 "void main() {",
@@ -239,8 +239,8 @@ class ModernFormat65MinorUpgradeTest {
 
         List<String> warnings = upgrade();
 
-        assertThat(readText(LIGHTMAP)).isEqualTo(custom);
-        assertThat(warnings).anyMatch(w -> w.contains("65.2:") && w.contains("retained lightmap shader")
+        assertThat(temp.resolve(LIGHTMAP)).doesNotExist();
+        assertThat(warnings).anyMatch(w -> w.contains("65.2:") && w.contains("removed lightmap shader")
                 && w.contains(LIGHTMAP));
     }
 
@@ -257,7 +257,7 @@ class ModernFormat65MinorUpgradeTest {
 
         List<String> warnings = upgrade();
 
-        assertThat(readText(LIGHTMAP)).isEqualTo(partial);
+        assertThat(temp.resolve(LIGHTMAP)).doesNotExist();
         assertThat(warnings).anyMatch(w -> w.contains("65.2:") && w.contains("partially adapted"));
     }
 

@@ -222,11 +222,6 @@ public final class ModernPackUpgrades {
         if (minor == 0 && (major == 85 || major == 96)) {
             ShaderBoundaryDiagnostics.inspect(major, workspace);
         }
-        if ((major == 65 && minor == 0) || (major == 69 && minor == 0)
-                || (major == 75 && minor == 0) || (major == 84 && minor == 0)
-                || (major == 88 && minor == 0) || (major == 97 && minor == 1)) {
-            warnUnsupportedExtensions(workspace);
-        }
     }
 
     private static void migrateMipmapMetadata(UpgradeWorkspace workspace) throws IOException {
@@ -979,23 +974,6 @@ public final class ModernPackUpgrades {
     private static void push(Deque<Map<String, Object>> pending, Map<String, Object> child) {
         if (child != null) {
             pending.push(child);
-        }
-    }
-
-    private static void warnUnsupportedExtensions(UpgradeWorkspace workspace) throws IOException {
-        boolean shaders = false;
-        boolean extensions = false;
-        for (String file : workspace.files()) {
-            String relative = assetPath(file);
-            shaders |= relative.startsWith("shaders/") || relative.startsWith("post_effect/");
-            extensions |= relative.startsWith("optifine/") || relative.startsWith("mcpatcher/")
-                    || relative.startsWith("citresewn/");
-        }
-        if (shaders) {
-            workspace.warn("Retained custom shaders/post effects; verify target uniforms, render passes and shader interfaces.");
-        }
-        if (extensions) {
-            workspace.warn("Retained OptiFine/MCPatcher/CIT Resewn assets; verify mod support and any item/texture references.");
         }
     }
 

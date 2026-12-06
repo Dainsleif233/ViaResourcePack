@@ -198,10 +198,10 @@ class IntermediateFormat25UpgradeTest {
 
         List<String> warnings = upgrade(25);
 
-        // 退役阶段原版不再查找，删除后由原版程序接管；其余保留项仍需提示作者人工处理。
+        // 退役阶段原版不再查找，删除后由原版程序接管；无法安全迁移的 include/阶段也删除，让原版同名资源接管。
         assertThat(temp.resolve(deadProgramJson)).doesNotExist();
-        assertThat(read(LIGHT_INCLUDE)).contains("minecraft_mix_light");
-        assertThat(read(emissiveVsh)).contains("gl_Position");
+        assertThat(temp.resolve(LIGHT_INCLUDE)).doesNotExist();
+        assertThat(temp.resolve(emissiveVsh)).doesNotExist();
         // 读取已消失 normal 的片元无法等价迁移，删除以免留下编译失败的影子覆写。
         assertThat(temp.resolve(normalReadingFsh)).doesNotExist();
         assertThat(warnings).anyMatch(s -> s.contains("Format 25 [" + deadProgramJson + "]"));

@@ -46,9 +46,10 @@ final class Shader75Upgrades {
         }
         int end = indexOf(lines, BLOCK_END, start);
         if (end < 0) {
+            workspace.deleteFile(GLOBALS);
             workspace.warnFormat(FORMAT, GLOBALS,
-                    "Globals block is not terminated; the std140 layout cannot be verified - merge "
-                            + "UseRgss manually or delete the override");
+                    "Globals block is not terminated, so the std140 layout cannot be verified; removed the override "
+                            + "so the vanilla block applies - merge int UseRgss by hand if the customization must be kept");
             return;
         }
         List<String> members = new ArrayList<String>();
@@ -65,9 +66,10 @@ final class Shader75Upgrades {
             members.add(trimmed);
         }
         if (!members.equals(EXPECTED_74)) {
+            workspace.deleteFile(GLOBALS);
             workspace.warnFormat(FORMAT, GLOBALS,
-                    "Globals block differs from the 74.0 layout; terrain.fsh references UseRgss - "
-                            + "merge int UseRgss at the end of the block manually or delete the override");
+                    "Globals block differs from the 74.0 layout and terrain.fsh references UseRgss; removed the override "
+                            + "so the vanilla block applies - merge int UseRgss at the end of the block by hand if the customization must be kept");
             return;
         }
         lines.add(end, indent + USE_RGSS);

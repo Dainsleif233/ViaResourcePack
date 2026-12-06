@@ -142,14 +142,14 @@ class ModernFormat82UpgradeTest {
     }
 
     @Test
-    void warnsWhenTexCoord2IsActuallyUsed() throws IOException {
+    void removesTexCoord2FragmentThatCouldNeverLink() throws IOException {
         writeModernMcmeta(81, 1);
         String fsh = "#version 330\nin vec2 texCoord2;\nout vec4 fragColor;\nvoid main() { fragColor = vec4(texCoord2, 0.0, 1.0); }\n";
         writeText(CRUMBLING_FSH, fsh);
 
         List<String> warnings = upgrade(82, 0);
 
-        assertThat(Files.readString(temp.resolve(CRUMBLING_FSH))).isEqualTo(fsh);
+        assertThat(temp.resolve(CRUMBLING_FSH)).doesNotExist();
         assertThat(warnings).anyMatch(w -> w.contains("Format 82 [" + CRUMBLING_FSH + "]")
                 && w.contains("uses it"));
     }

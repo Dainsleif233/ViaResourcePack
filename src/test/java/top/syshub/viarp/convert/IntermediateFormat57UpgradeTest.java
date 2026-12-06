@@ -135,7 +135,7 @@ class IntermediateFormat57UpgradeTest {
 
         List<String> warnings = upgrade(57);
 
-        assertThat(readText(EFFECTS + "custom.json")).isEqualTo(effect);
+        assertThat(temp.resolve(EFFECTS + "custom.json")).doesNotExist();
         assertThat(warnings).anyMatch(w -> w.contains("post_effect/custom.json") && w.contains("unverified shader pair"));
     }
 
@@ -148,7 +148,7 @@ class IntermediateFormat57UpgradeTest {
 
         List<String> warnings = upgrade(57);
 
-        assertThat(readText(EFFECTS + "blur.json")).isEqualTo(effect);
+        assertThat(temp.resolve(EFFECTS + "blur.json")).doesNotExist();
         assertThat(warnings).anyMatch(w -> w.contains("blur.json") && w.contains("pack-supplied"));
     }
 
@@ -163,7 +163,7 @@ class IntermediateFormat57UpgradeTest {
 
         List<String> warnings = upgrade(57);
 
-        assertThat(readText(EFFECTS + "blit.json")).isEqualTo(effect);
+        assertThat(temp.resolve(EFFECTS + "blit.json")).doesNotExist();
         assertThat(warnings).anyMatch(w -> w.contains("blit.json") && w.contains("closed target graph"));
     }
 

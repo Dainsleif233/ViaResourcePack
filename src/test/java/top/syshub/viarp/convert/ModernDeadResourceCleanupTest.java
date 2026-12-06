@@ -77,8 +77,8 @@ class ModernDeadResourceCleanupTest {
         assertThat(readText("assets/minecraft/shaders/include/custom.glsl"))
                 .isEqualTo("// author helper\n#include \"other.glsl\"\n");
         assertThat(readText("assets/mypack/shaders/core/mine.fsh")).isEqualTo("#include <fog.glsl>\n");
-        // 自定义阶段没有原版接口可对照：保留并告警，而不是静默失败。
-        assertThat(readText(CORE + "rendertype_cutout.fsh")).isEqualTo("#version 150\nout vec4 fragColor;\n");
+        // 自定义阶段没有原版接口可对照：ShaderC 又要求显式 location，删掉让原版接管。
+        assertThat(temp.resolve(CORE + "rendertype_cutout.fsh")).doesNotExist();
         assertThat(warnings).anyMatch(w -> w.contains("Format 93 [" + CORE + "rendertype_cutout.fsh]")
                 && w.contains("custom shader stage"));
     }

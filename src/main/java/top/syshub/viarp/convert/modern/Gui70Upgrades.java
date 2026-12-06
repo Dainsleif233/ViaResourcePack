@@ -9,7 +9,8 @@ import top.syshub.viarp.convert.UpgradeWorkspace;
  * 格式 70：GUI 效果背景由 large/small 两张图合并为一张 nine_slice。
  *
  * <p>70.0 的 effect_background.png 与旧的 effect_background_small.png 逐字节相同，旧 large 的
- * 120x32 宽版设计没有等价目标；旧图在新版已无消费者，这里把可等价的部分搬到新路径并补 nine_slice 边车。</p>
+ * 120x32 宽版设计没有等价目标；旧图在新版已无消费者，这里把可等价的部分搬到新路径并补 nine_slice 边车，
+ * 搬不了或已有目标的旧图连同边车删除，避免留下永不生效的影子文件。</p>
  */
 final class Gui70Upgrades {
 
@@ -34,39 +35,44 @@ final class Gui70Upgrades {
             migrateSmall(workspace);
         }
         if (large) {
-            workspace.warnFormat(FORMAT, LARGE + ".png",
-                    "the wide effect background was merged into the single nine_slice effect_background sprite; "
-                            + "there is no equivalent for the 120x32 design, so it was kept for manual review");
+            discard(workspace, LARGE, "the wide effect background was merged into the single nine_slice"
+                    + " effect_background sprite and has no equivalent");
         }
     }
 
     private static void migrateSmall(UpgradeWorkspace workspace) throws IOException {
         if (workspace.hasFile(TARGET + ".png")) {
-            workspace.warnFormat(FORMAT, SMALL + ".png",
-                    "the pack already ships effect_background.png; the obsolete small background was kept as is");
+            discard(workspace, SMALL, "the pack already ships effect_background.png");
             return;
         }
         UpgradePng.Png png = UpgradePng.dimensions(workspace.path(SMALL + ".png"));
         workspace.copyFile(SMALL + ".png", TARGET + ".png");
-        if (workspace.hasFile(SMALL + ".mcmeta")) {
-            workspace.warnFormat(FORMAT, SMALL + ".mcmeta",
-                    "the old sidecar was not copied; the merged sprite needs a gui nine_slice sidecar");
+        if (workspace.hasFile(SMALL + ".png.mcmeta")) {
+            workspace.deleteFile(SMALL + ".png.mcmeta");
+            workspace.warnFormat(FORMAT, SMALL + ".png.mcmeta",
+                    "the old sidecar was not copied (the merged sprite needs a gui nine_slice sidecar) and was removed");
         }
+        workspace.deleteFile(SMALL + ".png");
         if (workspace.hasFile(TARGET + ".png.mcmeta")) {
             workspace.warnFormat(FORMAT, SMALL + ".png",
-                    "copied to effect_background.png; the pack already provides its own sidecar");
+                    "copied to effect_background.png, but the pack already provides its own sidecar so no"
+                            + " nine_slice metadata was written");
             return;
         }
         if (png.width == 32 && png.height == 32) {
             workspace.writeNewText(TARGET + ".png.mcmeta", NINE_SLICE);
-            workspace.warnFormat(FORMAT, SMALL + ".png",
-                    "copied to effect_background.png and wrote the 32x32 nine_slice sidecar; "
-                            + "the wide background now scales this single sprite");
         } else {
             workspace.warnFormat(FORMAT, SMALL + ".png",
                     "copied to effect_background.png but it is " + png.width + "x" + png.height
                             + ", not 32x32; no nine_slice sidecar was written");
         }
     }
-}
 
+    /** 旧路径在 70 之后没有消费者：留着只会遮蔽新精灵，删除并说明。 */
+    private static void discard(UpgradeWorkspace workspace, String base, String reason) throws IOException {
+        workspace.deleteFile(base + ".png");
+        workspace.deleteFile(base + ".png.mcmeta");
+        workspace.warnFormat(FORMAT, base + ".png", reason + "; the legacy background has no consumer any more,"
+                + " so it was removed and the vanilla sprite applies");
+    }
+}

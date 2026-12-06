@@ -107,8 +107,9 @@ final class Shader82Upgrades {
         int declaration = text.indexOf(TEX_COORD_2_IN);
         int other = text.indexOf(TEX_COORD_2, declaration + TEX_COORD_2_IN.length());
         if (other >= 0) {
+            workspace.deleteFile(fsh);
             workspace.warnFormat(FORMAT, fsh, "the 82.0 crumbling vertex stage no longer outputs texCoord2 but "
-                    + "this fragment uses it; kept the declaration for manual review");
+                    + "this fragment uses it, so it could never link; removed it and the vanilla shader applies");
             return;
         }
         int end = declaration + TEX_COORD_2_IN.length();

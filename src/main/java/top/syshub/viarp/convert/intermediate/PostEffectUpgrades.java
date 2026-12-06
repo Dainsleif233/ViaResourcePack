@@ -115,7 +115,9 @@ final class PostEffectUpgrades {
             migrate52(effect, file, passes, packed, workspace);
             workspace.writeText(file, Json.write(effect) + "\n");
         } catch (UnsupportedEffect e) {
-            workspace.warn(context + " [" + file + "] " + e.getMessage() + "; retaining original file");
+            workspace.deleteFile(file);
+            workspace.warn(context + " [" + file + "] " + e.getMessage()
+                    + "; the legacy pass structure cannot be consumed by the new pipeline, so the file was removed and the vanilla chain applies");
         }
     }
 
@@ -379,7 +381,9 @@ final class PostEffectUpgrades {
             migrate57(effect, file, passes, packed, workspace);
             workspace.writeText(file, Json.write(effect) + "\n");
         } catch (UnsupportedEffect e) {
-            workspace.warn(context + " [" + file + "] " + e.getMessage() + "; retaining original file");
+            workspace.deleteFile(file);
+            workspace.warn(context + " [" + file + "] " + e.getMessage()
+                    + "; the legacy pass structure cannot be consumed by the new pipeline, so the file was removed and the vanilla chain applies");
         }
     }
 
