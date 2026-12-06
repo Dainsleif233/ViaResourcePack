@@ -161,7 +161,7 @@
 
 | 格式号 | 首发版本 | 变更 | 对迁移的意义 |
 | --- | --- | --- | --- |
-| 98.0 | 26.4-snapshot-1 | OIT 从基于小波累积改为基于深度分箱；移除 `OIT_WAVELET_RANK`、`OIT_COEFF_COUNT`，新增 `OIT_NUMBER_OF_DEPTH_BINS`，`OIT_COEFF_ATTACHMENT_COUNT`→`OIT_TRANSMITTANCE_TARGET_COUNT` | 与 97.1 的 `OIT_*` 变体同源，属着色器 ABI；只能诊断 |
+| 98.0 | 26.4-snapshot-1 | OIT 从基于小波累积改为基于深度分箱；移除 `OIT_WAVELET_RANK`、`OIT_COEFF_COUNT`，新增 `OIT_NUMBER_OF_DEPTH_BINS`，`OIT_COEFF_ATTACHMENT_COUNT`→`OIT_TRANSMITTANCE_TARGET_COUNT` | 已实现（case 98.0 → Shader98Upgrades：删重复的 `OIT_NUMBER_OF_DEPTH_BINS` 声明、删除旧系数 ABI 覆写；单测 ModernFormat98UpgradeTest） |
 | 99.0 | 26.4-snapshot-2 | 新增 `blit_clouds.fsh`、`sky_occluder.vsh/.fsh`；`screenquad.vsh`→`screentriangle.vsh`；`clouds.fsh` 移除 OIT 支持 | `screenquad` 是纯改名，但依赖的顶点格式已变，不宜机械改名 |
 | 100.0 | 26.4-snapshot-3 | 新增 `minecraft:freezing` 粒子、移除 `minecraft:item_snowball`；JAR 差分另见 4 个 GUI 精灵被删（`friends/loading`、`friends/remove`、`pause_menu/social_interactions`、`toast/social_interactions`）与 9 个 core `.fsh` 的雾/OIT 顺序调整 | 已实现（[format-99.0-to-100.0](../diff/format-99.0-to-100.0/README.md)：删除无消费者的 4 个 GUI 精灵 + `loading.png.mcmeta` 与 `particles/item_snowball.json`；9 个 `.fsh` 的旧覆写仍可链接，不迁移） |
 | 100.1 | 26.4-snapshot-4 | 仅提升格式号 | 无需迁移 |

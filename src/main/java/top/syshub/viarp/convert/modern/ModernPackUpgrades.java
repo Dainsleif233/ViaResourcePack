@@ -178,6 +178,8 @@ public final class ModernPackUpgrades {
             Shader96Upgrades.apply(workspace);
         } else if (major == 97 && minor == 0) {
             migrateExplorerMaps(workspace, MAP_RENAMES_97);
+        } else if (major == 98 && minor == 0) {
+            Shader98Upgrades.apply(workspace);
         } else if (major == 100 && minor == 0) {
             removeRetiredResources100(workspace, RETIRED_GUI_SPRITES_100,
                     "the 100.0 social-interaction screens were split into friends and player interactions, so this GUI sprite has no consumer; removed it");
