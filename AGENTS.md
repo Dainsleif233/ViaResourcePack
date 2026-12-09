@@ -6,7 +6,7 @@
 ## 项目是什么
 
 Fabric 客户端模组：只把符合条件的旧资源包升级到当前客户端格式。
-支持 **MC 1.14.4 – 26.3**，单个 universal jar 通用，**不依赖 Fabric API**（只用
+支持 **MC 1.14.4 – 26.4**，单个 universal jar 通用，**不依赖 Fabric API**（只用
 fabric-loader + minecraft + mixin）。
 
 **核心设计目的**：**让能在旧版运行的资源包正常运行在新版**。
@@ -31,12 +31,12 @@ fabric-loader + minecraft + mixin）。
 |-----------------------------------|-------------------------------------------------------------------------------------|
 | `./gradlew build`                 | core + 全部适配器 + universal jar                                          |
 | `./gradlew universal`             | 只打包 universal jar                                                                |
-| `./gradlew universal verifyUniversalJar` | 重新打包再校验 8 个嵌套 JAR、清单及每族 3 个 mixin（单独验包不重建） |
+| `./gradlew universal verifyUniversalJar` | 重新打包再校验 9 个嵌套 JAR、清单及每族 3 个 mixin（单独验包不重建） |
 | `./gradlew checkArchitecture`     | 扫描 core 常量池，禁止 `net/minecraft/`、`com/mojang/` 引用                         |
 | `./gradlew validateAdapterMatrix` | `adapters.toml` ↔ 磁盘一致性 + 模拟 Loader 选适配器                                 |
 | `./gradlew test`                 | core 单元测试 |
 
-产物：`build/libs/ViaResourcePack-<version>.jar`（交付物，core + 8 个嵌套 jar）与
+产物：`build/libs/ViaResourcePack-<version>.jar`（交付物，core + 9 个嵌套 jar）与
 `build/libs/ViaResourcePack-core-<version>.jar`（core 本体，调试用）。
 
 ## 仓库结构

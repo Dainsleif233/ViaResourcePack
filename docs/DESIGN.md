@@ -2,7 +2,7 @@
 
 > 面向开发者和编码代理。记录旧包升级的设计、版本指纹与复验证据；改动约束和操作流程见 [AGENTS.md](../AGENTS.md)，安装后的兼容性与排查见 [README](../README.md)。
 >
-> ViaResourcePack 只升级符合条件的旧包，产物交给原版加载。目标客户端为 Minecraft 1.14.4–26.3。
+> ViaResourcePack 只升级符合条件的旧包，产物交给原版加载。目标客户端为 Minecraft 1.14.4–26.4。
 
 ---
 
@@ -19,7 +19,7 @@
 选 C 的三个理由：
 
 1. **保留原版读取器**。不改资源包读取器或其索引、句柄池。使用同类扩展的理论交互面更小，但具体模组组合未验证；这不是兼容承诺。
-2. **跨版本改动面最小**。本地拦截替换的参数在 1.14.4 – 26.3 全程只是 `java.io.File` 或 `java.nio.file.Path`，除了 File→Path 之外没有语义变化。原版后续的 symlink 校验、zip/目录判定、`pack.mcmeta` 读取、`PackResources` 构造全都自然作用在新文件上。
+2. **跨版本改动面最小**。本地拦截替换的参数在 1.14.4 – 26.4 全程只是 `java.io.File` 或 `java.nio.file.Path`，除了 File→Path 之外没有语义变化。原版后续的 symlink 校验、zip/目录判定、`pack.mcmeta` 读取、`PackResources` 构造全都自然作用在新文件上。
 3. **天然覆盖服务器包的哈希缓存命中**。见 §1.3。
 
 ### 1.2 本地资源包（`resourcepacks/`）
@@ -44,8 +44,9 @@ PackRepository.reload()
 | 1.19.3 – 1.20.1 | `folderDetector` | `class_3279.method_45269`（`FolderRepositorySource.detectPackResources`，static） | `(Ljava/nio/file/Path;Z)Lclass_3288$class_7680;`           |
 | 1.20.2 – 1.21.11 | `packDetector`   | `class_8621.method_52441`（`PackDetector.detectPackResources`）                   | `(Ljava/nio/file/Path;Ljava/util/List;)Ljava/lang/Object;` |
 | 26.1 – 26.3      | `packDetector`   | `net.minecraft.server.packs.repository.PackDetector.detectPackResources`        | `(Ljava/nio/file/Path;Ljava/util/List;)Ljava/lang/Object;` |
+| 26.4            | `packDetectorSinglePath` | `net.minecraft.server.packs.repository.PackDetector.detectPackResources` | `(Ljava/nio/file/Path;)Ljava/lang/Object;` |
 
-`PackDetector` 是 1.20.2 起本地包探测的共用入口。Mojang 名和擦除后的描述符在 1.20.2 / 1.20.5 / 1.21.4 / 1.21.9 / 1.21.11 / 26.1 / 26.2 / 26.3 上核对一致；26.1 – 26.3 的 `PackDetector` 和调用方 `FolderRepositorySource` 的参考源码内容相同（版本来源见 §2）。
+`PackDetector` 是 1.20.2 起本地包探测的共用入口。Mojang 名和擦除后的描述符在 1.20.2 / 1.20.5 / 1.21.4 / 1.21.9 / 1.21.11 / 26.1 / 26.2 / 26.3 上核对一致；26.1 – 26.3 的 `PackDetector` 和调用方 `FolderRepositorySource` 的参考源码内容相同（版本来源见 §2）。26.4 把该方法收窄成单参 `(Path) -> T`（候选列表参数被删除），本地拦截点因此换成 `packDetectorSinglePath`。
 
 **旧目录的预筛选**：File 家族先用 `class_3279.method_14431(Ljava/io/File;)Z` 过滤候选（目录必须存在根 `pack.mcmeta`），然后才计算原始 `file/<文件名>` 与调用 `createSupplier`。同一个 local mixin 在该静态筛选方法入口只替换参数：对没有元数据、可识别且可升版的旧目录，交给原版谓词检查占位路径。目录遍历仍返回原 File，包 ID 不变，真正的升版仍在 `createSupplier` 判定是否启用后才发生。已交叉核对 1.14.4 / 1.15.2 / 1.16 / 1.18.2 / 1.19.2 的原版字节码与 intermediary 指纹。Path 家族的拦截点位于探测入口，不需要这次预筛选替换。
 
@@ -67,7 +68,7 @@ PackSelectionScreen.onClose
               └─ PackRepository.reload() → 拦截点     ← 读到的已经是新列表
 ```
 
-`save()` 排在 `reloadResourcePacks()` **之前**，这个顺序在 1.14.4 – 26.3 全程未变（1.14.4 是 `ResourcePackSelectScreen` 的 Done 按钮里手写的 `options.save()` + `reloadResourcePacks()`，1.16+ 收敛进 `Options.updateResourcePacks`）。因此拦截点读 `options.txt` 一定能看到玩家刚勾上的包；反之只是浏览界面时文件不变，未启用的包自然不转换。
+`save()` 排在 `reloadResourcePacks()` **之前**，这个顺序在 1.14.4 – 26.4 全程未变（1.14.4 是 `ResourcePackSelectScreen` 的 Done 按钮里手写的 `options.save()` + `reloadResourcePacks()`，1.16+ 收敛进 `Options.updateResourcePacks`）。因此拦截点读 `options.txt` 一定能看到玩家刚勾上的包；反之只是浏览界面时文件不变，未启用的包自然不转换。
 
 `PackSelection` 每次读取有大小上限的 UTF-8 `options.txt`，只按 `resourcePacks` 行的实际内容复用解析；即使大小和 mtime 不变，也能看到选择交换。包 id 认 `file/<文件名>`（1.14.4 起 `FolderRepositorySource` 固定这个前缀）与裸文件名两种形态——`Options.loadSelectedResourcePacks` 至今仍兼容后者。匹配 `resourcePacks:` 时必须精确比键名：`incompatibleResourcePacks` 以同样的子串结尾。
 
@@ -97,21 +98,21 @@ ClientCommonPacketListenerImpl.handleResourcePackPush
                  └─ new FilePackResources.FileResourcesSupplier(path)
 ```
 
-拦截 `loadRequestedPacks` 而不是 `pushPack` 或下载回调，正是为了**覆盖哈希缓存命中**：`DownloadQueue` 命中缓存时不会触发下载回调，但一定会把本地文件路径塞进 `IdAndPath` 交给 `loadRequestedPacks`。在这里把 `List<IdAndPath>` 整体替换成路径已转换的新列表，新下载与缓存命中两条路都被覆盖。单人世界的捆绑包（`WorldOpenFlows.loadBundledResourcePack` → `pushLocalPack`）走的也是同一个方法。26.3 正式客户端从 `saves/<world>/resourcepacks/resources.zip` 读取，不是存档根部。
+拦截 `loadRequestedPacks` 而不是 `pushPack` 或下载回调，正是为了**覆盖哈希缓存命中**：`DownloadQueue` 命中缓存时不会触发下载回调，但一定会把本地文件路径塞进 `IdAndPath` 交给 `loadRequestedPacks`。在这里把 `List<IdAndPath>` 整体替换成路径已转换的新列表，新下载与缓存命中两条路都被覆盖。单人世界的捆绑包（`WorldOpenFlows.loadBundledResourcePack` → `pushLocalPack`）走的也是同一个方法。26.4 正式客户端从 `saves/<world>/resourcepacks/resources.zip` 读取，不是存档根部。
 
 | MC 区间 | `serverHook` | 目标方法 | 描述符 | 替换对象 |
 |---|---|---|---|---|
 | 1.14.4 – 1.19.2 | `setServerPack` | `class_1066.method_4638`（`ClientPackSource.setServerPack`） | `(Ljava/io/File;[Lclass_5352;])...` | `File` |
 | 1.19.3 – 1.20.2 | `setServerPackDownloaded` | `class_1066.method_4638`（`net.minecraft.client.resources.DownloadedPackSource.setServerPack`） | `(Ljava/io/File;Lclass_5352;)Ljava/util/concurrent/CompletableFuture;` | `File` |
 | 1.20.3 – 1.21.11 | `loadRequestedPacks` | `class_1066.method_55519`（`net.minecraft.client.resources.server.DownloadedPackSource.loadRequestedPacks`） | `(Ljava/util/List;)Ljava/util/List;` | `List<IdAndPath>` |
-| 26.1 – 26.3 | `loadRequestedPacks` | `net.minecraft.client.resources.server.DownloadedPackSource.loadRequestedPacks` | `(Ljava/util/List;)Ljava/util/List;` | `List<IdAndPath>` |
+| 26.1 – 26.4 | `loadRequestedPacks` | `net.minecraft.client.resources.server.DownloadedPackSource.loadRequestedPacks` | `(Ljava/util/List;)Ljava/util/List;` | `List<IdAndPath>` |
 
 两点需要留意：
 
 - 混淆版本中 `class_1066` 这个 intermediary 编号一路沿用，但它背后的 Mojang 类名换过两次：1.14.4 – 1.19.2 是 `ClientPackSource`，1.19.3 – 1.20.2 是 `client.resources.DownloadedPackSource`（同时 `ClientPackSource` 变成了 `class_1065`），1.20.3+ 又搬到 `client.resources.server.DownloadedPackSource`。因此三个 hook 是三份 mixin，但目标类在 intermediary 下是同一个。
 - 1.14.4/1.15 的 `setServerPack` 只有一个 `File` 参数，1.16 起多了 `PackSource`。mixin 用不带描述符的 `method = "setServerPack"` 按名匹配，`argsOnly = true` + `File` 参数类型确保只改到文件参数，因此两代签名共用一份 mixin。
 
-26.3 的 `DownloadedPackSource.loadRequestedPacks` 仍用 `IdAndPath.path()` 构造 `FileResourcesSupplier`；`PackReloadConfig.IdAndPath` 仍是 `(UUID id, Path path)`，构造器和访问器不需适配。
+26.4 的 `DownloadedPackSource.loadRequestedPacks` 仍用 `IdAndPath.path()` 构造 `FileResourcesSupplier`；`PackReloadConfig.IdAndPath` 仍是 `(UUID id, Path path)`，构造器和访问器不需适配。
 
 `setServerPack` 与 `loadRequestedPacks` 都在**哈希校验之后**，所以「哈希命中 → 直接加载本地已下载包」这条路径同样被替换。
 
@@ -151,10 +152,10 @@ checkHash(declaredHash, file);              // 之后才校验内容
 | 1.14.4 – 1.15.2 | `selectScreen` | `class_519.method_19919(Lnet/minecraft/class_4185;)V`，选包确认按钮回调 |
 | 1.16 – 1.19.3 | `optionsScreen` | `OptionsScreen.updatePackList(PackRepository)V`，`class_429.method_29975(Lnet/minecraft/class_3283;)V` |
 | 1.19.4 – 1.21.11 | `options` | `Options.updateResourcePacks(PackRepository)V`，`class_315.method_49598(Lnet/minecraft/class_3283;)V` |
-| 26.1 – 26.3 | `options` | `Options.updateResourcePacks(PackRepository)V`，26.2 起屏幕由 `Minecraft.gui` 管理 |
+| 26.1 – 26.4 | `options` | `Options.updateResourcePacks(PackRepository)V`，26.2 起屏幕由 `Minecraft.gui` 管理 |
 
 - 本地菜单提交：把整个批次交给有界工作池，就绪后发起一次原版重载并把转换产物传递给原版发现流程；单包失败保留原路径。不包装 `PackResources`，也不改写原版的选择顺序。
-- 启动选包（`options` 适配器，1.19.4–26.3）：原版 `Options.loadSelectedResourcePacks(PackRepository)V` 在资源包发现之后执行；1.19.4 的对应指纹为 `class_315.method_1627(Lnet/minecraft/class_3283;)V`，26.1–26.3 保持原名。对仍在已启用列表、原版当前已判兼容且有当前有效转换缓存的本地包，先移除内存中的旧不兼容标记，避免原版删除标记时 `continue` 而跳过本轮。选包和保存仍由原版执行。
+- 启动选包（`options` 适配器，1.19.4–26.4）：原版 `Options.loadSelectedResourcePacks(PackRepository)V` 在资源包发现之后执行；1.19.4 的对应指纹为 `class_315.method_1627(Lnet/minecraft/class_3283;)V`，26.1–26.4 保持原名。对仍在已启用列表、原版当前已判兼容且有当前有效转换缓存的本地包，先移除内存中的旧不兼容标记，避免原版删除标记时 `continue` 而跳过本轮。选包和保存仍由原版执行。
 - 服务器与世界：1.20.3+ 的 `loadRequestedPacks` 已提供整组路径，批内并行；原版同步入口仍要等该批就绪。旧服务器回调只有单包。启动以及 F3+T 不经过菜单提交，继续使用原版同步入口。
 - 工作者最多 4 个，按 CPU 和 JVM 最大堆大小收缩；一个逻辑处理器或少量堆时至少 1 个工作者。缓存命中跳过解包、迁移和打包；同一完整缓存键只由一个任务发布产物。
 
@@ -174,10 +175,13 @@ checkHash(declaredHash, file);              // 之后才校验内容
 | `1.20.3`   | 1.20.3 – 1.20.4  | `packDetector`   | `loadRequestedPacks`      | 是   | 17   |
 | `1.20.5`   | 1.20.5 – 1.21.11 | `packDetector`   | `loadRequestedPacks`      | 是   | 21   |
 | `26.1`     | 26.1 – 26.3      | `packDetector`   | `loadRequestedPacks`      | 否   | 25   |
+| `26.4`     | 26.4             | `packDetectorSinglePath` | `loadRequestedPacks` | 否 | 25 |
 
-八个适配器共用同一个 mod id `viarp-adapter-mc`，版本号 `<modVersion>-<mcVersion>`，`depends.minecraft` 写 `>=<mcVersion>`。Fabric Loader 在同 id 候选中挑「满足依赖且版本最高」的一个，因此跑在 1.21.4 时只有 `1.20.5` 适配器被选中（`26.1` 因 `minecraft >= 26.1` 不满足而淘汰）。`:validateAdapterMatrix` 会把这套选择逻辑模拟一遍。
+九个适配器共用同一个 mod id `viarp-adapter-mc`，版本号 `<modVersion>-<mcVersion>`，`depends.minecraft` 写 `>=<mcVersion>`。Fabric Loader 在同 id 候选中挑「满足依赖且版本最高」的一个，因此跑在 1.21.4 时只有 `1.20.5` 适配器被选中（`26.1` 因 `minecraft >= 26.1` 不满足而淘汰）。`:validateAdapterMatrix` 会把这套选择逻辑模拟一遍。
 
 26.3 复用 `26.1` 适配器：Minecraft 参考仓库的 26.3 版本提交 `634debadbbb7d440370f6ad29a86d1587058ce76` 中，本地与服务器路径拦截点的用法均未改变，原有 `>=26.1` 已匹配。菜单重载调用点也不变。[Mojang 的 26.3 版本元数据](https://piston-meta.mojang.com/v1/packages/ead839cbccf0ddf013c3f935f2840080b5cb0d26/26.3.json) 确认 Java 25（`java-runtime-epsilon`），且未发布 `client_mappings`。
+
+26.4 不能再复用 `26.1`：`PackDetector.detectPackResources` 收窄成单参 `(Path) -> T`，旧 mixin 注入的描述符不再存在，因此新增 `26.4` 适配器与 `packDetectorSinglePath` hook；服务器路径与菜单重载接点不变。[Mojang 的 26.4 版本元数据](https://piston-meta.mojang.com/v1/packages/f28593f100192e4ff35c66734d29aad86fc7afd8/26.4.json) 同样确认 Java 25（`java-runtime-epsilon`）。
 
 mixin 源码不放在各适配器目录下，而是集中在 `adapters/shared/{common,local/<hook>,server/<hook>,reloadHook/<hook>}`，由 `viarp.mc.adapter` 插件按矩阵挂进对应适配器的 sourceSet。这样「1.20.3 与 1.20.5 的 hook 完全相同」这件事在源码层面就是同一份文件，不会漂移。
 
@@ -191,7 +195,7 @@ mixin 源码不放在各适配器目录下，而是集中在 `adapters/shared/{c
 
 - 当前客户端：读取原版 `/version.json`（旧整数、中期 `resource`、现代 `resource_major` / `resource_minor`）。不引入原版运行时类型。
 - 输入包：从根部 `pack.mcmeta` 解析主格式和兼容区间。没有根元数据时，仅按已确认的 atlas 或离散纹理布局识别。内部 0.0、0.1 表示这两个形态，不是原版的对外格式号。
-- 路由：只在目标严格高于源包声明上界时升级；使用 `PackFormatHistory` 中实际发行的节点，区分 major/minor，跳过未发行格式。客户端目标上限是 26.3（97.1），目录记录到 26.4-s10（104.0）。
+- 路由：只在目标严格高于源包声明上界时升级；使用 `PackFormatHistory` 中实际发行的节点，区分 major/minor，跳过未发行格式。客户端目标上限是 26.4（104.0）。
 
 ### 3.2 迁移与发布
 
@@ -239,7 +243,7 @@ ZIP 产物按路径排序且时间戳固定；目录仍输出为目录。
   - `checkArchitecture`：扫描 core 的 class 常量池，禁止出现 `net/minecraft/` 与 `com/mojang/`（白名单 `net/fabricmc/api/`、`net/fabricmc/loader/api/`）。
   - `validateAdapterMatrix`：矩阵 ↔ 磁盘目录一致性 + 模拟 Loader 选择。
   - `verifyUniversalJar`：嵌套 jar 数量、`depends` 完整性、每个适配器恰好声明矩阵对应的 3 个 mixin 且对应 class 存在，并排除旧转换库及其打包依赖。`build` 同时安排 `universal` 和此校验；单独调用时只检查当前产物，不重新打包。
-- `universal`：core jar + 8 个嵌套适配器 → `build/libs/ViaResourcePack-<version>.jar`。
+- `universal`：core jar + 9 个嵌套适配器 → `build/libs/ViaResourcePack-<version>.jar`。
 
 转换与缓存不依赖 Fabric API：只用 fabric-loader（`FabricLoader.getGameDir()` + `ClientModInitializer`）、minecraft 与 mixin。中英旧包提示是随 JAR 分发的语言资源；安装与客户端匹配的 Fabric API 资源加载模块时才进入原版语言栈，只有 Loader 时继续显示原版文字。
 

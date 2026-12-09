@@ -2,7 +2,7 @@
 
 [English](README.en.md) | [中文](README.md)
 
-一个让 Minecraft 加载更早版本资源包的 Fabric 客户端模组。支持 **1.14.4–26.3**。
+一个让 Minecraft 加载更早版本资源包的 Fabric 客户端模组。支持 **1.14.4–26.4**。
 
 ## 兼容性
 
@@ -19,7 +19,7 @@
 查看游戏的 `logs/latest.log`：
 
 - `Upgraded … -> …`：升级产物已写入缓存。如果只有部分素材异常，先查看同一条目中的 `warnings.txt`；没有报告不代表所有素材都能正常使用。
-- `Not upgrading`：没有适用的向上路线。比如在 26.3 打开格式 104 的包，请改用适配该包的客户端或旧版包。
+- `Not upgrading`：没有适用的向上路线。比如在 26.4 打开格式 104 的包，请改用适配该包的客户端或旧版包。
 - `Failed to convert …; loading it unchanged`：整包没有转换，Minecraft 会尝试按原样加载。日志会记录失败原因。
 
 ## 许可

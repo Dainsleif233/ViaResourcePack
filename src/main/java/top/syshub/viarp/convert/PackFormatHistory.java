@@ -12,7 +12,7 @@ final class PackFormatHistory {
 
     static final PackFormat ATLAS_TEXTURES = PackFormat.of(0);
     static final PackFormat LOOSE_TEXTURES = PackFormat.of(0, 1);
-    static final PackFormat LAST_CLIENT_TARGET = PackFormat.of(97, 1);
+    static final PackFormat LAST_CLIENT_TARGET = PackFormat.of(104, 0);
 
     // 源节点: Mojang 客户端原版 /version.json 或旧版的资源包版本常量。
     // 0.0、0.1 是项目内部顺序标记，不是 Mojang 的 pack_format 声明。

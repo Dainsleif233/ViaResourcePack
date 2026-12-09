@@ -14,7 +14,7 @@ import top.syshub.viarp.json.JsonAccess;
  * 当前运行版本的资源包格式。
  *
  * <p>数据来自 Minecraft jar 自带的 {@code /version.json}——原版的
- * {@code DetectedVersion} 自己也是这么读的，1.14.4 – 26.2 全都有这个文件。走 classpath
+ * {@code DetectedVersion} 自己也是这么读的，1.14.4 – 26.4 全都有这个文件。走 classpath
  * 资源而不是 {@code SharedConstants.getCurrentVersion()}，是为了让 core 完全不引用
  * {@code net.minecraft}（跨 7 个适配器族复用同一份 Java 8 字节码）。
  *
@@ -22,7 +22,7 @@ import top.syshub.viarp.json.JsonAccess;
  * <pre>
  *   1.14.4 – 1.16.5   "pack_version": 4
  *   1.17   – 1.21.8   "pack_version": { "resource": 32, "data": 41 }
- *   1.21.9 – 26.2     "pack_version": { "resource_major": 88, "resource_minor": 0, ... }
+ *   1.21.9 – 26.4     "pack_version": { "resource_major": 88, "resource_minor": 0, ... }
  * </pre>
  */
 public final class GameVersion {

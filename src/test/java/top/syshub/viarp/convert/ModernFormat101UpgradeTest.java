@@ -23,8 +23,7 @@ class ModernFormat101UpgradeTest {
     Path temp;
 
     /**
-     * 101.0 仍高于当前客户端目标（PackFormatHistory.LAST_CLIENT_TARGET 为 97.1），
-     * 格式链不会把它走到，所以直接对工作副本执行该节点的规则。
+     * 直接对工作副本执行 101.0 节点的规则，不经过完整格式链。
      */
     @Test
     void rewritesCubeTopParentAndFillsBottom() throws IOException {

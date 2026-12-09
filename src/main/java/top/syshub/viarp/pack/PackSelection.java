@@ -35,7 +35,7 @@ import top.syshub.viarp.json.Json;
  *                 └─ PackRepository.reload() → 我们的拦截点   ← 此时读到的就是新列表
  * </pre>
  *
- * <p>关键点是 {@code save()} 排在 {@code reloadResourcePacks()} 前面（1.14.4 – 26.3 都是
+ * <p>关键点是 {@code save()} 排在 {@code reloadResourcePacks()} 前面（1.14.4 – 26.4 都是
  * 这个顺序），因此拦截点读到的 {@code options.txt} 一定已经包含玩家刚勾上的包。反过来，
  * 只是打开界面浏览时 {@code options.txt} 不变，未启用的包自然不会被转换。
  *

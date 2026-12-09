@@ -39,7 +39,12 @@ class PackFormatHistoryTest {
                 .isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> PackFormatHistory.route(PackFormat.of(12), PackFormat.of(9)))
                 .isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> PackFormatHistory.route(PackFormat.of(97, 1), PackFormat.of(98)))
+        // 97.1 之后每个发行节点都能走到：26.4 的客户端目标就是 104.0。
+        assertThat(PackFormatHistory.route(PackFormat.of(97, 1), PackFormat.of(104)))
+                .containsExactly(PackFormat.of(98), PackFormat.of(99), PackFormat.of(100),
+                        PackFormat.of(100, 1), PackFormat.of(100, 2), PackFormat.of(101),
+                        PackFormat.of(102), PackFormat.of(103), PackFormat.of(104));
+        assertThatThrownBy(() -> PackFormatHistory.route(PackFormat.of(104), PackFormat.of(105)))
                 .isInstanceOf(IllegalArgumentException.class);
     }
 

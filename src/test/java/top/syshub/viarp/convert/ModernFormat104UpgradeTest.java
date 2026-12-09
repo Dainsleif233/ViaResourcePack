@@ -20,7 +20,7 @@ import top.syshub.viarp.pack.PackFormat;
 /**
  * 104.0：terrain 顶点解码改读第二个纹素，云雾采样加 CLOUDS_IN_FOG 守卫；
  * 语言键 menu.custom_options* 与 menu.custom_screen_info* 只接受原版包。
- * 97.1 是当前客户端目标上限，这里直接进入 104.0 节点验证规则。
+ * 这里直接进入 104.0 节点验证规则，不依赖完整格式链。
  */
 class ModernFormat104UpgradeTest {
 

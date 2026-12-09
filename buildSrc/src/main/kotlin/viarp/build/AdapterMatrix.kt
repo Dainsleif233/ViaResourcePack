@@ -57,7 +57,8 @@ data class McAdapter(
         val LOCAL_MIXINS = mapOf(
             "createSupplier" to "local.FolderRepositorySourceMixin",
             "folderDetector" to "local.FolderRepositorySourceDetectorMixin",
-            "packDetector" to "local.PackDetectorMixin"
+            "packDetector" to "local.PackDetectorMixin",
+            "packDetectorSinglePath" to "local.PackDetectorSinglePathMixin"
         )
 
         /** serverHook -> mixin 类名。键必须与 `adapters/shared/server/<key>/` 目录同名。 */

@@ -10,7 +10,7 @@ import java.util.Map;
 /**
  * 极简 JSON 读写器。
  *
- * <p>为什么不用 Gson：core 要在 MC 1.14.4（gson 2.8.0）到 26.3（gson 2.14.0）之间
+ * <p>为什么不用 Gson：core 要在 MC 1.14.4（gson 2.8.0）到 26.4（gson 2.15.0）之间
  * 通用，而这段区间里 Gson 的静态入口有过增删（{@code JsonParser.parseString} 直到
  * 2.8.6 才有，实例方法 {@code parse} 长期处于 deprecated 状态）。资源包元数据的
  * JSON 读写不依赖不同客户端所携带的 Gson 版本。

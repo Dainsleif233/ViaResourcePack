@@ -95,3 +95,14 @@ java = 25
 localHook = "packDetector"
 serverHook = "loadRequestedPacks"
 reloadHook = "options"
+
+# 26.4 把 PackDetector.detectPackResources 收窄成单参 (Path) -> T，
+# 本地拦截点必须换成新的 hook；服务器与菜单重载接点不变。
+[[mc]]
+version = "26.4"
+covers = "26.4"
+obfuscated = false
+java = 25
+localHook = "packDetectorSinglePath"
+serverHook = "loadRequestedPacks"
+reloadHook = "options"
