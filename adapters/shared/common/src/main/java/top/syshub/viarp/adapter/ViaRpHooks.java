@@ -113,7 +113,7 @@ public final class ViaRpHooks {
      * 记下服务器声明的资源包内容哈希（1.14.4 – 1.20.2 的
      * {@code downloadAndSelectResourcePack} 里那次 {@code SHA1.matcher(hash)}）。
      *
-     * <p>调用点用 {@code @Redirect} 接管，所以这里必须原样把 {@code matcher} 造出来还给原版。
+     * <p>调用点用 {@code @WrapOperation} 接管，所以这里必须原样把 {@code matcher} 造出来还给原版。
      */
     public static Matcher noteServerPackHash(Pattern pattern, CharSequence hash) {
         try {

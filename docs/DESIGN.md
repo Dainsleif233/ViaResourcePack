@@ -135,11 +135,11 @@ checkHash(declaredHash, file);              // 之后才校验内容
 
 | 注入点                          | 方式                      | 作用                                                                          |
 |---------------------------------|---------------------------|-------------------------------------------------------------------------------|
-| `Pattern.matcher(CharSequence)` | `@Redirect`               | 记下 `SHA1.matcher(hash)` 里那个声明哈希，然后原样把 `Matcher` 造出来还给原版 |
-| `File.exists()`                 | `@Redirect`               | 缓存命中时返回 `true`，原版据此跳过 HTTP 下载                                 |
+| `Pattern.matcher(CharSequence)` | `@WrapOperation`          | 记下 `SHA1.matcher(hash)` 里那个声明哈希，然后原样把 `Matcher` 造出来还给原版 |
+| `File.exists()`                 | `@WrapOperation`          | 缓存命中时返回 `true`，原版据此跳过 HTTP 下载                                 |
 | `checkHash(String, File)`       | `@Inject` + `cancellable` | 被顶替时直接返回 `true`：那个 URL 键文件根本不存在，真去算它的哈希只会失败    |
 
-两个被 `@Redirect` 的都是 JDK 方法（`(Ljava/lang/CharSequence;)Ljava/util/regex/Matcher;`、`()Z`），与映射表无关；`checkHash` 的签名 `(String, File) -> boolean` 在 1.15.2 – 1.20.2 逐版本核对过官方映射表，一字未变。两个调用点在方法体内**各只出现一次**，且 `matcher` 的字节码偏移恒小于 `exists`——已在 1.14.4 / 1.15.2 / 1.16.5 / 1.17.1 / 1.18.2 / 1.19 / 1.19.2 / 1.19.3 / 1.19.4 / 1.20.1 / 1.20.2 共 11 个版本的**混淆 jar** 上逐一反汇编确认（方法体边界排除了 lambda 合成方法），所以 `@Redirect` 不需要 `ordinal`。
+两个被 `@WrapOperation` 的都是 JDK 方法（`(Ljava/lang/CharSequence;)Ljava/util/regex/Matcher;`、`()Z`），与映射表无关；`checkHash` 的签名 `(String, File) -> boolean` 在 1.15.2 – 1.20.2 逐版本核对过官方映射表，一字未变。两个调用点在方法体内**各只出现一次**，且 `matcher` 的字节码偏移恒小于 `exists`——已在 1.14.4 / 1.15.2 / 1.16.5 / 1.17.1 / 1.18.2 / 1.19 / 1.19.2 / 1.19.3 / 1.19.4 / 1.20.1 / 1.20.2 共 11 个版本的**混淆 jar** 上逐一反汇编确认（方法体边界排除了 lambda 合成方法），所以 `@Redirect` 不需要 `ordinal`。
 
 传递方式刻意用了两种：`matcher` 与 `exists()` 在同一次调用、同一线程内，用 `ThreadLocal` 最省事；而 `checkHash` 与 `setServerPack` 跑在 `thenCompose` 的回调里，线程已换成 Downloader，ThreadLocal 传不过去——那两步唯一稳定的身份是**那个 URL 键文件路径**，所以改用以它为键的映射表（`ServerPackShortcut.SUBSTITUTES`）。表里的记录由 `setServerPack` 消费掉；异常路径下积到 32 条会整体清空，代价只是那些连接退化成正常下载。
 

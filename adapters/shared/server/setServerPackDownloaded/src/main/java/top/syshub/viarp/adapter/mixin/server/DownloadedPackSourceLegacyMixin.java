@@ -4,11 +4,13 @@ import java.io.File;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
-import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import net.minecraft.client.resources.DownloadedPackSource;
@@ -41,7 +43,9 @@ public class DownloadedPackSourceLegacyMixin {
         return ViaRpHooks.serverPack(file);
     }
 
-    @Redirect(
+    // 不用 @Redirect：Mixin 0.8.7 起 @Redirect.at 是数组，而 MixinExtras 0.5.3 的
+    // FactoryRedirectWrapper 仍按单个注解值强转，会让整个 mixin 转换崩溃（Loader 0.18.5）。
+    @WrapOperation(
             method = "downloadAndSelectResourcePack",
             at = @At(
                     value = "INVOKE",
@@ -49,15 +53,15 @@ public class DownloadedPackSourceLegacyMixin {
                             + "Ljava/util/regex/Matcher;"
             )
     )
-    private Matcher viarp$noteServerPackHash(Pattern pattern, CharSequence hash) {
+    private Matcher viarp$noteServerPackHash(Pattern pattern, CharSequence hash, Operation<Matcher> original) {
         return ViaRpHooks.noteServerPackHash(pattern, hash);
     }
 
-    @Redirect(
+    @WrapOperation(
             method = "downloadAndSelectResourcePack",
             at = @At(value = "INVOKE", target = "Ljava/io/File;exists()Z")
     )
-    private boolean viarp$skipDownloadIfConverted(File file) {
+    private boolean viarp$skipDownloadIfConverted(File file, Operation<Boolean> original) {
         return ViaRpHooks.serverPackExists(file);
     }
 
