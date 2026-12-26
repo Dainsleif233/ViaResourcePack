@@ -1,27 +1,18 @@
 # ViaResourcePack
 
-[English](README.en.md) | [中文](README.md)
+[中文](README.md)
 
-A Fabric client mod that lets Minecraft load resource packs made for earlier versions. Supports **1.14.4–26.4.1**.
-
-## Compatibility
-
-- **Resource-pack loading mods** (such as PackForge): compatibility with individual mods has not been verified.
-- **Data packs**: not supported.
-- **Built-in packs** (vanilla, Programmer Art, High Contrast): not modified.
+A Fabric client mod/tool that lets Minecraft load resource packs made for earlier versions.
 
 ## Known limitations
 
-Only assets with known equivalents can be migrated automatically. Unmapped cells in old texture atlases, removed resources, and some custom models, shaders, or other mod-specific formats may need manual changes. The game log reports detected issues and points to the cache entry’s `warnings.txt` report. The report remains available when the cached pack is reused.
+Only content with a clear equivalent can be migrated automatically. Unmapped cells in old texture atlases, removed resources, and some custom models, shaders, and other mod formats may need manual adjustments.  
+The log reports issues that were found but not handled, and points to the location of `warnings.txt` in the cache entry; this report can still be viewed when the cached pack is reused.
 
-### How can I check the result?
+## CLI
 
-Open the game’s `logs/latest.log`:
+Run as a CLI tool. See [docs/CLI.md](docs/CLI.md).
 
-- `Upgraded … -> …`: a converted copy was saved to the cache. If only some assets look wrong, check `warnings.txt` in the same cache entry. The absence of a report does not guarantee that every asset works.
-- `Not upgrading`: there is no supported upgrade path. For example, to use a format 104 pack, choose a compatible client or download an older release of the pack rather than trying to downgrade it to 26.4.1.
-- `Failed to convert …; loading it unchanged`: the pack was not converted. Minecraft will try to load it as-is; the log includes the reason.
+## API
 
-## License
-
-GPL-3.0-or-later. See [LICENSE](LICENSE).
+Provides a callable API. See [docs/API.md](docs/API.md).
