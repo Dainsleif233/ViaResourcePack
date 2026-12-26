@@ -1,7 +1,7 @@
 # 内置迁移的缺口清单：B 类排除项与 C 类静默失效
 
-本文是工作清单，不是实现承诺。口径与 [资源包格式变更史](resource-pack-versions/README.md) 一致：资源包格式已到 **104.0**（26.4-pre-1），
-但模组的支持上限是 **97.1**（`PackFormatHistory.LAST_CLIENT_TARGET`），可达节点共 104 个；98.0–104.0 这 9 个节点已登记却不可达，单列一节说明。
+本文是工作清单，不是实现承诺。口径与 [资源包格式变更史](resource-pack-versions/README.md) 一致：资源包格式已到 **104.0**（26.4 / 26.4.1），
+模组的支持上限是 **104.0**（`PackFormatHistory.LAST_CLIENT_TARGET`）；98.0–104.0 这 9 个节点曾在 2.0 开发期不可达，现已支持，单列一节记录。
 节点是否已有分支以 `ClassicPackUpgrades` / `IntermediatePackUpgrades` / `ModernPackUpgrades` 的实际 `case` 与条件为准。
 
 - **B 类**：已确认「不能靠机械改名搬过去」的类别——着色器 ABI、硬编码渲染器、字体内核、渲染通道归属。旧包能加载，但覆盖不再生效或语义已变。
@@ -155,11 +155,13 @@
 
 ---
 
-## 不可达格式：98.0 – 104.0（26.4 开发期）
+## 曾在 2.0 开发期不可达的格式：98.0 – 104.0（26.4 / 26.4.1，现已支持）
 
-当前最高资源包格式是 **104.0**（26.4-pre-1），但模组的上限写死在 `PackFormatHistory.java:15`：`static final PackFormat LAST_CLIENT_TARGET = PackFormat.of(97, 1);`，
-`ResourcePackUpgrader.canUpgrade` 与 `PackFormatHistory.route` 都以它为止点。于是 98.0 之后的 9 个节点虽已登记在 `FORMATS`（:40-41 的 `98 99 100 100.1 100.2 101 102 103 104`）却不可达：
-在 26.4 客户端上，模组会对任何旧包直接走「不转换」分支——用户看到的是「包没升级」，而不是报错。
+> 历史记录：2.0 发布时模组的上限写死在 `PackFormatHistory.java:15`：`static final PackFormat LAST_CLIENT_TARGET = PackFormat.of(97, 1);`，
+> `ResourcePackUpgrader.canUpgrade` 与 `PackFormatHistory.route` 都以它为止点。当时 98.0 之后的 9 个节点虽已登记在 `FORMATS`（`98 99 100 100.1 100.2 101 102 103 104`）却不可达：
+> 在 26.4 客户端上，模组会对任何旧包直接走「不转换」分支——用户看到的是「包没升级」，而不是报错。
+>
+> 现状：`96e3d02` 已适配 26.4 并把 `LAST_CLIENT_TARGET` 提升到 `PackFormat.of(104, 0)`；26.4.1 的资源包格式同为 104.0，模组支持到 26.4.1。下表记录各节点的变更与实现状态。
 
 | 格式号 | 首发版本 | 变更 | 对迁移的意义 |
 | --- | --- | --- | --- |
@@ -174,7 +176,7 @@
 | 104.0 | 26.4-snapshot-9 → 26.4-pre-1 | `terrain.vsh` 的烘焙四边形索引改读第二个纹素（`packedData2.y`）；`terrain.fsh` 的云雾 sampler 与采样包进 `#ifdef CLOUDS_IN_FOG`；`menu.custom_options*`、`menu.custom_screen_info*` 本地化键不再允许被资源包替换；新增 `recipe_book/slot_highlight_{back,front}.png`、2 个 `.mcmeta` 与 32 个语言键 | 已实现（104.0 分支 → `Shader104Upgrades` 改写 terrain 两段、`Lang104Upgrades` 删除受保护语言键并汇总告警；单测 `ModernFormat104UpgradeTest`）；其余属「增」或画布不变的美术更新。详见 [format-103.0-to-104.0](../diff/format-103.0-to-104.0/README.md) |
 
 结论：这 9 个节点里只有 100.1 / 100.2 是纯格式号或无资源包可见变更，其余全是着色器侧改动或资源改名。
-**要么把客户端支持面推到 26.4 并按 103.0 重做顶点接口，要么就维持 97.1 上限并在日志里明确「本客户端格式超出模组支持面，不做转换」。**
+**当时的取舍是：要么把客户端支持面推到 26.4 并按 103.0 重做顶点接口，要么就维持 97.1 上限并在日志里明确「本客户端格式超出模组支持面，不做转换」。现已选择前者：支持面已到 26.4 / 26.4.1（104.0），103.0 的顶点接口由 `Shader103Upgrades` 迁移。**
 
 ---
 

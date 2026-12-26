@@ -126,7 +126,7 @@ public final class GuiAtlasUpgrade {
      * splitDespiteSidecar = true 时忽略源图边车照常切图，由调用方在切图后处置该文件。
      *
      * <p>产出的精灵按图集精灵读取，而图集精灵不消费边车里的 {@code animation} 与 {@code blur}/{@code clamp}：
-     * 1.20.3 的 SpriteContents 完全不引用 TextureMetadataSection，26.4 也只取 {@code mipmap_strategy} 与
+     * 1.20.3 的 SpriteContents 完全不引用 TextureMetadataSection，26.4.1 也只取 {@code mipmap_strategy} 与
      * {@code alpha_cutoff_bias}。也就是说这些字段本来就没法下发到独立精灵，为此拒绝整张切图只会让作者的
      * 自定义图标全部回退原版。普通贴图（如 24w11a 的 map_icons.png，走 RenderType.text → SimpleTexture）
      * 也只认 texture 段，animation 一直是死字段。

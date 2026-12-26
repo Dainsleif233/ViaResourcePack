@@ -98,9 +98,10 @@ reloadHook = "options"
 
 # 26.4 把 PackDetector.detectPackResources 收窄成单参 (Path) -> T，
 # 本地拦截点必须换成新的 hook；服务器与菜单重载接点不变。
+# 26.4.1 是 26.4 的修复版：资源包格式仍为 104.0，三个拦截点类未变化，沿用本族。
 [[mc]]
 version = "26.4"
-covers = "26.4"
+covers = "26.4 - 26.4.1"
 obfuscated = false
 java = 25
 localHook = "packDetectorSinglePath"

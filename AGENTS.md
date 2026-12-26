@@ -6,7 +6,7 @@
 ## 项目是什么
 
 Fabric 客户端模组：只把符合条件的旧资源包升级到当前客户端格式。
-支持 **MC 1.14.4 – 26.4**，单个 universal jar 通用，**不依赖 Fabric API**（只用
+支持 **MC 1.14.4 – 26.4.1**，单个 universal jar 通用，**不依赖 Fabric API**（只用
 fabric-loader + minecraft + mixin）。
 
 **核心设计目的**：**让能在旧版运行的资源包正常运行在新版**。
@@ -42,7 +42,7 @@ fabric-loader + minecraft + mixin）。
 ## 仓库结构
 
 ```
-src/main/java/top/syshub/viarp/   core：跨 8 个版本族共用的 Java 8 字节码（不引 net.minecraft）
+src/main/java/top/syshub/viarp/   core：跨 9 个版本族共用的 Java 8 字节码（不引 net.minecraft）
   cache/   内容缓存（ConversionCache、CacheEntryMeta）
   convert/ 调度（ConversionService）、PackFormatHistory 与公共底座（UpgradeWorkspace/UpgradePng/MigrationTables）
            及 PackPlaceholder 占位包、ServerPackShortcut 服务器包去重；子包 legacy/、classic/、intermediate/、modern/ 存放各代迁移规则
