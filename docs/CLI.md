@@ -4,12 +4,12 @@
 的公开 API（`implementation(project(":api"))`），不直接接触 Fabric 或 Minecraft。它与 `:core`、
 `:api` 一样产出 Java 8 字节码，主代码只依赖 JDK。
 
-产物 `cli/build/libs/ViaResourcePack-cli-<version>.jar` 是独立可执行的 fat jar：内含 `:api` 与 `:core`
+产物 `cli/build/libs/ViaResourcePack-cli.jar` 是独立可执行的 fat jar：内含 `:api` 与 `:core`
 的类及迁移表，清单声明 `Main-Class: top.syshub.viarp.cli.Main` 与 `Implementation-Version`。
 
 ```bash
-java -jar cli/build/libs/ViaResourcePack-cli-2.4.0.jar version
-# ViaResourcePack 2.4.0
+java -jar cli/build/libs/ViaResourcePack-cli.jar version
+# ViaResourcePack <version>
 ```
 
 也可以用 Gradle 直接运行：
@@ -164,8 +164,8 @@ JSON 里 `latest` 与 `targets` 的每一项都是格式字符串，不是数字
 Usage: viarp version [--json]
 ```
 
-文本输出 `ViaResourcePack <version>`（如 `ViaResourcePack 2.4.0`）；`--json` 输出
-`{"version":"2.4.0"}`。版本号来自运行 JAR 清单的 `Implementation-Version`；清单缺失时打印
+文本输出 `ViaResourcePack <version>`；`--json` 输出
+`{"version":"<version>"}`。版本号来自运行 JAR 清单的 `Implementation-Version`；清单缺失时打印
 `ViaResourcePack unknown`。顶层 `-V` / `--version` 等价于 `viarp version`（文本输出）。
 
 ## 输出与错误约定
@@ -220,7 +220,7 @@ Run 'viarp help' for usage.
 - `cli/build.gradle.kts` 使用 Gradle `application` 插件：`mainClass = top.syshub.viarp.cli.Main`，应用名
   `viarp`，版本号取 `gradle.properties` 的 `version`。
 - `tasks.jar` 把 `runtimeClasspath`（仅 `:api` 及其传递依赖 `:core`）并入
-  `cli/build/libs/ViaResourcePack-cli-<version>.jar`，排除依赖的 `META-INF/MANIFEST.MF`，重复条目
+  `cli/build/libs/ViaResourcePack-cli.jar`，排除依赖的 `META-INF/MANIFEST.MF`，重复条目
   取先出现者。纯 API 与核心仍可各自单独构建，不反向包含 CLI。
 - 主代码编译为 Java 8 字节码（`-source 8 -target 8`）；测试在开发机上用 Java 17 编译运行。
 - 根 `settings.gradle.kts` include 了 `cli`；根 `tasks.test` 依赖 `:cli:test`，根 `tasks.build` 依赖
