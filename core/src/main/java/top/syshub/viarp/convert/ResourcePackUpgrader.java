@@ -19,17 +19,17 @@ import top.syshub.viarp.pack.PackFormat;
 import top.syshub.viarp.pack.PackMetadata;
 
 /** 升级内部工作树：固定原版源格式视图，逐节点迁移，最后才发布新的格式声明。 */
-final class ResourcePackUpgrader {
+public final class ResourcePackUpgrader {
 
     private ResourcePackUpgrader() {
     }
 
-    static boolean canUpgrade(PackFormat from, PackFormat target) {
+    public static boolean canUpgrade(PackFormat from, PackFormat target) {
         return PackFormatHistory.knows(from) && PackFormatHistory.knows(target)
                 && from.compareTo(target) < 0 && target.compareTo(PackFormatHistory.LAST_CLIENT_TARGET) <= 0;
     }
 
-    static List<String> upgrade(Path workDir, PackInput source, PackFormat target, boolean verbose) throws IOException {
+    public static List<String> upgrade(Path workDir, PackInput source, PackFormat target, boolean verbose) throws IOException {
         PackFormat from = source.format();
         if (!source.canUpgradeTo(target) || !canUpgrade(from, target)) {
             throw new IOException("No upward route from " + from + " to " + target);

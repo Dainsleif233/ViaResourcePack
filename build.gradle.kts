@@ -48,6 +48,7 @@ tasks.test {
         events("passed", "failed", "skipped")
     }
     dependsOn(":core:test")
+    dependsOn(":api:test")
 }
 
 tasks.processResources {
@@ -342,20 +343,25 @@ val verifyUniversalJar = tasks.register("verifyUniversalJar") {
 }
 
 /**
- * 扫描 :core 编译产物的常量池，禁止出现 Minecraft 或 Fabric 引用。
+ * 扫描 :core 与 :api 编译产物的常量池，禁止出现 Minecraft 或 Fabric 引用。
  *
- * core 是独立的纯 Java 转换引擎，不属于任何游戏版本；一旦引用了
- * `net/minecraft/`、`com/mojang/` 或 `net/fabricmc/`，它就不能再脱离游戏运行。
+ * 两者都是独立的纯 Java 组件，不属于任何游戏版本；一旦引用了
+ * `net/minecraft/`、`com/mojang/` 或 `net/fabricmc/`，它们就不能再脱离游戏运行。
  */
 val checkArchitecture = tasks.register("checkArchitecture") {
     group = "verification"
-    description = "Scan pure core classes for forbidden Minecraft or Fabric references"
-    dependsOn(":core:compileJava")
+    description = "Scan pure core and API classes for forbidden Minecraft or Fabric references"
+    dependsOn(":core:compileJava", ":api:compileJava")
 
     doLast {
-        val classesDir = project(":core").layout.buildDirectory.dir("classes/java/main").get().asFile
-        require(classesDir.isDirectory) {
-            "Compiled core classes not found: ${classesDir.absolutePath}. Run `:core:compileJava` first."
+        val classesDirs = listOf(
+            project(":core").layout.buildDirectory.dir("classes/java/main").get().asFile,
+            project(":api").layout.buildDirectory.dir("classes/java/main").get().asFile
+        )
+        classesDirs.forEach { classesDir ->
+            require(classesDir.isDirectory) {
+                "Compiled classes not found: ${classesDir.absolutePath}. Run `:core:compileJava` and `:api:compileJava` first."
+            }
         }
 
         val forbidden = listOf("net/minecraft/", "com/mojang/", "net/fabricmc/")
@@ -367,17 +373,19 @@ val checkArchitecture = tasks.register("checkArchitecture") {
 
         val violations = mutableListOf<String>()
         var scanned = 0
-        Files.walk(classesDir.toPath()).use { stream ->
-            stream.filter { it.toString().endsWith(".class") }.forEach { file ->
-                scanned++
-                val relative = classesDir.toPath().relativize(file).toString()
-                scan(Files.readAllBytes(file)).forEach { violations += "$relative references $it" }
+        classesDirs.forEach { classesDir ->
+            Files.walk(classesDir.toPath()).use { stream ->
+                stream.filter { it.toString().endsWith(".class") }.forEach { file ->
+                    scanned++
+                    val relative = classesDir.toPath().relativize(file).toString()
+                    scan(Files.readAllBytes(file)).forEach { violations += "$relative references $it" }
+                }
             }
         }
 
         logger.lifecycle("checkArchitecture: scanned $scanned class files")
         require(violations.isEmpty()) {
-            "checkArchitecture FAILED — core must stay platform independent:\n" +
+            "checkArchitecture FAILED — core and api must stay platform independent:\n" +
                 violations.joinToString("\n") { "  $it" }
         }
         logger.lifecycle("checkArchitecture: PASSED")
@@ -450,6 +458,7 @@ val validateAdapterMatrix = tasks.register("validateAdapterMatrix") {
 
 tasks.build {
     dependsOn(":core:build")
+    dependsOn(":api:build")
     dependsOn(universal)
     dependsOn(verifyUniversalJar)
     dependsOn(checkArchitecture)

@@ -21,7 +21,7 @@ import top.syshub.viarp.pack.PackFormat;
 import top.syshub.viarp.pack.PackMetadata;
 
 /** 只用根元数据或可验证的旧纹理布局识别源；不以文件名或 Minecraft 版本猜测。 */
-final class PackInput {
+public final class PackInput {
 
     private static final String METADATA = "pack.mcmeta";
     private static final int METADATA_LIMIT = 1024 * 1024;
@@ -36,23 +36,23 @@ final class PackInput {
         this.format = format;
     }
 
-    static PackInput inspect(Path source, boolean zip) throws IOException {
+    public static PackInput inspect(Path source, boolean zip) throws IOException {
         return zip ? readZip(source) : readDirectory(source);
     }
 
-    PackMetadata metadata() {
+    public PackMetadata metadata() {
         return metadata;
     }
 
-    PackFormat format() {
+    public PackFormat format() {
         return format;
     }
 
-    boolean isLegacyTexturePack() {
+    public boolean isLegacyTexturePack() {
         return metadata == null && format.isKnown();
     }
 
-    boolean canUpgradeTo(PackFormat target) {
+    public boolean canUpgradeTo(PackFormat target) {
         if (metadata == null) {
             return format.isKnown() && format.compareTo(target) < 0;
         }

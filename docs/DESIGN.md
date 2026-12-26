@@ -208,7 +208,12 @@ mixin 源码不放在各适配器目录下，而是集中在 `adapters/shared/{c
 3. 逐个经过目标节点：旧纹理、经典、过渡、现代规则分别处理已验证的改名、JSON 或图像变换。93.0 着色器边界只在源为 88.0 至 93.0 之前且最终目标为 97.1 时，迁移满足已核验旧原版 ABI 的 `assets/minecraft/shaders/core/item.vsh`；配套资源、过滤器或语法无法闭合时保留原文件并诊断，不对任意 GLSL 全局替换。没有迁移规则的节点不修改素材。无法确认对应关系的素材尽量保留并报告已检测到的问题。待改写 JSON 必须可严格解码为 UTF-8、键不重复且在读取预算内；保留无关数值的十进制精度，格式号须为确切的非负整数。切图 PNG 统一检查源文件长度、块结构和尺寸预算。不满足时保留原文件。根格式声明有歧义时整包交还原版。
 4. 最后写入目标声明：旧格式用 `pack_format`，现代格式用精确的 `min_format`、`max_format` 数组。工作树失败不发布产物，回退原路径。
 
-### 3.3 研究索引
+### 3.3 纯转换 API
+
+- 独立 Gradle 子项目 `:api`（`api/`，通过 `api(project(":core"))` 依赖 `:core`）的 `top.syshub.viarp.api.ViaResourcePack` 提供不依赖 Fabric/Minecraft 的纯 Java 入口：`inspect(Path[, PackFormat])` 识别源包，`convert(UpgradeRequest)` 在临时工作树中复制、逐节点迁移并把产物写到调用方指定的输出路径。不访问游戏目录、配置或缓存，源包只读。目标格式默认 `latestTarget()`，输出形态默认跟随输入，默认不覆盖已有输出；错误通过 `UpgradeException.code()` 分类。
+- 用法、类型与错误分类见 [API.md](API.md)。
+
+### 3.4 研究索引
 
 - **早期纹理与路径**：[旧纹理](research/legacy-texture-packs.md)、[旧图集共享坐标](research/legacy-atlas-expansion.md)、[跨版重绘格](research/legacy-atlas-semantic.md)、[经典格式](research/classic-pack-formats.md)、[早期纹理名](research/early-texture-names.md)、[格式 4 路径](research/atlas-format-4-paths.md)、[经典 PNG 路径](research/early-png-paths.md)。
 - **经典素材**：[实体纹理](research/classic-entity-textures.md)、[声音](research/classic-sounds.md)、[语言键](research/flatten-language.md)、[方块状态](research/classic-blockstates.md)、[方块模型](research/classic-model-overrides.md)、[绘画](research/classic-paintings.md)、[Unicode 字体](research/classic-unicode-fonts.md)、[经典 GUI 图集](research/classic-gui-sheets.md)、[经典控件](research/classic-widget-details.md)。
@@ -236,17 +241,17 @@ ZIP 产物按路径排序且时间戳固定；目录仍输出为目录。
 
 ## 5. 构建
 
-- 工程拆成两个 Gradle 项目：`:core`（`core/`）是纯 Java 转换引擎，只依赖 JDK，不引用 Fabric 或 Minecraft；根项目是 Fabric 模组外壳（`ViaRpClient`、`ViaRpPaths`、配置、缓存、游戏内调度），通过 `implementation(project(":core"))` 使用转换引擎，并聚合 9 个适配器子项目。
+- 工程拆成三个 Gradle 项目：`:core`（`core/`）是纯 Java 转换引擎，只依赖 JDK，不引用 Fabric 或 Minecraft；`:api`（`api/`）是纯 Java 公开 API 薄层，通过 `api(project(":core"))` 依赖 core，只负责识别、请求参数、临时工作树与发布；根项目是 Fabric 模组外壳（`ViaRpClient`、`ViaRpPaths`、配置、缓存、游戏内调度），通过 `implementation(project(":core"))` 使用转换引擎，并聚合 9 个适配器子项目。
 - Gradle wrapper 9.9.3、Loom 1.19.7；Maven 与游戏资源镜像由构建配置管理。
 - **用 JDK 25 构建，core 产出 Java 8 字节码**：用 `-source 8 -target 8`（major 52），不将整项目设成 `--release 8`。适配器编译时需要读取各版本的原版类型，包括新版本的 record；运行期仍以各客户端的 Java 要求为准。
 - 各适配器的 Java 目标和 Mixin `compatibilityLevel` 由矩阵生成。每族的运行门槛见 §2；core 的字节码版本不替代适配器与游戏的最低 JRE 要求。
 - 版本矩阵单一数据源 `gradle/adapters.toml`，由 `settings.gradle.kts`（它自己那几行小解析器）与 buildSrc 的 `viarp.mc.adapter` 插件共同消费。
 - 各适配器的 `fabric.mod.json` 与 mixin 配置由 `generateAdapterResources` 从矩阵生成，不入库——九份手写副本只会互相漂移。
 - 校验任务：
-  - `checkArchitecture`：扫描 `:core` 的 class 常量池（`core/build/classes/java/main`），禁止出现 `net/minecraft/`、`com/mojang/` 与 `net/fabricmc/`。
+  - `checkArchitecture`：扫描 `:core` 与 `:api` 的 class 常量池（`core/build/classes/java/main`、`api/build/classes/java/main`），禁止出现 `net/minecraft/`、`com/mojang/` 与 `net/fabricmc/`。
   - `validateAdapterMatrix`：矩阵 ↔ 磁盘目录一致性 + 模拟 Loader 选择。
   - `verifyUniversalJar`：嵌套 jar 数量、`depends` 完整性、每个适配器恰好声明矩阵对应的 3 个 mixin 且对应 class 存在，并排除旧转换库及其打包依赖。`build` 同时安排 `universal` 和此校验；单独调用时只检查当前产物，不重新打包。
-- `universal`：`:core` 的纯转换类与迁移表 + 根项目 Fabric 整合 + 9 个嵌套适配器 → `build/libs/ViaResourcePack-<version>.jar`。纯转换核心自身的产物是 `core/build/libs/ViaResourcePack-core-<version>.jar`（`./gradlew :core:jar` 可单独构建，`./gradlew :core:test` 可单独测试，不需要 Fabric/Minecraft）。
+- `universal`：`:core` 的纯转换类与迁移表 + 根项目 Fabric 整合 + 9 个嵌套适配器 → `build/libs/ViaResourcePack-<version>.jar`。纯转换核心自身的产物是 `core/build/libs/ViaResourcePack-core-<version>.jar`（`./gradlew :core:jar` 可单独构建，`./gradlew :core:test` 可单独测试，不需要 Fabric/Minecraft）；公开 API 的产物是 `api/build/libs/ViaResourcePack-api-<version>.jar`（`./gradlew :api:jar`，`./gradlew :api:test`）。
 
 转换与缓存不依赖 Fabric API：只用 fabric-loader（`FabricLoader.getGameDir()` + `ClientModInitializer`）、minecraft 与 mixin。中英旧包提示是随 JAR 分发的语言资源；安装与客户端匹配的 Fabric API 资源加载模块时才进入原版语言栈，只有 Loader 时继续显示原版文字。
 

@@ -2,6 +2,7 @@
 .gradle/
 /build/
 core/build/
+api/build/
 adapters/**/build/
 buildSrc/build/
 buildSrc/.gradle/

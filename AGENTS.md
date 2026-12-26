@@ -7,8 +7,8 @@
 
 Fabric 客户端模组：只把符合条件的旧资源包升级到当前客户端格式。
 支持 **MC 1.14.4 – 26.4.1**，单个 universal jar 通用，**不依赖 Fabric API**（只用
-fabric-loader + minecraft + mixin）。纯转换引擎位于独立 Gradle 子项目 `:core`，
-根项目只保留 Fabric 引导、游戏内运行期整合与 universal 打包。
+fabric-loader + minecraft + mixin）。纯转换引擎位于独立 Gradle 子项目 `:core`，公开转换 API 位于
+独立 Gradle 子项目 `:api`（依赖 `:core`），根项目只保留 Fabric 引导、游戏内运行期整合与 universal 打包。
 
 **核心设计目的**：**让能在旧版运行的资源包正常运行在新版**。
 资源包之所以需要升级，是因为它是为某个历史旧版本合法设计的。模组的一切迁移机制、路径映射、贴图切片与数据转换，其唯一目的都是让旧版合法资源包在新版客户端上达到等价、正确的视觉与功能呈现。任何关于兼容边界、规则或红线的判定，都必须建立在服务于这一根本目的的基础上，绝不能脱离实际使用场景、本末倒置。
@@ -19,7 +19,7 @@ fabric-loader + minecraft + mixin）。纯转换引擎位于独立 Gradle 子项
 
 - 始终使用仓库自带的 Gradle wrapper（下文命令以 `./gradlew` 表示；Windows 下是
   `.\gradlew.bat`），不要依赖机器上全局安装的 gradle。
-- **需要 JDK 25**：构建脚本在 core 上用 `-source 8 -target 8`（而不是
+- **需要 JDK 25**：构建脚本在 core 与 api 上用 `-source 8 -target 8`（而不是
   `--release 8`）产出 Java 8 字节码，见红线 2。让 Gradle 运行在 JDK 25 上即可，具体
   JDK 安装位置由各开发环境自行配置。
 - Gradle wrapper 与 Loom 版本（`loomVersion`）、依赖/游戏资源的镜像（maven、assets、
@@ -30,15 +30,16 @@ fabric-loader + minecraft + mixin）。纯转换引擎位于独立 Gradle 子项
 
 | 命令                              | 作用                                                                                |
 |-----------------------------------|-------------------------------------------------------------------------------------|
-| `./gradlew build`                 | core + 全部适配器 + universal jar                                          |
+| `./gradlew build`                 | core + api + 全部适配器 + universal jar                                          |
 | `./gradlew universal`             | 只打包 universal jar                                                                |
 | `./gradlew universal verifyUniversalJar` | 重新打包再校验 9 个嵌套 JAR、清单及每族 3 个 mixin（单独验包不重建） |
-| `./gradlew checkArchitecture`     | 扫描 `:core` 常量池，禁止 `net/minecraft/`、`com/mojang/`、`net/fabricmc/` 引用             |
+| `./gradlew checkArchitecture`     | 扫描 `:core` 与 `:api` 常量池，禁止 `net/minecraft/`、`com/mojang/`、`net/fabricmc/` 引用             |
 | `./gradlew validateAdapterMatrix` | `adapters.toml` ↔ 磁盘一致性 + 模拟 Loader 选适配器                                 |
-| `./gradlew test`                 | 根项目（Fabric 整合）与 `:core` 全部单元测试 |
+| `./gradlew test`                 | 根项目（Fabric 整合）、`:core` 与 `:api` 全部单元测试 |
 
 产物：`build/libs/ViaResourcePack-<version>.jar`（交付物，core + 模组整合 + 9 个嵌套 jar）、
-`core/build/libs/ViaResourcePack-core-<version>.jar`（纯转换核心，不依赖 Fabric/Minecraft）与
+`core/build/libs/ViaResourcePack-core-<version>.jar`（纯转换核心，不依赖 Fabric/Minecraft）、
+`api/build/libs/ViaResourcePack-api-<version>.jar`（纯 Java 公开 API，依赖 core）与
 `build/libs/ViaResourcePack-mod-<version>.jar`（根项目的中间产物，打包 universal 时并入 core）。
 
 ## 仓库结构
@@ -52,6 +53,8 @@ core/src/main/java/top/syshub/viarp/  独立纯 Java 转换核心（Java 8 字�
   json/    自带 JSON 读写（core 不用 gson，避免 2.8.0–2.14.0 的 API 差异）
   pack/    PackFormat、PackFormatRange、pack.mcmeta 解析（PackMetadata）
 core/src/main/resources/viarp/migrations/  纯转换核心读取的迁移映射表（TSV/TXT）
+api/src/main/java/top/syshub/viarp/api/  公开纯转换 API（Java 8 字节码，仅依赖 :core + JDK）
+  ViaResourcePack.java  稳定入口；请求、结果、识别结果与错误分类
 src/main/java/top/syshub/viarp/  Fabric 模组外壳与运行期整合
   ViaRpClient.java  ClientModInitializer 入口；ViaRpPaths/ViaRpConfig/ViaRpVersion 为运行期环境
   cache/   内容缓存（ConversionCache、CacheEntryMeta、CacheKey）
@@ -74,11 +77,12 @@ refer/             gitignore 的参考资料（原版资源包加载调用链）
 
 ## 不可破坏的约束（红线）
 
-1. **`core/`（`:core`）保持纯 Java，不引用 Fabric 或 Minecraft**：禁止 `net/minecraft/`、
-   `com/mojang/`、`net/fabricmc/`（`checkArchitecture` 扫描 `:core` 常量池强制）。根项目
+1. **`core/`（`:core`）与 `api/`（`:api`）保持纯 Java，不引用 Fabric 或 Minecraft**：禁止 `net/minecraft/`、
+   `com/mojang/`、`net/fabricmc/`（`checkArchitecture` 扫描 `:core` 与 `:api` 常量池强制）。根项目
    `src/main/java/` 才是 Fabric 模组外壳，目前只有 `ViaRpClient`（`ClientModInitializer`）与
-   `ViaRpPaths`（`FabricLoader.getGameDir()`）等运行期整合类接触 Fabric；纯转换逻辑只能放进 `:core`。
-2. **core 必须产出 Java 8 字节码**：用 `-source 8 -target 8`，**不是** `--release 8`
+   `ViaRpPaths`（`FabricLoader.getGameDir()`）等运行期整合类接触 Fabric；纯转换逻辑只能放进 `:core`，
+   对外稳定入口放在 `:api`。
+2. **core 与 api 必须产出 Java 8 字节码**：用 `-source 8 -target 8`，**不是** `--release 8`
    （后者限制平台 API，引用 MC 里的 record 时会报「找不到 java.lang.Record」）。
    写法上也保持 Java 8：不用 `var`、文本块、switch 表达式等新语法。
 3. **保持原版读取器**：发现与下载 hook 只替换 File/Path/List<IdAndPath>，不包装
@@ -102,7 +106,7 @@ refer/             gitignore 的参考资料（原版资源包加载调用链）
 10. **缓存与临时目录**：默认 `cache/`、`work/`、`stubs/` 都在 `resourcepacks/.viaresourcepack/`，
     不写根 `pack.mcmeta`；`config/viaresourcepack/` 只写配置。临时目录只在 `ViaRpPaths.prepare()` 清理一次，
     运行期不清，保护原版仍持有的占位包。
-11. **不引入新依赖**：`:core` 只用 JDK（主代码无任何外部依赖）；适配器编译期可见根项目与 `:core`，运行期只依赖
+11. **不引入新依赖**：`:core` 与 `:api` 只用 JDK（主代码无任何外部依赖）；适配器编译期可见根项目与 `:core`，运行期只依赖
     fabric-loader / minecraft / mixin / mixinextras。不要给 core 加 slf4j 等硬依赖
     （1.14.4–1.16.5 运行时没有 slf4j-api，`ViaRpLog` 是反射门面）。
 12. **只迁移旧包既有内容的定义变更，不管新版本新加内容**：迁移的职责严格限定为「旧资源包中已存在的内容，在新版本中的定义方式（路径、字段、Schema、贴图组织）发生变化时的等价适配」；新版本新增的特性、方块、物品、实体贴图、GUI 槽位或分段效果一律不猜测、不补齐、不伪造，交由游戏原版默认资源兜底。**判定基准始终以源版本的合法设计为准**：若某项内容在源版本规范中合法存在，新版本改变了其组织形式或尺寸规范（例如从大图切片、从旧版粗切 Sprite 到新版精切/自适应 Sprite），必须予以完整迁移适配，确保旧包在新版正常呈现。
@@ -143,6 +147,7 @@ refer/             gitignore 的参考资料（原版资源包加载调用链）
 ### 加单元测试
 - 纯转换核心测试在 `core/src/test/java/top/syshub/viarp/`（JUnit Jupiter + AssertJ），覆盖
   `PackMetadata`、各代迁移规则与 `UpgradeWorkspace` 等，不依赖 Fabric/Minecraft。
+- 公开 API 测试在 `api/src/test/java/top/syshub/viarp/api/`，覆盖识别、默认值、容器形态、覆盖策略与错误分类。
 - Fabric 整合测试在 `src/test/java/top/syshub/viarp/`（配置、版本、缓存、选包、服务器包去重）。
 - 注意 `ViaRpPaths.get()` 会调 `FabricLoader.getInstance()`，单测里不要触发它；
    设计上与路径有关的逻辑尽量做成可注入（如把 Path 传进构造函数）。
