@@ -8,8 +8,8 @@
 的类及迁移表，清单声明 `Main-Class: top.syshub.viarp.cli.Main` 与 `Implementation-Version`。
 
 ```bash
-java -jar cli/build/libs/ViaResourcePack-cli-2.3.0.jar version
-# ViaResourcePack 2.3.0
+java -jar cli/build/libs/ViaResourcePack-cli-2.4.0.jar version
+# ViaResourcePack 2.4.0
 ```
 
 也可以用 Gradle 直接运行：
@@ -164,8 +164,8 @@ JSON 里 `latest` 与 `targets` 的每一项都是格式字符串，不是数字
 Usage: viarp version [--json]
 ```
 
-文本输出 `ViaResourcePack <version>`（如 `ViaResourcePack 2.3.0`）；`--json` 输出
-`{"version":"2.3.0"}`。版本号来自运行 JAR 清单的 `Implementation-Version`；清单缺失时打印
+文本输出 `ViaResourcePack <version>`（如 `ViaResourcePack 2.4.0`）；`--json` 输出
+`{"version":"2.4.0"}`。版本号来自运行 JAR 清单的 `Implementation-Version`；清单缺失时打印
 `ViaResourcePack unknown`。顶层 `-V` / `--version` 等价于 `viarp version`（文本输出）。
 
 ## 输出与错误约定
