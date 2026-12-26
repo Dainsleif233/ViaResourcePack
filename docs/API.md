@@ -5,6 +5,8 @@
 `api/build/libs/ViaResourcePack-api-<version>.jar`；以普通 JAR 方式独立运行时，类路径需要同时包含
 它依赖的 `core/build/libs/ViaResourcePack-core-<version>.jar`。
 
+命令行工具 `:cli`（`cli/`）只通过本 API 工作，用法与输出约定见 [CLI.md](CLI.md)。
+
 它只读写调用方指定的源路径与输出路径：不访问游戏目录，不读写配置，不使用或生成转换缓存，
 不查询当前安装的 Minecraft 版本。转换在系统临时目录中的私有工作树完成，完成后清理临时目录；
 源资源包始终只读。

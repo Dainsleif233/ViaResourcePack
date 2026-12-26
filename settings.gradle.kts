@@ -13,9 +13,10 @@ pluginManagement {
 }
 
 rootProject.name = "ViaResourcePack"
-// 纯转换核心（不依赖 Fabric/Minecraft）与公开 API 都是独立 Gradle 子项目，根项目只负责模组整合与打包。
+// 纯转换核心（不依赖 Fabric/Minecraft）、公开 API 与命令行工具都是独立 Gradle 子项目，根项目只负责模组整合与打包。
 include("core")
 include("api")
+include("cli")
 
 // 适配器子项目来自 gradle/adapters.toml —— 版本矩阵的单一数据源。
 // settings 脚本在 buildSrc 编译之前运行，所以这里用几行代码重读它需要的

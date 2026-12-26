@@ -213,7 +213,12 @@ mixin 源码不放在各适配器目录下，而是集中在 `adapters/shared/{c
 - 独立 Gradle 子项目 `:api`（`api/`，通过 `api(project(":core"))` 依赖 `:core`）的 `top.syshub.viarp.api.ViaResourcePack` 提供不依赖 Fabric/Minecraft 的纯 Java 入口：`inspect(Path[, PackFormat])` 识别源包，`convert(UpgradeRequest)` 在临时工作树中复制、逐节点迁移并把产物写到调用方指定的输出路径。不访问游戏目录、配置或缓存，源包只读。目标格式默认 `latestTarget()`，输出形态默认跟随输入，默认不覆盖已有输出；错误通过 `UpgradeException.code()` 分类。
 - 用法、类型与错误分类见 [API.md](API.md)。
 
-### 3.4 研究索引
+### 3.4 命令行工具（CLI）
+
+- 独立 Gradle 子项目 `:cli`（`cli/`，入口 `top.syshub.viarp.cli.Main`）只通过 `:api` 的公开 API 驱动转换（以及 API 签名中出现的 `:core` 类型 `PackFormat`），不访问游戏目录、配置或缓存。提供 `inspect`、`convert`、`targets`、`version` 与 `help` 命令，支持文本与 `--json` 输出，退出码为 0（成功）、1（API 或内部错误）与 2（用法错误）。
+- 产物 `cli/build/libs/ViaResourcePack-cli-<version>.jar` 是可独立运行的 fat jar（内含 `:api` 与 `:core`）。用法、输出字段、JSON 结构与错误约定见 [CLI.md](CLI.md)。
+
+### 3.5 研究索引
 
 - **早期纹理与路径**：[旧纹理](research/legacy-texture-packs.md)、[旧图集共享坐标](research/legacy-atlas-expansion.md)、[跨版重绘格](research/legacy-atlas-semantic.md)、[经典格式](research/classic-pack-formats.md)、[早期纹理名](research/early-texture-names.md)、[格式 4 路径](research/atlas-format-4-paths.md)、[经典 PNG 路径](research/early-png-paths.md)。
 - **经典素材**：[实体纹理](research/classic-entity-textures.md)、[声音](research/classic-sounds.md)、[语言键](research/flatten-language.md)、[方块状态](research/classic-blockstates.md)、[方块模型](research/classic-model-overrides.md)、[绘画](research/classic-paintings.md)、[Unicode 字体](research/classic-unicode-fonts.md)、[经典 GUI 图集](research/classic-gui-sheets.md)、[经典控件](research/classic-widget-details.md)。
@@ -241,17 +246,17 @@ ZIP 产物按路径排序且时间戳固定；目录仍输出为目录。
 
 ## 5. 构建
 
-- 工程拆成三个 Gradle 项目：`:core`（`core/`）是纯 Java 转换引擎，只依赖 JDK，不引用 Fabric 或 Minecraft；`:api`（`api/`）是纯 Java 公开 API 薄层，通过 `api(project(":core"))` 依赖 core，只负责识别、请求参数、临时工作树与发布；根项目是 Fabric 模组外壳（`ViaRpClient`、`ViaRpPaths`、配置、缓存、游戏内调度），通过 `implementation(project(":core"))` 使用转换引擎，并聚合 9 个适配器子项目。
+- 工程拆成四个 Gradle 项目：`:core`（`core/`）是纯 Java 转换引擎，只依赖 JDK，不引用 Fabric 或 Minecraft；`:api`（`api/`）是纯 Java 公开 API 薄层，通过 `api(project(":core"))` 依赖 core，只负责识别、请求参数、临时工作树与发布；`:cli`（`cli/`）是只依赖 `:api` 的命令行工具，产物是内含 api 与 core 的独立可执行 fat jar；根项目是 Fabric 模组外壳（`ViaRpClient`、`ViaRpPaths`、配置、缓存、游戏内调度），通过 `implementation(project(":core"))` 使用转换引擎，并聚合 9 个适配器子项目。
 - Gradle wrapper 9.9.3、Loom 1.19.7；Maven 与游戏资源镜像由构建配置管理。
-- **用 JDK 25 构建，core 产出 Java 8 字节码**：用 `-source 8 -target 8`（major 52），不将整项目设成 `--release 8`。适配器编译时需要读取各版本的原版类型，包括新版本的 record；运行期仍以各客户端的 Java 要求为准。
+- **用 JDK 25 构建，core、api 与 cli 产出 Java 8 字节码**：用 `-source 8 -target 8`（major 52），不将整项目设成 `--release 8`。适配器编译时需要读取各版本的原版类型，包括新版本的 record；运行期仍以各客户端的 Java 要求为准。
 - 各适配器的 Java 目标和 Mixin `compatibilityLevel` 由矩阵生成。每族的运行门槛见 §2；core 的字节码版本不替代适配器与游戏的最低 JRE 要求。
 - 版本矩阵单一数据源 `gradle/adapters.toml`，由 `settings.gradle.kts`（它自己那几行小解析器）与 buildSrc 的 `viarp.mc.adapter` 插件共同消费。
 - 各适配器的 `fabric.mod.json` 与 mixin 配置由 `generateAdapterResources` 从矩阵生成，不入库——九份手写副本只会互相漂移。
 - 校验任务：
-  - `checkArchitecture`：扫描 `:core` 与 `:api` 的 class 常量池（`core/build/classes/java/main`、`api/build/classes/java/main`），禁止出现 `net/minecraft/`、`com/mojang/` 与 `net/fabricmc/`。
+  - `checkArchitecture`：扫描 `:core`、`:api` 与 `:cli` 的 class 常量池（`core/build/classes/java/main`、`api/build/classes/java/main`、`cli/build/classes/java/main`），禁止出现 `net/minecraft/`、`com/mojang/` 与 `net/fabricmc/`。
   - `validateAdapterMatrix`：矩阵 ↔ 磁盘目录一致性 + 模拟 Loader 选择。
   - `verifyUniversalJar`：嵌套 jar 数量、`depends` 完整性、每个适配器恰好声明矩阵对应的 3 个 mixin 且对应 class 存在，并排除旧转换库及其打包依赖。`build` 同时安排 `universal` 和此校验；单独调用时只检查当前产物，不重新打包。
-- `universal`：`:core` 的纯转换类与迁移表 + 根项目 Fabric 整合 + 9 个嵌套适配器 → `build/libs/ViaResourcePack-<version>.jar`。纯转换核心自身的产物是 `core/build/libs/ViaResourcePack-core-<version>.jar`（`./gradlew :core:jar` 可单独构建，`./gradlew :core:test` 可单独测试，不需要 Fabric/Minecraft）；公开 API 的产物是 `api/build/libs/ViaResourcePack-api-<version>.jar`（`./gradlew :api:jar`，`./gradlew :api:test`）。
+- `universal`：`:core` 的纯转换类与迁移表 + 根项目 Fabric 整合 + 9 个嵌套适配器 → `build/libs/ViaResourcePack-<version>.jar`。纯转换核心自身的产物是 `core/build/libs/ViaResourcePack-core-<version>.jar`（`./gradlew :core:jar` 可单独构建，`./gradlew :core:test` 可单独测试，不需要 Fabric/Minecraft）；公开 API 的产物是 `api/build/libs/ViaResourcePack-api-<version>.jar`（`./gradlew :api:jar`，`./gradlew :api:test`）；命令行工具的产物是 `cli/build/libs/ViaResourcePack-cli-<version>.jar`（`./gradlew :cli:jar`，`./gradlew :cli:test`），内含 `:api` 与 `:core`，可用 `java -jar` 独立运行。universal 模组 JAR 不含 CLI 类。
 
 转换与缓存不依赖 Fabric API：只用 fabric-loader（`FabricLoader.getGameDir()` + `ClientModInitializer`）、minecraft 与 mixin。中英旧包提示是随 JAR 分发的语言资源；安装与客户端匹配的 Fabric API 资源加载模块时才进入原版语言栈，只有 Loader 时继续显示原版文字。
 

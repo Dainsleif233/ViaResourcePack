@@ -49,6 +49,7 @@ tasks.test {
     }
     dependsOn(":core:test")
     dependsOn(":api:test")
+    dependsOn(":cli:test")
 }
 
 tasks.processResources {
@@ -343,24 +344,25 @@ val verifyUniversalJar = tasks.register("verifyUniversalJar") {
 }
 
 /**
- * 扫描 :core 与 :api 编译产物的常量池，禁止出现 Minecraft 或 Fabric 引用。
+ * 扫描 :core、:api 与 :cli 编译产物的常量池，禁止出现 Minecraft 或 Fabric 引用。
  *
- * 两者都是独立的纯 Java 组件，不属于任何游戏版本；一旦引用了
+ * 三者都是独立的纯 Java 组件，不属于任何游戏版本；一旦引用了
  * `net/minecraft/`、`com/mojang/` 或 `net/fabricmc/`，它们就不能再脱离游戏运行。
  */
 val checkArchitecture = tasks.register("checkArchitecture") {
     group = "verification"
-    description = "Scan pure core and API classes for forbidden Minecraft or Fabric references"
-    dependsOn(":core:compileJava", ":api:compileJava")
+    description = "Scan pure core, API and CLI classes for forbidden Minecraft or Fabric references"
+    dependsOn(":core:compileJava", ":api:compileJava", ":cli:compileJava")
 
     doLast {
         val classesDirs = listOf(
             project(":core").layout.buildDirectory.dir("classes/java/main").get().asFile,
-            project(":api").layout.buildDirectory.dir("classes/java/main").get().asFile
+            project(":api").layout.buildDirectory.dir("classes/java/main").get().asFile,
+            project(":cli").layout.buildDirectory.dir("classes/java/main").get().asFile
         )
         classesDirs.forEach { classesDir ->
             require(classesDir.isDirectory) {
-                "Compiled classes not found: ${classesDir.absolutePath}. Run `:core:compileJava` and `:api:compileJava` first."
+                "Compiled classes not found: ${classesDir.absolutePath}. Run `:core:compileJava`, `:api:compileJava` and `:cli:compileJava` first."
             }
         }
 
@@ -385,7 +387,7 @@ val checkArchitecture = tasks.register("checkArchitecture") {
 
         logger.lifecycle("checkArchitecture: scanned $scanned class files")
         require(violations.isEmpty()) {
-            "checkArchitecture FAILED — core and api must stay platform independent:\n" +
+            "checkArchitecture FAILED — core, api and cli must stay platform independent:\n" +
                 violations.joinToString("\n") { "  $it" }
         }
         logger.lifecycle("checkArchitecture: PASSED")
@@ -459,6 +461,7 @@ val validateAdapterMatrix = tasks.register("validateAdapterMatrix") {
 tasks.build {
     dependsOn(":core:build")
     dependsOn(":api:build")
+    dependsOn(":cli:build")
     dependsOn(universal)
     dependsOn(verifyUniversalJar)
     dependsOn(checkArchitecture)
