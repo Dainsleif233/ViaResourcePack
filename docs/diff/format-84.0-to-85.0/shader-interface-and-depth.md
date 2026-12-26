@@ -57,7 +57,7 @@
 
 ## 6. 迁移方案（已实现）
 
-实现位于 src/main/java/top/syshub/viarp/convert/modern/Shader85Upgrades.java（由 ModernPackUpgrades 的 85 分支调用）。
+实现位于 core/src/main/java/top/syshub/viarp/convert/modern/Shader85Upgrades.java（由 ModernPackUpgrades 的 85 分支调用）。
 
 1. **item 对（A）**：migrateItemPair 读取包内实际生效的一对（作者文件或原版）。
    - 两侧同类（都旧或都新）：不动。
@@ -69,7 +69,7 @@
 
 ## 7. 测试（已实现）
 
-src/test/java/top/syshub/viarp/convert/ModernFormat85UpgradeTest.java：
+core/src/test/java/top/syshub/viarp/convert/ModernFormat85UpgradeTest.java：
 
 - migratesItemVertexStageWhenFragmentIsNew：旧 item.vsh + 无 item.fsh → vsh 被迁移为 85 接口并补 Sampler1 与两个 out。
 - keepsConsistentOldItemPair：旧 item.vsh + 旧 item.fsh → 两文件都不动、无告警。

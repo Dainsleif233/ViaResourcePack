@@ -9,7 +9,7 @@
 - `PigRenderer` 从 `AgeableMobRenderer` 改为 `MobRenderer`，按 `PigRenderState.variant` 的 `ModelType` 选 `AdultAndBabyModelPair`；纹理取 `variant.fullTexture()`。`PigRenderState.variant` 为 47 新增。
 - 资产：`pig.png`、`cold_pig.png`、`warm_pig.png` 都是 64×64。
 
-**对旧包的含义**：普通 `PigModel` 的 UV 坐标没有变化，旧 64×32 纹理在 64×64 画布下按旧坐标采样仍然正确；cold pig 使用自己的模型和纹理。因此旧包不迁移也不会出现错误采样。47 节点的 `expandPigTextureCanvas`（[IntermediatePackUpgrades.java:976-996](../../../src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java#L976-L996)）现在把 2:1 的无动画 `pig.png` 无损补齐为正方形透明画布（HD 等比例，如 128×64 → 128×128），原有像素不动；这不是正确性要求。
+**对旧包的含义**：普通 `PigModel` 的 UV 坐标没有变化，旧 64×32 纹理在 64×64 画布下按旧坐标采样仍然正确；cold pig 使用自己的模型和纹理。因此旧包不迁移也不会出现错误采样。47 节点的 `expandPigTextureCanvas`（[IntermediatePackUpgrades.java:976-996](../../../core/src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java#L976-L996)）现在把 2:1 的无动画 `pig.png` 无损补齐为正方形透明画布（HD 等比例，如 128×64 → 128×128），原有像素不动；这不是正确性要求。
 
 > 说明：无法从客户端 JAR 验证 `PigVariant` → 纹理的具体绑定（变体定义是数据侧 JSON，客户端 JAR 只有 assets）；「cold pig 用 `cold_pig.png`」由类名与 `fullTexture()` 渲染路径推断。
 

@@ -94,7 +94,7 @@
 
 | 变更项 | 65.2 原版 | 当前实现 | 判定 |
 |---|---|---|---|
-| `lightmap.fsh` 的 uniform 字段 | 删 `int`、加 `vec3 AmbientColor` | [Lightmap65Upgrades.java](../../../src/main/java/top/syshub/viarp/convert/modern/Lightmap65Upgrades.java)：删 `int`，在 `SkyLightColor` 之后插 `AmbientColor` | 已实现 |
+| `lightmap.fsh` 的 uniform 字段 | 删 `int`、加 `vec3 AmbientColor` | [Lightmap65Upgrades.java](../../../core/src/main/java/top/syshub/viarp/convert/modern/Lightmap65Upgrades.java)：删 `int`，在 `SkyLightColor` 之后插 `AmbientColor` | 已实现 |
 | `lightmap.fsh` 的分支折叠 | 两处 `UseBrightLightmap` 分支并入常规路径 | 同文件：大括号配对折叠，保留常规分支原文 | 已实现 |
 | `LightTexture` 的 uniform 写入 | `putInt` → `putVec3` | 与原版同步（非本项目职责） | 无需实现 |
 | `post/transparency.fsh` | 仅格式化/数组初始化 | 无 | 正确（无需迁移） |
@@ -107,15 +107,15 @@
 
 ### 4.1 结论
 
-当前实现已完善：`ModernPackUpgrades.apply` 在 `65.0` 分支之后新增 `65.2` 分支（[ModernPackUpgrades.java:62](../../../src/main/java/top/syshub/viarp/convert/modern/ModernPackUpgrades.java#L62)），由 `Lightmap65Upgrades` 重写旧包覆写的 `assets/minecraft/shaders/core/lightmap.fsh`，并由 `ModernFormat65MinorUpgradeTest` 覆盖。用真实的 25w32a/25w33a `lightmap.fsh` 做过本地对照：迁移结果与原版 65.2 逐字节相同。其余变更按红线 12–14 判定为无需迁移或不可迁移。
+当前实现已完善：`ModernPackUpgrades.apply` 在 `65.0` 分支之后新增 `65.2` 分支（[ModernPackUpgrades.java:62](../../../core/src/main/java/top/syshub/viarp/convert/modern/ModernPackUpgrades.java#L62)），由 `Lightmap65Upgrades` 重写旧包覆写的 `assets/minecraft/shaders/core/lightmap.fsh`，并由 `ModernFormat65MinorUpgradeTest` 覆盖。用真实的 25w32a/25w33a `lightmap.fsh` 做过本地对照：迁移结果与原版 65.2 逐字节相同。其余变更按红线 12–14 判定为无需迁移或不可迁移。
 
 ## 5. 完善方案与状态
 
 **P0（已实现）**：lightmap 着色器迁移。
 
-- 入口：[ModernPackUpgrades.java:62](../../../src/main/java/top/syshub/viarp/convert/modern/ModernPackUpgrades.java#L62) 的 `major == 65 && minor == 2` 分支（在 `65.0` 分支之后）→ `Lightmap65Upgrades.apply`。
+- 入口：[ModernPackUpgrades.java:62](../../../core/src/main/java/top/syshub/viarp/convert/modern/ModernPackUpgrades.java#L62) 的 `major == 65 && minor == 2` 分支（在 `65.0` 分支之后）→ `Lightmap65Upgrades.apply`。
 - 只处理精确路径 `assets/minecraft/shaders/core/lightmap.fsh`：大小写不同的条目原版本来就不会加载，不迁移；自定义命名空间也不动。
-- 规则（与 [Lightmap65Upgrades.java](../../../src/main/java/top/syshub/viarp/convert/modern/Lightmap65Upgrades.java) 一致）：
+- 规则（与 [Lightmap65Upgrades.java](../../../core/src/main/java/top/syshub/viarp/convert/modern/Lightmap65Upgrades.java) 一致）：
   - 不含 `UseBrightLightmap` → 静默跳过（已适配或完全自定义）。
   - 已含 `AmbientColor` 但仍读 `UseBrightLightmap` → 告警保留（部分适配）。
   - uniform 块删 `int UseBrightLightmap;`；要求 `vec3 SkyLightColor;` 是最后一个字段，再在其后插 `vec3 AmbientColor;`。

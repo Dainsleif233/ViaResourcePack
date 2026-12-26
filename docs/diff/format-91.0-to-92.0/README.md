@@ -75,8 +75,8 @@
 
 ### 4.1 当前实现
 
-- `src/main/java/top/syshub/viarp/convert/PackFormatHistory.java:19-24` 的 `FORMATS` 已含 92。
-- `src/main/java/top/syshub/viarp/convert/modern/ModernPackUpgrades.java` 有 90.0、91.0 与 92.0 分支（92.0 → `Shader92Upgrades.apply`）。
+- `core/src/main/java/top/syshub/viarp/convert/PackFormatHistory.java:19-24` 的 `FORMATS` 已含 92。
+- `core/src/main/java/top/syshub/viarp/convert/modern/ModernPackUpgrades.java` 有 90.0、91.0 与 92.0 分支（92.0 → `Shader92Upgrades.apply`）。
 - 90.0 的 `Shader90Upgrades` 注入的 OIT 骨架在 92 仍有效：`executeAlphaOnlyPhase(float, float)` 与 `sampleColorForAccumulation(vec4)` 的签名本边界未变。
 - 91.0 的 `Shader91Upgrades` 处理了深度边界目标 RGBA32、`oit_depth_bounds.glsl` 输出 vec4（w 写 0.0）与 `oit_composite.fsh` 读 `.b`；92 的 2 参 `calculateDepthBounds`、1 参 `normalizeDepth`、w 通道不透明深度、`handleOpaquePartDiscards` 删除、分段精度、吸收率/覆盖率阈值由 92.0 分支的 `Shader92Upgrades` 处理（见 §4.2）。
 
@@ -102,7 +102,7 @@
 4. **自检**：所有包内 OIT include 的 `normalizeDepth`/`calculateDepthBounds` 定义与调用都必须符合 92 的 arity，core 片元不得再调用 `handleOpaquePartDiscards`；不通过的文件按第 3 条处理。
 5. **不做**：不创建两个新 core 片元；不重做 91 已完成的 vec4/composite 迁移；自定义命名空间不读、不改、不告警。
 
-具体替换表、顺序与边界见 [oit-shader-contract.md §8](oit-shader-contract.md)。实现见 [Shader92Upgrades.java](../../../src/main/java/top/syshub/viarp/convert/modern/Shader92Upgrades.java)，测试见 [ModernFormat92UpgradeTest.java](../../../src/test/java/top/syshub/viarp/convert/ModernFormat92UpgradeTest.java)。
+具体替换表、顺序与边界见 [oit-shader-contract.md §8](oit-shader-contract.md)。实现见 [Shader92Upgrades.java](../../../core/src/main/java/top/syshub/viarp/convert/modern/Shader92Upgrades.java)，测试见 [ModernFormat92UpgradeTest.java](../../../core/src/test/java/top/syshub/viarp/convert/ModernFormat92UpgradeTest.java)。
 
 ### 4.4 测试（`ModernFormat92UpgradeTest`，8 个用例）
 

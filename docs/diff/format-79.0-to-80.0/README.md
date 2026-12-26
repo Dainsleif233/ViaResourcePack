@@ -65,10 +65,10 @@
 
 | 项 | 位置 | 现状 |
 | --- | --- | --- |
-| 格式节点声明 | `src/main/java/top/syshub/viarp/convert/PackFormatHistory.java:22` | `80` 已在 `FORMATS` 中，可解析 |
-| 迁移分派 | `src/main/java/top/syshub/viarp/convert/modern/ModernPackUpgrades.java:92` | `case 80.0` → `Shader80Upgrades.apply` |
-| 着色器升级类 | `src/main/java/top/syshub/viarp/convert/modern/Shader80Upgrades.java` | 已实现：删 6 个死阶段、挪物品阶段对、注入 `DISSOLVE` |
-| 单元测试 | `src/test/java/top/syshub/viarp/convert/ModernFormat80UpgradeTest.java` | 9 个用例 |
+| 格式节点声明 | `core/src/main/java/top/syshub/viarp/convert/PackFormatHistory.java:22` | `80` 已在 `FORMATS` 中，可解析 |
+| 迁移分派 | `core/src/main/java/top/syshub/viarp/convert/modern/ModernPackUpgrades.java:92` | `case 80.0` → `Shader80Upgrades.apply` |
+| 着色器升级类 | `core/src/main/java/top/syshub/viarp/convert/modern/Shader80Upgrades.java` | 已实现：删 6 个死阶段、挪物品阶段对、注入 `DISSOLVE` |
+| 单元测试 | `core/src/test/java/top/syshub/viarp/convert/ModernFormat80UpgradeTest.java` | 9 个用例 |
 | 缺口记录 | `docs/research/migration-gaps.md` | 80.0 行状态为「已实现」 |
 | 差异文档 | `docs/diff/` | 本目录 |
 

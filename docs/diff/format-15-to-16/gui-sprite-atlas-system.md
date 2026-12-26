@@ -126,7 +126,7 @@
 
 ## 4. ViaResourcePack 迁移实现现状与对比
 
-ViaResourcePack 针对 Format 16 的界面图集重构，在 `src/main/java/top/syshub/viarp/convert/classic/` 下构建了分工明确的迁移体系：
+ViaResourcePack 针对 Format 16 的界面图集重构，在 `core/src/main/java/top/syshub/viarp/convert/classic/` 下构建了分工明确的迁移体系：
 
 ### 4.1 核心实现类覆盖情况
 

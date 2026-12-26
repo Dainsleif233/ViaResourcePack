@@ -35,7 +35,7 @@ Language.loadFromJson(inputStream, (key, value) -> {
 1. **保留 + 告警**：条目还在，但永不生效。
 2. **删除 + 告警**：按红线 13 的「删除无消费者的资源」，把死的键从转换后的工作副本里去掉，并在告警里说明原因（这些键只接受原版包的值，客户端会拒绝资源包覆写）。
 
-已按 2 实现（`src/main/java/top/syshub/viarp/convert/modern/Lang104Upgrades.java`）：保留只会让客户端继续打 `Rejected language key` 日志，而作者意图无论如何都无法恢复；删除是唯一有实际效果的操作。原始包不被修改（转换只改工作副本），作者随时可以查看原文件。
+已按 2 实现（`core/src/main/java/top/syshub/viarp/convert/modern/Lang104Upgrades.java`）：保留只会让客户端继续打 `Rejected language key` 日志，而作者意图无论如何都无法恢复；删除是唯一有实际效果的操作。原始包不被修改（转换只改工作副本），作者随时可以查看原文件。
 
 ## 4. 实现
 

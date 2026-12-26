@@ -41,14 +41,14 @@
 
 ### 1.5 项目实现
 
-`IntermediatePackUpgrades.java` 的 `case 53`（:232-234）调用 `SpawnEggUpgrades.apply(workspace)`（`src/main/java/top/syshub/viarp/convert/intermediate/SpawnEggUpgrades.java`）：
+`IntermediatePackUpgrades.java` 的 `case 53`（:232-234）调用 `SpawnEggUpgrades.apply(workspace)`（`core/src/main/java/top/syshub/viarp/convert/intermediate/SpawnEggUpgrades.java`）：
 
 - 只有 `spawn_egg.png` 或 `spawn_egg_overlay.png`（含 `.mcmeta`）被占用时才启动。
 - 要求两张贴图都存在、大小写精确、父目录无冲突；拒绝覆写了 `atlases/blocks.json` 或 `atlases/items.json`、`pack.mcmeta` 带 `filter`、`models/item/generated.json` 的包（无法验证精灵来源或双层几何）。
 - 模板缺失时写入与 52 原版相同的模板；模板已存在时必须是 `item/generated` + 两层原版贴图的已验证形态。
 - 从 `spawn-egg-tints.tsv`（81 条，带 25w07a 客户端 sha1 注释）读取常量色；目标 items 条目、模型或贴图已被占用就跳过该生物。
 - 贴图带 `.mcmeta` 时检查 section 字段、帧尺寸、帧数与 `frames` 索引，并做一次有预算的解码，不写回用户图像。
-- 单元测试：`src/test/java/top/syshub/viarp/convert/IntermediateFormat53UpgradeTest.java`（重建模板与 items 条目、只有一张贴图时告警不迁移）。
+- 单元测试：`core/src/test/java/top/syshub/viarp/convert/IntermediateFormat53UpgradeTest.java`（重建模板与 items 条目、只有一张贴图时告警不迁移）。
 
 ### 1.6 已知边界
 

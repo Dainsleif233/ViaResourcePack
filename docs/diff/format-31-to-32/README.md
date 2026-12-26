@@ -10,7 +10,7 @@
 2. **资产零变化**：两个快照指向**同一份** asset index（id `16`、sha1 `71370b87…`、446764 字节、`totalSize` 661525706）；两个客户端 JAR 内 `assets/` 下各 **8432** 个条目，逐条 CRC 比对**新增 0 / 删除 0 / 内容变更 0**。本边界不存在任何新增资源、路径改名，也就不存在需要按「无法消费即删」处理的死文件。
 3. **`OptionInstance` 的滑条整数映射改写是纯 GUI 数学修正**（`toSliderValue` / `fromSliderValue`）：它只改变滑条像素位置与整数选项值的对应关系（如 GUI 缩放档位落在滑条的哪一格），不读写任何资源文件，对资源包零影响。
 4. **其余一个文件只是版本锚点**：`ReportEnvironment` 把上报串从 `1.20.5-pre3` 改成 `1.20.5-pre4`。
-5. **迁移实现对比：格式 32 的正确实现就是 pass-through（完整）**。节点 `32` 已收录进 [PackFormatHistory.FORMATS](../../../src/main/java/top/syshub/viarp/convert/PackFormatHistory.java#L19-L24)，[IntermediatePackUpgrades](../../../src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java#L59-L63) 没有 `case 32` ——本边界没有任何「旧包既有内容的定义方式发生变化」的项需要处理，dispatch 到该节点时工作副本原样通过（见 §4.1）。
+5. **迁移实现对比：格式 32 的正确实现就是 pass-through（完整）**。节点 `32` 已收录进 [PackFormatHistory.FORMATS](../../../core/src/main/java/top/syshub/viarp/convert/PackFormatHistory.java#L19-L24)，[IntermediatePackUpgrades](../../../core/src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java#L59-L63) 没有 `case 32` ——本边界没有任何「旧包既有内容的定义方式发生变化」的项需要处理，dispatch 到该节点时工作副本原样通过（见 §4.1）。
 
 ---
 
@@ -103,8 +103,8 @@ pre3 的类是 `fki$a.class`、pre4 是 `fkj$a.class`；两者反编译后除常
 
 | 差异项 | 格式 31（1.20.5-pre3） | 格式 32（1.20.5-pre4） | ViaResourcePack 当前实现 | 评估 |
 | :--- | :--- | :--- | :--- | :--- |
-| **格式路由节点** | 节点 `31` | 节点 `32` | [PackFormatHistory.FORMATS](../../../src/main/java/top/syshub/viarp/convert/PackFormatHistory.java#L19-L24) 已含 `32` | **已实现** |
-| **节点分支** | 无 `case 31` | 无 `case 32` | [IntermediatePackUpgrades.apply](../../../src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java#L59-L63) 落到 `default: break;`，不改任何文件 | **完整（pass-through 即正确实现）**，论证见 §4.1 |
+| **格式路由节点** | 节点 `31` | 节点 `32` | [PackFormatHistory.FORMATS](../../../core/src/main/java/top/syshub/viarp/convert/PackFormatHistory.java#L19-L24) 已含 `32` | **已实现** |
+| **节点分支** | 无 `case 31` | 无 `case 32` | [IntermediatePackUpgrades.apply](../../../core/src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java#L59-L63) 落到 `default: break;`，不改任何文件 | **完整（pass-through 即正确实现）**，论证见 §4.1 |
 | **TTF `shift` 范围放宽** | `[-100, 100]` | `[-512, 512]` | 不处理 `font/*.json` | **完整（无需迁移）**：单调放宽，31 的合法集合是 32 的子集（§2.1） |
 | **越界的作者字体** | 整份定义被跳过 | 超过 `512` 才被跳过 | 不处理、不钳制 | **完整**：钳制会永久改变字形位置且不可逆；原版的逐文件跳过才是最保守行为（§2.2） |
 | **资产变化 / 死文件** | — | — | 无处理 | **完整（不存在）**：asset index 同一份、`assets/` 条目逐条相同（核心结论 2） |
@@ -125,7 +125,7 @@ pre3 的类是 `fki$a.class`、pre4 是 `fkj$a.class`；两者反编译后除常
 
 单元测试的价值是固定「有分支的规则」。节点 32 没有任何分支，新增一个「升级到 32 后文件逐字节不变」的用例只是在测试 for 循环不写盘，收益为零。若将来真的需要一条护栏，更有意义的是在已有的格式 24 TTF 相关用例旁边断言「`font/*.json` 在 24 → 32 全链路后逐字节不变且不产生任何警告」——但那属于 24 节点（引擎换后端）的语义，不该记在 32 头上。
 
-`32` 的合法性由 [PackFormatHistory.FORMATS](../../../src/main/java/top/syshub/viarp/convert/PackFormatHistory.java#L19-L24) 收录保证（`knows` 只认这张表），路由相邻性由 [PackFormatHistoryTest](../../../src/test/java/top/syshub/viarp/convert/PackFormatHistoryTest.java) 的表驱动用例保证，与 31 的处理方式一致。
+`32` 的合法性由 [PackFormatHistory.FORMATS](../../../core/src/main/java/top/syshub/viarp/convert/PackFormatHistory.java#L19-L24) 收录保证（`knows` 只认这张表），路由相邻性由 [PackFormatHistoryTest](../../../core/src/test/java/top/syshub/viarp/convert/PackFormatHistoryTest.java) 的表驱动用例保证，与 31 的处理方式一致。
 
 ### 4.3 与前序节点的关系：31 是本区间唯一的「中间更严」点
 

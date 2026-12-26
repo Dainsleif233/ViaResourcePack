@@ -10,7 +10,7 @@
 2. **A 类与 B 类必须分清**：装备模型 JSON 的加载目录是 `assets/<ns>/models/equipment`（[补丁 :4451](../../../refer/diff/36-37.patch#L4451) 的 `super(EquipmentModel.CODEC, "models/equipment")`），命名空间由 `SimpleJsonResourceReloadListener` 决定、可自定义 ⇒ 属**跨命名空间可解析结构（A 类）**；而全部旧贴图路径都被原版硬编码在 `assets/minecraft/` 内（`ctm$a`、`ctk$a`、`grv`、`grk`、`gsp` 五个类的常量池） ⇒ 属**原版内容变更（B 类）**，迁移只允许钉死 `assets/minecraft/`。
 3. **旧贴图到新贴图全部是纯 rename，不需要任何切片**：盔甲层 64×32、马甲 64×64、羊驼装饰 128×64、狼甲 64×32、鞘翅 64×32、纹饰 64×32，源与目标逐张实测尺寸一致。
 4. **`atlases/armor_trims.json` 是本边界唯一变更的定义文件**：`sources[0].textures` 的 36 项从 `trims/models/armor/<name>` 与 `<name>_leggings` 改为 `trims/entity/humanoid/<name>` 与 `trims/entity/humanoid_leggings/<name>`。旧包若覆写该图集，27–88 期间它指向的 sprite 已不存在 ⇒ **静默失效**；36 项是纯路径重写（`palette_key` 与 `permutations` 两版完全相同），37 节点应把覆写里的旧路径改写成新路径，而不是删除（见 §2.3）。
-5. **项目实现已覆盖全部条目**：[IntermediatePackUpgrades](../../../src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java#L406-L434) 的 `moveEquipmentTextures` 覆盖 7 材质 `layer_1/2`（海龟目标名为 `turtle_scute`）、皮革两张 overlay、鞘翅、狼甲两张、马甲 4 张与羊驼装饰 17 张；`rewriteArmorTrimsAtlas` 改写图集覆写；目标已存在时按红线 13「挪」删旧保新。
+5. **项目实现已覆盖全部条目**：[IntermediatePackUpgrades](../../../core/src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java#L406-L434) 的 `moveEquipmentTextures` 覆盖 7 材质 `layer_1/2`（海龟目标名为 `turtle_scute`）、皮革两张 overlay、鞘翅、狼甲两张、马甲 4 张与羊驼装饰 17 张；`rewriteArmorTrimsAtlas` 改写图集覆写；目标已存在时按红线 13「挪」删旧保新。
 6. **新增的 tooltip 精灵与本边界同源但不同性质**：`textures/gui/sprites/tooltip/{background,frame}.png(+.mcmeta)` 是 24w36a 新增的原版 GUI 精灵，旧包不可能有同名文件，属红线 12 的「新内容」；同时 `GuiSpriteScaling.NineSlice` 新增可选字段 `stretch_inner`（[补丁 :4312](../../../refer/diff/36-37.patch#L4312)），旧 `.mcmeta` 不写该字段仍合法。
 7. **物品模型侧的重写是纯 Java 收敛**：`BakedOverrides` 新增、`ItemOverrides` 删除、`ItemOverride` 改 record（[补丁 :2231](../../../refer/diff/36-37.patch#L2231)），但 `models/item/*.json` 的 `overrides` / `predicate` 字段语法一字未变 ⇒ **零资源语义影响**。
 8. **语言层零变化**：`lang/en_us.json` 6880 → 6880 键（+0 / −0 / 改 0），`lang/deprecated.json` 2 → 2 键不变。
@@ -114,7 +114,7 @@
 - `LayerType` 六个枚举常量的字符串（24w36a `ddf$d.<clinit>` 实测）：`humanoid`、`humanoid_leggings`、`wings`、`wolf_body`、`horse_body`、`llama_body`；层目录名直接取该字符串。
 - `Layer` 是 record，三个字段：`texture`（必填 `ResourceLocation`）、`dyeable`（可选，内部只有一个可选 `color_when_undyed`）、`use_player_texture`（bool，默认 false）。顶层只有 `layers` 一个键（`Codec.unboundedMap`）。
 
-**判定：pass-through 正确（本边界不搬运装备 JSON）。** 36 之前不存在 `models/equipment` 这一层，旧包不可能有合法内容需要「翻译」；把 `models/equipment/**` 原样保留才是正确行为。项目的 `rewriteModelReferences` 刻意排除 `models/equipment/**`（[IntermediatePackUpgrades.java:640](../../../src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java#L640) 的 `path.startsWith("models/") && !path.startsWith("models/equipment/")`），与这一判定一致。
+**判定：pass-through 正确（本边界不搬运装备 JSON）。** 36 之前不存在 `models/equipment` 这一层，旧包不可能有合法内容需要「翻译」；把 `models/equipment/**` 原样保留才是正确行为。项目的 `rewriteModelReferences` 刻意排除 `models/equipment/**`（[IntermediatePackUpgrades.java:640](../../../core/src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java#L640) 的 `path.startsWith("models/") && !path.startsWith("models/equipment/")`），与这一判定一致。
 
 ### 2.3 A 类：`atlases/armor_trims.json` 的来源列表改写
 
@@ -129,7 +129,7 @@
 
 **判定：缺口（静默失效），处置应为路径改写。** 旧包若覆写 `atlases/armor_trims.json`（自定义纹饰来源、加自己的纹样），其 `textures` 列表在 37 起仍会被解析、图集照常构建，但里面列的 `trims/models/armor/*` 已经不存在 ⇒ **该纹样静默丢失，不报错、不阻断加载**。这正是「能加载、采样不到」的 A 类形态。36 项与文件名一一对应（`<name>` → `trims/entity/humanoid/<name>`，`<name>_leggings` → `trims/entity/humanoid_leggings/<name>`），与 §4.2 搬 PNG 的规则完全一致；`palette_key` 与 14 个 `permutations` 两版完全相同 ⇒ 改写能完整保留作者的自定义调色板与额外来源。删除只在作者原样复制旧原版文件时才等价；作者加过调色板/纹样就会全部丢失。按红线 13「改：根据变化更改；无法改才删」，37 节点应改写该覆写并保留结构。
 
-> 与 89 节点的处置不冲突：项目在 [ModernPackUpgrades.migrateTrimPalettes](../../../src/main/java/top/syshub/viarp/convert/modern/ModernPackUpgrades.java#L142-L149) 里到 89 才整文件删除（那时原版彻底取消该图集）。**两个节点位置不同、理由不同**，37 是「来源路径失效」，89 是「图集本身被取消」。
+> 与 89 节点的处置不冲突：项目在 [ModernPackUpgrades.migrateTrimPalettes](../../../core/src/main/java/top/syshub/viarp/convert/modern/ModernPackUpgrades.java#L142-L149) 里到 89 才整文件删除（那时原版彻底取消该图集）。**两个节点位置不同、理由不同**，37 是「来源路径失效」，89 是「图集本身被取消」。
 
 ### 2.4 新增内容（红线 12，不迁移）
 
@@ -177,17 +177,17 @@
 | `leather_layer_{1,2}_overlay` → `humanoid{,_leggings}/leather_overlay` | B 类死路径（2 张） | 同上，两条手写 pair | **已实现①** |
 | `entity/elytra` → `entity/equipment/wings/elytra` | B 类死路径（1 张） | 同上 | **已实现①** |
 | `entity/wolf/wolf_armor{,_overlay}` → `wolf_body/armadillo_scute{,_overlay}` | B 类死路径（2 张） | 同上 | **已实现①** |
-| `trims/models/armor/*` → `trims/entity/humanoid{,_leggings}/*` | A 类结构（36 张，跨命名空间可解析） | `moveTrimTextures`（[IntermediatePackUpgrades.java:436-492](../../../src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java#L436-L492)） | **已实现②** |
+| `trims/models/armor/*` → `trims/entity/humanoid{,_leggings}/*` | A 类结构（36 张，跨命名空间可解析） | `moveTrimTextures`（[IntermediatePackUpgrades.java:436-492](../../../core/src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java#L436-L492)） | **已实现②** |
 | `models/armor/turtle_layer_1` → `humanoid/turtle_scute` | B 类死路径（1 张） | `moveEquipmentTextures` 把 `turtle` 的目标名映射为 `turtle_scute` | **已实现③** |
 | `textures/entity/horse/armor/horse_armor_*.png`（4 张） | B 类死路径 | `HORSE_ARMOR_37` 循环搬到 `entity/equipment/horse_body/<mat>` | **已实现④** |
 | `textures/entity/llama/decor/*.png`（17 张） | B 类死路径 | `LLAMA_DECOR_37` 循环搬到 `entity/equipment/llama_body/<name>` | **已实现⑤** |
-| `atlases/armor_trims.json` 的 `sources[].textures` 改写 | A 类静默失效 | `rewriteArmorTrimsAtlas` 逐条改写并保留命名空间前缀（[IntermediatePackUpgrades.java:496-570](../../../src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java#L496-L570)） | **已实现⑥** |
+| `atlases/armor_trims.json` 的 `sources[].textures` 改写 | A 类静默失效 | `rewriteArmorTrimsAtlas` 逐条改写并保留命名空间前缀（[IntermediatePackUpgrades.java:496-570](../../../core/src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java#L496-L570)） | **已实现⑥** |
 | `models/equipment/*.json` 新入口 | 36 前不存在 | `rewriteModelReferences` 刻意不碰 `models/equipment/**` | pass-through 正确 |
 | tooltip 精灵 4 条目 + `stretch_inner` | 新增内容 | — | 正确不处理（红线 12） |
 | 物品模型 `overrides` 体系重写 | 零资源语义 | — | pass-through 正确 |
 | 其余 60 余个 Java 文件 / 语言零变化 | 无 | — | pass-through 正确 |
 
-当前实现入口：[IntermediatePackUpgrades](../../../src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java#L123-L125) 的 `case 37` 调用 `moveEquipmentTextures`，后者依次执行 `moveTexturePairs(workspace, 37, pairs, true)` → `moveTrimTextures(workspace)` → `rewriteArmorTrimsAtlas(workspace)` → `warnAssets(... "/textures/models/armor/")`（[:406-434](../../../src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java#L406-L434)）。
+当前实现入口：[IntermediatePackUpgrades](../../../core/src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java#L123-L125) 的 `case 37` 调用 `moveEquipmentTextures`，后者依次执行 `moveTexturePairs(workspace, 37, pairs, true)` → `moveTrimTextures(workspace)` → `rewriteArmorTrimsAtlas(workspace)` → `warnAssets(... "/textures/models/armor/")`（[:406-434](../../../core/src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java#L406-L434)）。
 
 ### 4.1 ① 盔甲层 / 皮革 overlay / 鞘翅 / 狼甲（已实现）
 
@@ -197,7 +197,7 @@
 
 `moveTrimTextures` 用 `MigrationTables.assetPath(file)` 剥出相对路径，前缀匹配 `textures/trims/models/armor/`，把 `.png` 与 `.png.mcmeta` 一起收进 `trimStems`，按 `_leggings.png` 后缀分流到 `textures/trims/entity/humanoid_leggings/` 或 `textures/trims/entity/humanoid/`，并保留原命名空间前缀。目标处已有文件（或同一批里两个旧文件指向同一目标）时，按红线 13「挪」删除旧贴图与 sidecar 并告警，不覆盖作者的新文件。
 
-测试覆盖见 [IntermediateFormat37UpgradeTest](../../../src/test/java/top/syshub/viarp/convert/IntermediateFormat37UpgradeTest.java)：`movesVanillaAndCustomNamespaceArmorTrimTexturesIntoEntityLayerFolders`（[:22](../../../src/test/java/top/syshub/viarp/convert/IntermediateFormat37UpgradeTest.java#L22)）、`removesSourceTrimTextureWhenTargetAlreadyExists`（[:59](../../../src/test/java/top/syshub/viarp/convert/IntermediateFormat37UpgradeTest.java#L59)）、`renamesTheTurtleArmorLayerToTurtleScute`（[:74](../../../src/test/java/top/syshub/viarp/convert/IntermediateFormat37UpgradeTest.java#L74)）、`movesHorseArmorAndLlamaDecorIntoEquipmentFolders`（[:86](../../../src/test/java/top/syshub/viarp/convert/IntermediateFormat37UpgradeTest.java#L86)）、`removesSourceEquipmentTextureWhenTargetAlreadyExists`（[:102](../../../src/test/java/top/syshub/viarp/convert/IntermediateFormat37UpgradeTest.java#L102)）、`rewritesArmorTrimsAtlasEntriesToTheEntityFolders`（[:116](../../../src/test/java/top/syshub/viarp/convert/IntermediateFormat37UpgradeTest.java#L116)）、`leavesArmorTrimsAtlasAloneWhenItHasNoLegacyEntries`（[:141](../../../src/test/java/top/syshub/viarp/convert/IntermediateFormat37UpgradeTest.java#L141)）。
+测试覆盖见 [IntermediateFormat37UpgradeTest](../../../core/src/test/java/top/syshub/viarp/convert/IntermediateFormat37UpgradeTest.java)：`movesVanillaAndCustomNamespaceArmorTrimTexturesIntoEntityLayerFolders`（[:22](../../../core/src/test/java/top/syshub/viarp/convert/IntermediateFormat37UpgradeTest.java#L22)）、`removesSourceTrimTextureWhenTargetAlreadyExists`（[:59](../../../core/src/test/java/top/syshub/viarp/convert/IntermediateFormat37UpgradeTest.java#L59)）、`renamesTheTurtleArmorLayerToTurtleScute`（[:74](../../../core/src/test/java/top/syshub/viarp/convert/IntermediateFormat37UpgradeTest.java#L74)）、`movesHorseArmorAndLlamaDecorIntoEquipmentFolders`（[:86](../../../core/src/test/java/top/syshub/viarp/convert/IntermediateFormat37UpgradeTest.java#L86)）、`removesSourceEquipmentTextureWhenTargetAlreadyExists`（[:102](../../../core/src/test/java/top/syshub/viarp/convert/IntermediateFormat37UpgradeTest.java#L102)）、`rewritesArmorTrimsAtlasEntriesToTheEntityFolders`（[:116](../../../core/src/test/java/top/syshub/viarp/convert/IntermediateFormat37UpgradeTest.java#L116)）、`leavesArmorTrimsAtlasAloneWhenItHasNoLegacyEntries`（[:141](../../../core/src/test/java/top/syshub/viarp/convert/IntermediateFormat37UpgradeTest.java#L141)）。
 
 ### 4.3 ③④⑤ 贴图缺口（已实现）
 
@@ -211,7 +211,7 @@
 
 - **`rewriteArmorTrimsAtlas`**：按大小写折叠定位 `assets/minecraft/atlases/armor_trims.json`，遍历 `sources[].textures`，把 `<ns>:?trims/models/armor/<name>[_leggings]` 改写为 `trims/entity/humanoid[_leggings]/<name>`，命名空间前缀原样保留（自定义命名空间的纹样文件同样被 `moveTrimTextures` 搬走，引用必须同步）。
 - **37 的处置是「改」，不是「删」**：36 项与 §4.2 的搬移规则一一对应，两版 `palette_key` 与 `permutations` 完全相同 ⇒ 改写后作者的自定义调色板、额外来源继续生效。
-- **与 89 节点不冲突**：37 是「来源路径失效」，89 是「图集本身被取消」；[ModernPackUpgrades](../../../src/main/java/top/syshub/viarp/convert/modern/ModernPackUpgrades.java) 的 `migrateTrimPalettes` 到 89 才整文件删除。
+- **与 89 节点不冲突**：37 是「来源路径失效」，89 是「图集本身被取消」；[ModernPackUpgrades](../../../core/src/main/java/top/syshub/viarp/convert/modern/ModernPackUpgrades.java) 的 `migrateTrimPalettes` 到 89 才整文件删除。
 ---
 
 ## 5. 观察项

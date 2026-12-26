@@ -1,6 +1,6 @@
 # 旧 atlas 输出到格式 4：已核对的纹理路径
 
-[格式 4 纹理表](../../src/main/resources/viarp/migrations/classic/format-4-textures.tsv)新增 **56 条**：54 条直接承接 [共享 atlas 裁切表](../../src/main/resources/viarp/migrations/legacy/atlas-shared.tsv)经 [旧纹理路径表](../../src/main/resources/viarp/migrations/legacy/texture-paths.tsv)发出的 ID；另两条承接格式 2 归一化后的生／熟鳕鱼 ID。升入格式 4 以最低受支持客户端 **1.14.4** 的原版路径为终点；1.13 只作扁平化证据，不增加已经声明格式 4 的包的同格式迁移。只改路径，不换入原版图、不重绘、不复制旧图到新的变种。
+[格式 4 纹理表](../../core/src/main/resources/viarp/migrations/classic/format-4-textures.tsv)新增 **56 条**：54 条直接承接 [共享 atlas 裁切表](../../core/src/main/resources/viarp/migrations/legacy/atlas-shared.tsv)经 [旧纹理路径表](../../core/src/main/resources/viarp/migrations/legacy/texture-paths.tsv)发出的 ID；另两条承接格式 2 归一化后的生／熟鳕鱼 ID。升入格式 4 以最低受支持客户端 **1.14.4** 的原版路径为终点；1.13 只作扁平化证据，不增加已经声明格式 4 的包的同格式迁移。只改路径，不换入原版图、不重绘、不复制旧图到新的变种。
 
 ## 原版制品与验证方法
 

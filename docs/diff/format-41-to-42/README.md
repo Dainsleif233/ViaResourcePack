@@ -80,7 +80,7 @@ if (bl) {
 
 ### 4.1 结论：pass-through 即完整实现
 
-`PackFormatHistory`（`src/main/java/top/syshub/viarp/convert/PackFormatHistory.java`）的 `FORMATS` 已含 42；`IntermediatePackUpgrades`（`src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java`）的 switch 没有 `case 42`，落到 `default: break`。
+`PackFormatHistory`（`core/src/main/java/top/syshub/viarp/convert/PackFormatHistory.java`）的 `FORMATS` 已含 42；`IntermediatePackUpgrades`（`core/src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java`）的 switch 没有 `case 42`，落到 `default: break`。
 
 本边界没有「删」、没有「挪」、也没有「改到不可迁移」的对象：唯一的资源变化是新增精灵，不需要旧包做任何动作。因此不实现 case 42 就是完整实现，`docs/research/migration-gaps.md` 也不新增 42 行。
 

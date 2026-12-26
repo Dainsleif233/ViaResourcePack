@@ -30,14 +30,14 @@ AtlasProvider 是图集来源清单，AtlasManager 是运行时注册表；两�
 ## 4. 项目实现
 
 - EntitySheetUpgrades.apply 的 major == 86 && minor == 1 分支调用 removeRemovedAtlas(workspace, "86.1", "beds")
-  （[EntitySheetUpgrades.java:99-100](../../../src/main/java/top/syshub/viarp/convert/modern/EntitySheetUpgrades.java#L99-L100)）；
+  （[EntitySheetUpgrades.java:99-100](../../../core/src/main/java/top/syshub/viarp/convert/modern/EntitySheetUpgrades.java#L99-L100)）；
   ModernPackUpgrades 的 (major == 86 && minor <= 1) 分派把 86.0 / 86.1 交给它
-  （[ModernPackUpgrades.java:110-111](../../../src/main/java/top/syshub/viarp/convert/modern/ModernPackUpgrades.java#L110-L111)）。
+  （[ModernPackUpgrades.java:110-111](../../../core/src/main/java/top/syshub/viarp/convert/modern/ModernPackUpgrades.java#L110-L111)）。
 - removeRemovedAtlas
-  （[EntitySheetUpgrades.java:114](../../../src/main/java/top/syshub/viarp/convert/modern/EntitySheetUpgrades.java#L114)）
+  （[EntitySheetUpgrades.java:114](../../../core/src/main/java/top/syshub/viarp/convert/modern/EntitySheetUpgrades.java#L114)）
   只处理 assets/minecraft/atlases/<id>.json：存在即 deleteFile 并告警「vanilla no longer registers this atlas,
   so the definition can never be consumed. Block models now sample the per-block textures instead.」
-- 测试：[ModernDeadResourceCleanupTest](../../../src/test/java/top/syshub/viarp/convert/ModernDeadResourceCleanupTest.java)
+- 测试：[ModernDeadResourceCleanupTest](../../../core/src/test/java/top/syshub/viarp/convert/ModernDeadResourceCleanupTest.java)
   的 removesAtlasesThatVanillaNoLongerRegisters（86.0 → 86.1 时删 beds.json，保留仍在注册的 blocks.json）。
 
 ## 5. 边界与观察项

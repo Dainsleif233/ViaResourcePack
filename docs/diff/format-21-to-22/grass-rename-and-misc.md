@@ -33,7 +33,7 @@
 
 ### 1.3 `IntermediatePackUpgrades` `case 22` 实现剖析
 
-[`IntermediatePackUpgrades.java`](../../../src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java#L65-L69) 的 `case 22` 由 [`renameVanillaResource(workspace, 22, "grass", "short_grass", true)`](../../../src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java#L151-L174) 与 [`migrateShortGrassLanguageKey22`](../../../src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java#L689-L702) 两部分组成：
+[`IntermediatePackUpgrades.java`](../../../core/src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java#L65-L69) 的 `case 22` 由 [`renameVanillaResource(workspace, 22, "grass", "short_grass", true)`](../../../core/src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java#L151-L174) 与 [`migrateShortGrassLanguageKey22`](../../../core/src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java#L689-L702) 两部分组成：
 - **资产改名与引用改写**：
   - 将 `assets/minecraft/textures/{item,block}/grass.png`（含可选 `.mcmeta`）、`models/{item,block}/grass.json` 与 `blockstates/grass.json` 改名为 `short_grass.*`；
   - 遍历全包 `assets/<ns>/models/*.json`（不含 `models/equipment/`）与 `assets/<ns>/blockstates/*.json`，重写 `parent`、`textures[*]`、`overrides[*].model`、`elements[*].faces.*.texture`、`variants.*.model` 与 `multipart[*].apply.model` 中匹配 `"item/grass"` / `"block/grass"`（及带 `"minecraft:"` 前缀形式）的引用。

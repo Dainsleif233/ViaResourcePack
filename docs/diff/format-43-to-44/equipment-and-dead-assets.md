@@ -7,7 +7,7 @@
 - 26 个文件，内容逐键相同（实测 chainmail、leather、iron、elytra、turtle_scute、trader_llama、red_carpet）⇒ 纯移动。
 - 贴图路径不变：`EquipmentClientInfo.Layer` 把 texture id 解析为 `textures/entity/equipment/<layerType>/<path>.png`（补丁 :21642）。
 
-项目实现：`moveEquipmentDefinitions`（`src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java:654-688`）只搬 root 仅含 `layers`、层类型属于 `humanoid`/`humanoid_leggings`/`wings`/`wolf_body`/`horse_body`/`llama_body`、每层只有 `texture`（可选布尔 `use_player_texture`、`dyeable`）的文件；其余告警保留。目标已存在时按红线 13「挪」处理：删旧文件并告警 `modern equipment definition already exists at ...; obsolete source removed`，保留作者已适配的目标文件，不再中止整包。
+项目实现：`moveEquipmentDefinitions`（`core/src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java:654-688`）只搬 root 仅含 `layers`、层类型属于 `humanoid`/`humanoid_leggings`/`wings`/`wolf_body`/`horse_body`/`llama_body`、每层只有 `texture`（可选布尔 `use_player_texture`、`dyeable`）的文件；其余告警保留。目标已存在时按红线 13「挪」处理：删旧文件并告警 `modern equipment definition already exists at ...; obsolete source removed`，保留作者已适配的目标文件，不再中止整包。
 
 ## 2 blockstate 与 block 模型
 

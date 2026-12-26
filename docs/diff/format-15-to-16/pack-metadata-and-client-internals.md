@@ -55,7 +55,7 @@
 
 ### 1.3 ViaResourcePack 实现对比
 
-- ViaResourcePack 的 [PackMetadata.java](file:///D:/Code/jsucraft/Mods/ViaResourcePack/src/main/java/top/syshub/viarp/pack/PackMetadata.java) 完备实现了 `supported_formats` 的各种复杂形态的解析：
+- ViaResourcePack 的 [PackMetadata.java](file:///D:/Code/jsucraft/Mods/ViaResourcePack/core/src/main/java/top/syshub/viarp/pack/PackMetadata.java) 完备实现了 `supported_formats` 的各种复杂形态的解析：
   - `FIRST_LEGACY_RANGE = 16`，精准锚定了 23w31a 作为整型多版本范围的起始点；
   - 正确兼容整型数字、单元素/双元素数组，以及包含 `min_inclusive` / `max_inclusive` 键的对象；
   - 在升级重写 `pack.mcmeta` 时（`withProjectedOverlays`），能够将目标版本格式精确投射到元数据中，保持与原版规则一致。

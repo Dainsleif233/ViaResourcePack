@@ -12,7 +12,7 @@
 4. **第三条：`bad_omen_121` 实验性精灵并入正式 `bad_omen`（B 类，改名）**。资产侧 `textures/mob_effect/bad_omen_121.png` 删除，`bad_omen.png` 换成它的字节；代码侧 `MobEffectTextureManager` 删掉整个 `FeatureFlags.UPDATE_1_21` 特判。旧包覆盖的 `bad_omen.png` 在新版是**唯一**的读取目标，不再有「实验性开关ON时读另一个文件」的分叉。
 5. **第四条：画（painting）变体改为数据驱动（B 类，data pack）**。`pack_format.data` 41 → 42，`data/minecraft/painting_variant/*.json` 由 0 个变成 50 个，每个带 `asset_id`；渲染器把 width/height 的单位从「16 像素方块数」改成「像素数」，**视觉等价**。`data/` 侧不在本模组处理范围（模组只处理 `assets/`），且 `assets/` 侧的旧 31 张画贴图字节一个都没变。
 6. **补丁其余 75 个文件全是纯 Java**：选项界面整包搬到 `gui/screens/options/`（46 个文件里 34 个是搬迁的增删对）、会话级搜索树重构（`SessionSearchTrees` 取代 `SearchRegistry`）、粒子绘制收敛、事件码增删、各类方法签名带 `Player` 参数。**零资源文件格式影响**。
-7. **迁移实现对比：格式 33 的三条缺口已全部补齐**。节点 `33` 收录在 [PackFormatHistory.FORMATS](../../../src/main/java/top/syshub/viarp/convert/PackFormatHistory.java#L19-L24)，[IntermediatePackUpgrades](../../../src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java) 的 `case 33` 现在做两件事：`migrateOminousSounds33`（两条事件改名 + 7 对 OGG 改名 + `turn_off.ogg` 删除，并同步 `sounds.json` 的 `sounds` 数组引用）与 `mergeBadOmen121`（`bad_omen_121.png` 并入 `bad_omen.png`，四状态含 `.mcmeta` 成对）。第 5 条（painting asset_id 语义）落在 `data/` 侧不属于本模组职责。逐项对照见 §4。
+7. **迁移实现对比：格式 33 的三条缺口已全部补齐**。节点 `33` 收录在 [PackFormatHistory.FORMATS](../../../core/src/main/java/top/syshub/viarp/convert/PackFormatHistory.java#L19-L24)，[IntermediatePackUpgrades](../../../core/src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java) 的 `case 33` 现在做两件事：`migrateOminousSounds33`（两条事件改名 + 7 对 OGG 改名 + `turn_off.ogg` 删除，并同步 `sounds.json` 的 `sounds` 数组引用）与 `mergeBadOmen121`（`bad_omen_121.png` 并入 `bad_omen.png`，四状态含 `.mcmeta` 成对）。第 5 条（painting asset_id 语义）落在 `data/` 侧不属于本模组职责。逐项对照见 §4。
 
 ---
 
@@ -76,7 +76,7 @@
 
 **判定需要迁移（C 类）**：24w18a 起原版 `sounds.json` 里这两个旧键**一个都不剩**，`26.4` 的 `SoundEvents.java:558` / `:560` 只注册 `block.trial_spawner.ominous_activate` 与 `block.trial_spawner.ambient_ominous`。若旧包自带一份 `sounds.json`（整文件替换原版），游戏启动时 `SoundEngine.reload()` 会对每个内置事件调 `getSoundEvent`，拿不到注册就 `LOGGER.warn("Missing sound for event: {}")` 并**静音**——不是崩溃，但试炼刷怪笼的不祥音效彻底消失。
 
-这与格式 2/4 处理的同类问题结构一致（[ClassicSoundUpgrades](../../../src/main/java/top/syshub/viarp/convert/classic/ClassicSoundUpgrades.java) 用 `format-<edge>-sound-events.tsv` 做旧键→新键改名删除）。
+这与格式 2/4 处理的同类问题结构一致（[ClassicSoundUpgrades](../../../core/src/main/java/top/syshub/viarp/convert/classic/ClassicSoundUpgrades.java) 用 `format-<edge>-sound-events.tsv` 做旧键→新键改名删除）。
 
 ### 2.2 C 类死文件：铜灯音效合并
 
@@ -140,11 +140,11 @@
 | `painting_variant/*.json` 数据驱动 | 否（`data` 侧，且资产零变化） | 不处理 `data/` | 正确（红线 12） |
 | 其余 75 文件 | 否 | — | pass-through 正确 |
 
-实现入口：[IntermediatePackUpgrades](../../../src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java) 的 `case 33: migrateOminousSounds33(workspace); mergeBadOmen121(workspace); break;`；声音件复用 [ClassicSoundUpgrades](../../../src/main/java/top/syshub/viarp/convert/classic/ClassicSoundUpgrades.java)（为跨包复用把 `ClassicSoundUpgrades` 与 `migrateEvents` / `migrateSoundFiles` 提升为 `public`，并按格式泛化路径表）。
+实现入口：[IntermediatePackUpgrades](../../../core/src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java) 的 `case 33: migrateOminousSounds33(workspace); mergeBadOmen121(workspace); break;`；声音件复用 [ClassicSoundUpgrades](../../../core/src/main/java/top/syshub/viarp/convert/classic/ClassicSoundUpgrades.java)（为跨包复用把 `ClassicSoundUpgrades` 与 `migrateEvents` / `migrateSoundFiles` 提升为 `public`，并按格式泛化路径表）。
 
 ### 4.1 缺口 ①：声音事件改名（已实现）
 
-复用格式 2/4 的成熟机制，新增表 [format-33-sound-events.tsv](../../../src/main/resources/viarp/migrations/classic/format-33-sound-events.tsv)：
+复用格式 2/4 的成熟机制，新增表 [format-33-sound-events.tsv](../../../core/src/main/resources/viarp/migrations/classic/format-33-sound-events.tsv)：
 
 ```
 block.trial_spawner.ambient_charged	block.trial_spawner.ambient_ominous
@@ -157,7 +157,7 @@ block.trial_spawner.charge_activate	block.trial_spawner.ominous_activate
 
 ### 4.2 缺口 ②：声音 OGG 文件改名/删除（已实现）
 
-新增表 [format-33-sound-files.tsv](../../../src/main/resources/viarp/migrations/classic/format-33-sound-files.tsv)（7 对逐字节相同的纯改名），把 `migrateLegacyFiles` 里硬编码格式 2 的路径表逻辑抽成 `migrateSoundFiles(workspace, edge, paths)`——只有格式 2 保留「无映射的 `sound/records/music` 前缀」警告，33 不误报。
+新增表 [format-33-sound-files.tsv](../../../core/src/main/resources/viarp/migrations/classic/format-33-sound-files.tsv)（7 对逐字节相同的纯改名），把 `migrateLegacyFiles` 里硬编码格式 2 的路径表逻辑抽成 `migrateSoundFiles(workspace, edge, paths)`——只有格式 2 保留「无映射的 `sound/records/music` 前缀」警告，33 不误报。
 
 **引用侧必须跟改**（本边界新发现的实质缺陷）：26.4 的 `Sound` 里 `SOUND_LISTER = new FileToIdConverter("sounds", ".ogg")`、`getPath()` 返回 `idToFile(location)`，即 `sounds.json` 的 `sounds` 数组元素就是 `sounds/<path>.ogg` 的资源路径。只移文件不改引用，等于把声音指向不存在的文件（运行时静音 + "Missing sound for event"）。所以 `migrateEvents` 新增 `fileAliases` 参数，在 `reference` 里对原版命名空间的非事件路径一并改写；键值用 `stripSoundPath` 归一化成 `block/trial_spawner/ambient_ominous1` 这一形式（先 `MigrationTables.assetPath` 去 `assets/<ns>/`，再剥 `sounds/` 与 `.ogg`）。
 

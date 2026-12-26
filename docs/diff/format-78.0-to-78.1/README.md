@@ -85,8 +85,8 @@ textures/entity/horse/mule_baby.png
 
 | 项 | 现状 | 结论 |
 | --- | --- | --- |
-| `ModernPackUpgrades` 的 78.1 分支 | 没有（[ModernPackUpgrades.java](../../../src/main/java/top/syshub/viarp/convert/modern/ModernPackUpgrades.java) 的分派在 76.0 之后直接到 83.0，77/78/78.1/79 均为直通） | 本节点无需迁移，直通即完整 |
-| 格式节点表 | `PackFormatHistory` 的节点串包含 `78 78.1`（[PackFormatHistory.java](../../../src/main/java/top/syshub/viarp/convert/PackFormatHistory.java)） | 已能路由到 78.1 |
+| `ModernPackUpgrades` 的 78.1 分支 | 没有（[ModernPackUpgrades.java](../../../core/src/main/java/top/syshub/viarp/convert/modern/ModernPackUpgrades.java) 的分派在 76.0 之后直接到 83.0，77/78/78.1/79 均为直通） | 本节点无需迁移，直通即完整 |
+| 格式节点表 | `PackFormatHistory` 的节点串包含 `78 78.1`（[PackFormatHistory.java](../../../core/src/main/java/top/syshub/viarp/convert/PackFormatHistory.java)） | 已能路由到 78.1 |
 | 单元测试 | 没有 78/78.1 测试 | 没有迁移逻辑就没有可测的分支；不建议为直通节点加空测试 |
 | 迁移台账 | `migration-gaps.md` 只有 78.0 行（绊线），没有 78.1 行 | 与本节点一致：没有需要记录的缺口 |
 

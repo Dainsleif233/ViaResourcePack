@@ -56,7 +56,7 @@
 
 ## 6. 迁移规则（已实现）
 
-位置：[ModernPackUpgrades.java:80-81](../../../src/main/java/top/syshub/viarp/convert/modern/ModernPackUpgrades.java#L80-L81) 的 71.0 分支 → `migrateMipmapMetadata`（[:124-169](../../../src/main/java/top/syshub/viarp/convert/modern/ModernPackUpgrades.java#L124-L169)）。
+位置：[ModernPackUpgrades.java:80-81](../../../core/src/main/java/top/syshub/viarp/convert/modern/ModernPackUpgrades.java#L80-L81) 的 71.0 分支 → `migrateMipmapMetadata`（[:124-169](../../../core/src/main/java/top/syshub/viarp/convert/modern/ModernPackUpgrades.java#L124-L169)）。
 
 适用对象：`assets/<任意命名空间>/textures/**/*.png.mcmeta`。纹理元数据与命名空间无关，属于格式级（解析器）迁移，因此不限制在原版命名空间。
 
@@ -75,7 +75,7 @@
 
 ## 7. 测试清单
 
-已由 [ModernFormat71UpgradeTest](../../../src/test/java/top/syshub/viarp/convert/ModernFormat71UpgradeTest.java) 覆盖（10 个用例，全部通过）：
+已由 [ModernFormat71UpgradeTest](../../../core/src/test/java/top/syshub/viarp/convert/ModernFormat71UpgradeTest.java) 覆盖（10 个用例，全部通过）：
 
 1. `true` → `dark_cutout`，`blur`/`clamp`/`animation` 保留（`mapsDarkenedCutoutTrueToDarkCutout`）。
 2. `false` → `auto`，且不产生 71.0 告警（`mapsExplicitFalseToAutoQuietly`）。

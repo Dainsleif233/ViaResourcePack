@@ -45,8 +45,8 @@
 
 ## 4 迁移实现对比
 
-- `PackFormatHistory.FORMATS` 含 64（`src/main/java/top/syshub/viarp/convert/PackFormatHistory.java:21`）。
-- `IntermediatePackUpgrades` 的 switch 没有 `case 64`（也没有 `case 63`），落到 `default: break`（原样通过；见 `src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java:277-279`）。
+- `PackFormatHistory.FORMATS` 含 64（`core/src/main/java/top/syshub/viarp/convert/PackFormatHistory.java:21`）。
+- `IntermediatePackUpgrades` 的 switch 没有 `case 64`（也没有 `case 63`），落到 `default: break`（原样通过；见 `core/src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java:277-279`）。
 - `src/test` 没有 64 的测试；本页建立前 `docs/diff/README.md` 也没有 63→64 行。
 
 | 差异 | 类别 | 能否迁移 | 项目实现 |

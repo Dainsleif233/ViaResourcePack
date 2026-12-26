@@ -41,7 +41,7 @@
 
 ## 4 迁移规则（已实现）
 
-实现：`Shader84Upgrades`（`src/main/java/top/syshub/viarp/convert/modern/Shader84Upgrades.java`），
+实现：`Shader84Upgrades`（`core/src/main/java/top/syshub/viarp/convert/modern/Shader84Upgrades.java`），
 由 `ModernPackUpgrades.apply` 的 84.0 分支调用。
 
 1. 只处理 `assets/minecraft/`：

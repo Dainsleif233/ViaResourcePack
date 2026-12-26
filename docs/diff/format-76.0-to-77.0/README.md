@@ -65,12 +65,12 @@
 | 检查项 | 现状 |
 | --- | --- |
 | 77.0 分支 | 已有：`ModernPackUpgrades.java:92-93` → `EntityTextureMoves77Upgrade.apply(workspace)` |
-| 映射表 | `src/main/resources/viarp/migrations/modern/format-77-entity-textures.tsv`，76 条；旧名是 50/51/53 迁移之后的路径（temperate_pig、temperate_cow、temperate_chicken、sheep_wool） |
+| 映射表 | `core/src/main/resources/viarp/migrations/modern/format-77-entity-textures.tsv`，76 条；旧名是 50/51/53 迁移之后的路径（temperate_pig、temperate_cow、temperate_chicken、sheep_wool） |
 | 兔子 | `EntityTextureMoves77Upgrade` 删除 8 个旧贴图及其 `.mcmeta`，并用 `warnFormat(77, ...)` 说明成人模型重建、旧图像素无法映射；不写 `rabbit_*.png` |
 | 目标已存在 | 保留目标文件、删除旧文件与边车，不告警（红线 13 的「挪」） |
 | 自定义命名空间 | 不处理：表里只有原版实体路径 |
 | 动画边车 | `.png.mcmeta` 随贴图一起移动 |
-| 测试 | `src/test/java/top/syshub/viarp/convert/ModernFormat77UpgradeTest.java`：7 个用例（移动 + 边车、05.md 独有的猫变体、嵌套子目录、目标已存在、兔子删除、自定义命名空间、无来源时静默） |
+| 测试 | `core/src/test/java/top/syshub/viarp/convert/ModernFormat77UpgradeTest.java`：7 个用例（移动 + 边车、05.md 独有的猫变体、嵌套子目录、目标已存在、兔子删除、自定义命名空间、无来源时静默） |
 | 验证 | `JAVA_HOME=D:/Environments/Java/zulu25 ./gradlew test --tests 'top.syshub.viarp.convert.ModernFormat77UpgradeTest' checkArchitecture` 通过（7 tests，exit 0） |
 
 ### 4.2 剩余项

@@ -82,7 +82,7 @@ ExtraCodecs.POSITIVE_INT.optionalFieldOf("height").forGetter(AnimationMetadataSe
 - `villager.hat` 不是 `none`/`partial`/`full`：改写为 `none` 或删字段。
 - `frames` 中的非法元素（`null`、数组、布尔、负数索引）：删该元素，与原版 45a 的「跳过」一致。
 - `texture` 的 `blur`/`clamp` 没有可迁移的字段变化；唯一的新风险是「值类型写错时从告警变成重载失败」，这属于作者写错，不构成迁移规则。
-- 项目实现：`Metadata45Upgrades`（`src/main/java/top/syshub/viarp/convert/intermediate/Metadata45Upgrades.java`）逐 `.mcmeta` 扫描全部命名空间，只修 `animation` 与 `villager`；规则是「新 codec 会拒绝的字段/元素就删回默认值」，因为它们在 46a 会让整次重载失败。
+- 项目实现：`Metadata45Upgrades`（`core/src/main/java/top/syshub/viarp/convert/intermediate/Metadata45Upgrades.java`）逐 `.mcmeta` 扫描全部命名空间，只修 `animation` 与 `villager`；规则是「新 codec 会拒绝的字段/元素就删回默认值」，因为它们在 46a 会让整次重载失败。
 
 ## 5 纹理加载管线重构（只改 Java）
 
@@ -96,4 +96,4 @@ ExtraCodecs.POSITIVE_INT.optionalFieldOf("height").forGetter(AnimationMetadataSe
 
 ## 6 项目现状
 
-`IntermediatePackUpgrades` 的 `case 45` 现在调用 `Metadata45Upgrades.apply`：扫描全部命名空间的 `.mcmeta`，把 `animation`/`villager` 修成 46a codec 能接受的形状并逐文件告警。单测见 `src/test/java/top/syshub/viarp/convert/IntermediateFormat45UpgradeTest.java`。其余 section（`texture`/`gui`/`language`）的 codec 未变，不处理。
+`IntermediatePackUpgrades` 的 `case 45` 现在调用 `Metadata45Upgrades.apply`：扫描全部命名空间的 `.mcmeta`，把 `animation`/`villager` 修成 46a codec 能接受的形状并逐文件告警。单测见 `core/src/test/java/top/syshub/viarp/convert/IntermediateFormat45UpgradeTest.java`。其余 section（`texture`/`gui`/`language`）的 codec 未变，不处理。

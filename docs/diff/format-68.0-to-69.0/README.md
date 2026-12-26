@@ -85,12 +85,12 @@
 
 ## 4 迁移实现对比
 
-- 分发：`ResourcePackUpgrader` 对 `major >= 65` 调用 `ModernPackUpgrades.apply`（`src/main/java/top/syshub/viarp/convert/ResourcePackUpgrader.java:54-57`）。
-- `ModernPackUpgrades.apply` 的 if/else 链从 `src/main/java/top/syshub/viarp/convert/modern/ModernPackUpgrades.java:49` 开始，依次处理 65.0、70.0、71.0、73.0、83.0、86–87、88.0、89.0、91.0、94.0、95.0、96.0、97.0；**没有 69.0 分支**，落空即不做任何修改（原样通过）。
+- 分发：`ResourcePackUpgrader` 对 `major >= 65` 调用 `ModernPackUpgrades.apply`（`core/src/main/java/top/syshub/viarp/convert/ResourcePackUpgrader.java:54-57`）。
+- `ModernPackUpgrades.apply` 的 if/else 链从 `core/src/main/java/top/syshub/viarp/convert/modern/ModernPackUpgrades.java:49` 开始，依次处理 65.0、70.0、71.0、73.0、83.0、86–87、88.0、89.0、91.0、94.0、95.0、96.0、97.0；**没有 69.0 分支**，落空即不做任何修改（原样通过）。
 - 69.0 的处理：
-  - `Shader69Diagnostics.inspect`（`src/main/java/top/syshub/viarp/convert/modern/Shader69Diagnostics.java`）：包内覆写 `assets/minecraft/shaders/core/position_tex_color.{vsh,fsh}` 时告警「CELESTIAL 已改用 core/position_tex，该覆写可能无人读取」；覆写 `assets/minecraft/shaders/include/light.glsl` 且不含 `minecraft_compute_light` 时告警「PER_FACE_LIGHTING 实体程序可能编译失败」。两处都只告警、保留原文件。
+  - `Shader69Diagnostics.inspect`（`core/src/main/java/top/syshub/viarp/convert/modern/Shader69Diagnostics.java`）：包内覆写 `assets/minecraft/shaders/core/position_tex_color.{vsh,fsh}` 时告警「CELESTIAL 已改用 core/position_tex，该覆写可能无人读取」；覆写 `assets/minecraft/shaders/include/light.glsl` 且不含 `minecraft_compute_light` 时告警「PER_FACE_LIGHTING 实体程序可能编译失败」。两处都只告警、保留原文件。
   - 通用告警 `warnUnsupportedExtensions`（`ModernPackUpgrades.java:483-498`）：包内存在 `shaders/`、`post_effect/` 时提示核对 uniform/渲染通道/接口，存在 `optifine/`、`mcpatcher/`、`citresewn/` 时提示核对模组支持。
-- `PackFormatHistory.FORMATS` 含 69（`src/main/java/top/syshub/viarp/convert/PackFormatHistory.java:22`）。
+- `PackFormatHistory.FORMATS` 含 69（`core/src/main/java/top/syshub/viarp/convert/PackFormatHistory.java:22`）。
 - 测试：`src/test` 没有 69 专属测试；`docs/research/migration-gaps.md` 的 69 行记在「诊断型分支」表里（结论是纯挂警告，但「该节点本身无资源包可见变更」的措辞不准确：`assets/**` 有 89 处变更，只是都不需要迁移）。
 
 | 差异 | 类别 | 能否迁移 | 项目实现 |
@@ -110,5 +110,5 @@
 - **P0（必做）**：无。不需要版本行改写，也不需要对旧包文件做任何改写。
 - **P1（文档）**：`docs/diff/README.md` 已登记 `68.0 → 69.0` 索引行；`migration-gaps.md` 的 69 行已更新为该节点只作着色器诊断告警。
 - **P2（可选）**：`position_tex_color` 覆写与旧 `light.glsl` 副本的告警已实现（`Shader69Diagnostics`，保留文件）；若将来能证明零消费者，再考虑删除。
-- 单测：`src/test/java/top/syshub/viarp/convert/ModernFormat69UpgradeTest.java` 覆盖两类告警、无覆写时不告警、已合并新函数的 `light.glsl` 不告警、自定义命名空间不处理。
+- 单测：`core/src/test/java/top/syshub/viarp/convert/ModernFormat69UpgradeTest.java` 覆盖两类告警、无覆写时不告警、已合并新函数的 `light.glsl` 不告警、自定义命名空间不处理。
 - 维基 69.0 条目的三项（villager.png 像素、PER_FACE_LIGHTING、版本 330）都已在本页逐项核对：前两项是原版内容/新增分支，第三项不构成必须改动。

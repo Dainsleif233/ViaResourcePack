@@ -70,7 +70,7 @@
 
 | 项 | 当前实现 | 位置 | 结论 |
 |----|----------|------|------|
-| `elements[].shade` → `shade_direction_override` | **已实现**：`false` → `"up"`、`true` 删字段、非法/冲突值告警保留 | `src/main/java/top/syshub/viarp/convert/modern/ModernPackUpgrades.java:145-146`（`case 91`）→ `migrateElementShade`（`:384-415`），`isGeometry`（`:734-737`）覆盖所有命名空间的 `models/**/*.json` | 与 JAR 实证一致；**无单元测试** |
+| `elements[].shade` → `shade_direction_override` | **已实现**：`false` → `"up"`、`true` 删字段、非法/冲突值告警保留 | `core/src/main/java/top/syshub/viarp/convert/modern/ModernPackUpgrades.java:145-146`（`case 91`）→ `migrateElementShade`（`:384-415`），`isGeometry`（`:734-737`）覆盖所有命名空间的 `models/**/*.json` | 与 JAR 实证一致；**无单元测试** |
 | `item/light` 无消费者清理 | **未实现** | — | 待定方案见 4.2 |
 | OIT 深度边界着色器契约 | **未实现** | — | 待定方案见 4.2 |
 | `end_of_frame` / 后处理列表 | 无需迁移 | — | JSON 路径与 schema 未变 |

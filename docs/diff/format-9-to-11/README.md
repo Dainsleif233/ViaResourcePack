@@ -11,7 +11,7 @@
   - **目标基准**：Minecraft 快照 22w42a（Format 11，1.19.3 系列首个公开开发快照，声明 `"resource": 11, "data": 10`）。
 - **关于跳过格式 10 的事实**：
   - 在 Minecraft 1.19 发布周期中，格式 10 仅作为数据包（Data Pack）的格式编号（`"data": 10`），**客户端资源包格式 10 从未正式发行**。
-  - 22w42a 中资源包格式直接由 9 递增到 11（参见 [PackFormatHistory.java](../../../src/main/java/top/syshub/viarp/convert/PackFormatHistory.java) 与 [docs/research/classic-pack-formats.md](../../research/classic-pack-formats.md)）。
+  - 22w42a 中资源包格式直接由 9 递增到 11（参见 [PackFormatHistory.java](../../../core/src/main/java/top/syshub/viarp/convert/PackFormatHistory.java) 与 [docs/research/classic-pack-formats.md](../../research/classic-pack-formats.md)）。
 
 ---
 

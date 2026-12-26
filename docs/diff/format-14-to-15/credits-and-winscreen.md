@@ -160,7 +160,7 @@ if (StringUtils.isNotEmpty(string2)) {
 
 ### 3.2 实现细节（`ClassicPackUpgrades.upgradeCredits`）
 
-在 [ClassicPackUpgrades.java](file:///D:/Code/jsucraft/Mods/ViaResourcePack/src/main/java/top/syshub/viarp/convert/classic/ClassicPackUpgrades.java) 中实现自动保真迁移：
+在 [ClassicPackUpgrades.java](file:///D:/Code/jsucraft/Mods/ViaResourcePack/core/src/main/java/top/syshub/viarp/convert/classic/ClassicPackUpgrades.java) 中实现自动保真迁移：
 ```java
             case 15:
                 ClassicUnicodeFonts.apply(workspace);

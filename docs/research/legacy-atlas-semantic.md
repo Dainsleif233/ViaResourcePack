@@ -1,6 +1,6 @@
 # 旧 terrain atlas：原版重绘格的语义白名单
 
-在[原有严格 RGBA 筛选](legacy-atlas-expansion.md)之外，为 [atlas-shared.tsv](../../src/main/resources/viarp/migrations/legacy/atlas-shared.tsv) 新增 **10 个 terrain 格**，合计 **75 terrain + 70 items**。准入证据是六版的同 ID、同坐标、同用途，以及目标方块实际引用的模型纹理；RGBA 只复核重绘与裁切。表末列仍写区分大小写的 **1.5.2 散图 stem**，不写现代名。
+在[原有严格 RGBA 筛选](legacy-atlas-expansion.md)之外，为 [atlas-shared.tsv](../../core/src/main/resources/viarp/migrations/legacy/atlas-shared.tsv) 新增 **10 个 terrain 格**，合计 **75 terrain + 70 items**。准入证据是六版的同 ID、同坐标、同用途，以及目标方块实际引用的模型纹理；RGBA 只复核重绘与裁切。表末列仍写区分大小写的 **1.5.2 散图 stem**，不写现代名。
 
 ## 原件、方法与注册偏移
 
@@ -64,4 +64,4 @@
 
 - **换坐标**：金、铁、钻石块 ID 41/42/57，a1.2.6 的注册是 i39/38/40，后五版是 i23/22/24。a1.2.6 的 `nq.<clinit>()V` 偏移依次为 932–959、962–989、1371–1398；1.4.7 的 `amq.<clinit>()V` 为 1516–1548、1551–1583、2073–2105。
 - **旧样本缺少消费者**：a1.2.6 不注册青金石矿/块、发射器、砂岩、蜘蛛网（ID 21/22/23/24/30）。不凭像素相似填未使用格；不把橡木、干海绵推及其他木种、湿态。既有 `tree_top` / 叶子通用格、音符盒/唱片机共图及未消费箭袋仍不放行；本批不声称穷尽全部旧图集布局。
-- **迁移实测**：六份原图集各取到独立临时目录，用 JDK 直接编译和调用现有 `LegacyTextureUpgrade.unstitch`、`toResourcePack`、`ClassicPackUpgrades.apply`（格式 2→3→4）。每份 10 格共 **60 格** 均通过三阶段的路径和全 256 像素 ARGB 验证；原图集保留，无额外动画元数据，格式 4 不残留旧复数目录源文件。未运行共享 Gradle。[格式 1 路径表](../../src/main/resources/viarp/migrations/legacy/texture-paths.tsv)已有十项；[格式 4 路径表](../../src/main/resources/viarp/migrations/classic/format-4-textures.tsv)同批接通 `blocks/brick → block/bricks`、`blocks/cobblestone_mossy → block/mossy_cobblestone`、`blocks/mob_spawner → block/spawner`。
+- **迁移实测**：六份原图集各取到独立临时目录，用 JDK 直接编译和调用现有 `LegacyTextureUpgrade.unstitch`、`toResourcePack`、`ClassicPackUpgrades.apply`（格式 2→3→4）。每份 10 格共 **60 格** 均通过三阶段的路径和全 256 像素 ARGB 验证；原图集保留，无额外动画元数据，格式 4 不残留旧复数目录源文件。未运行共享 Gradle。[格式 1 路径表](../../core/src/main/resources/viarp/migrations/legacy/texture-paths.tsv)已有十项；[格式 4 路径表](../../core/src/main/resources/viarp/migrations/classic/format-4-textures.tsv)同批接通 `blocks/brick → block/bricks`、`blocks/cobblestone_mossy → block/mossy_cobblestone`、`blocks/mob_spawner → block/spawner`。

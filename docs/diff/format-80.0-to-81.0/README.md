@@ -96,9 +96,9 @@
 
 | 项 | 位置 | 现状 |
 | --- | --- | --- |
-| 格式节点声明 | `src/main/java/top/syshub/viarp/convert/PackFormatHistory.java:22` | `81` 在 `FORMATS` 中，可解析 |
-| 迁移分派 | `src/main/java/top/syshub/viarp/convert/modern/ModernPackUpgrades.java` | 81.0 分支调用 `BannerBase81Upgrades.apply(workspace)` 与 `TranslucentModel81Upgrades.apply(workspace)`（80.0 之后） |
-| 单元测试 | `src/test/java/top/syshub/viarp/convert/ModernFormat81UpgradeTest.java` | 10 例：玻璃模型、玻璃板与红石粉、作者已适配、`#` 槽位引用、非钉住模型、其他命名空间、无模型、旗帜底色复制、盾牌底色带侧车、已适配的底色不覆盖 |
+| 格式节点声明 | `core/src/main/java/top/syshub/viarp/convert/PackFormatHistory.java:22` | `81` 在 `FORMATS` 中，可解析 |
+| 迁移分派 | `core/src/main/java/top/syshub/viarp/convert/modern/ModernPackUpgrades.java` | 81.0 分支调用 `BannerBase81Upgrades.apply(workspace)` 与 `TranslucentModel81Upgrades.apply(workspace)`（80.0 之后） |
+| 单元测试 | `core/src/test/java/top/syshub/viarp/convert/ModernFormat81UpgradeTest.java` | 10 例：玻璃模型、玻璃板与红石粉、作者已适配、`#` 槽位引用、非钉住模型、其他命名空间、无模型、旗帜底色复制、盾牌底色带侧车、已适配的底色不覆盖 |
 | 缺口记录 | `docs/research/migration-gaps.md` | 81.0 行改为「已实现（case 81.0 → TranslucentModel81Upgrades，单测 ModernFormat81UpgradeTest）」 |
 | 差异文档 | `docs/diff/` | 本目录（新增） |
 
@@ -108,9 +108,9 @@
 
 ## 7. 完善方案
 
-**P0（已实现）**：`src/main/java/top/syshub/viarp/convert/modern/TranslucentModel81Upgrades.java` 与 `BannerBase81Upgrades.java`，在 `ModernPackUpgrades` 的 `major == 81 && minor == 0` 分支依次调用。只处理原版钉住的 110 个模型路径（玻璃、玻璃板、16 色染色玻璃与玻璃板、8 个红石粉模型，由颜色表、部件后缀与名单拼出，不靠贴图名），把 `textures` 里除 `particle` 外的字符串条目改写成 `{"sprite": <原值>, "force_translucent": true}`。已经是对象形式、`#` 槽位引用、其他模型路径与其他命名空间一律不动；无需告警（红线 15）。
+**P0（已实现）**：`core/src/main/java/top/syshub/viarp/convert/modern/TranslucentModel81Upgrades.java` 与 `BannerBase81Upgrades.java`，在 `ModernPackUpgrades` 的 `major == 81 && minor == 0` 分支依次调用。只处理原版钉住的 110 个模型路径（玻璃、玻璃板、16 色染色玻璃与玻璃板、8 个红石粉模型，由颜色表、部件后缀与名单拼出，不靠贴图名），把 `textures` 里除 `particle` 外的字符串条目改写成 `{"sprite": <原值>, "force_translucent": true}`。已经是对象形式、`#` 槽位引用、其他模型路径与其他命名空间一律不动；无需告警（红线 15）。
 
-**P1（已完成）**：`src/test/java/top/syshub/viarp/convert/ModernFormat81UpgradeTest.java` 覆盖：玻璃模型的 `all` 被钉住而 `particle` 保持字符串、染色玻璃板与红石粉的多个槽位、作者已写的对象形式原样保留、`#` 引用不被替换、非钉住模型不动、其他命名空间不动、无模型时无告警、旗帜底色被复制且旧文件保留、盾牌底色连同 `.mcmeta` 复制、目标已存在时不覆盖也不告警。
+**P1（已完成）**：`core/src/test/java/top/syshub/viarp/convert/ModernFormat81UpgradeTest.java` 覆盖：玻璃模型的 `all` 被钉住而 `particle` 保持字符串、染色玻璃板与红石粉的多个槽位、作者已写的对象形式原样保留、`#` 引用不被替换、非钉住模型不动、其他命名空间不动、无模型时无告警、旗帜底色被复制且旧文件保留、盾牌底色连同 `.mcmeta` 复制、目标已存在时不覆盖也不告警。
 
 **不做**：`humanoid_baby` 装备层（增）、语言新键（增）、12 张美术贴图（原版美术）、9 个着色器（`textureSize` 归一化在 16×16 光照贴图上等价）。这些都不是旧包既有内容的定义变更。
 

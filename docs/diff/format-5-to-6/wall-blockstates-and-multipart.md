@@ -119,7 +119,7 @@ Minecraft 的 `multipart` 的 `when` 条件中，官方允许使用管道符 `|`
 
 ## 四、ViaResourcePack 项目实现对照
 
-在 ViaResourcePack 的 [ClassicWallUpgrade.java](file:///D:/Code/jsucraft/Mods/ViaResourcePack/src/main/java/top/syshub/viarp/convert/classic/ClassicWallUpgrade.java) 中，该迁移规则被完整实现并在升至格式 6 时自动触发：
+在 ViaResourcePack 的 [ClassicWallUpgrade.java](file:///D:/Code/jsucraft/Mods/ViaResourcePack/core/src/main/java/top/syshub/viarp/convert/classic/ClassicWallUpgrade.java) 中，该迁移规则被完整实现并在升至格式 6 时自动触发：
 
 ```java
 // top/syshub/viarp/convert/classic/ClassicWallUpgrade.java

@@ -12,7 +12,7 @@
 4. **`blit_screen` 是唯一「仍被消费但语义已变」的程序**：24w21a 的 `GameRenderer` 仍预加载它（字段 `blitShader`，预加载失败会抛异常），`PostPass` 仍读它做全屏 blit，但顶点输入从「**屏幕像素坐标 + 正交矩阵 + UV/Color 属性**」改成「**0..1 归一化坐标 + 无矩阵 + 只有 Position**」，引擎也不再灌 `ModelViewMat/ProjMat/ColorModulator`。旧覆写在新版会把全屏 blit 画错（不是崩溃），属「能加载、渲染错误」。
 5. **`ResourceLocation` 全量 API 改名是零资源语义变更**：补丁内 `new ResourceLocation(` 删除 **788** 处、`withDefaultNamespace` 出现 **780** 处；路径类字符串字面量**只有 1 条**被移除（`GUI_CREATIVE_TAB_PREFIX` 常量，改由页签枚举自带 `ResourceLocation`，实际路径一个字符都没变），**新增 0 条**。
 6. **资产侧目录结构零变化**：JAR 内 `assets/` 条目 **8457 → 8448**，新增 0 / 删除 9（全是上面那三个着色器程序）/ 变更 59（58 个 shader + `lang/en_us.json`）。`textures/`、`models/`、`blockstates/`、`font/`、`particles/`、`atlases/` **零增删**。
-7. **迁移实现对比：三条缺口已全部补齐**。节点 `34` 收录在 [PackFormatHistory.FORMATS](../../../src/main/java/top/syshub/viarp/convert/PackFormatHistory.java#L19-L24)，[IntermediatePackUpgrades](../../../src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java#L104-L107) 的 `case 34` 调用 [Shader34Upgrades.apply](../../../src/main/java/top/syshub/viarp/convert/intermediate/Shader34Upgrades.java#L26-L30)。逐项对照见 §4。
+7. **迁移实现对比：三条缺口已全部补齐**。节点 `34` 收录在 [PackFormatHistory.FORMATS](../../../core/src/main/java/top/syshub/viarp/convert/PackFormatHistory.java#L19-L24)，[IntermediatePackUpgrades](../../../core/src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java#L104-L107) 的 `case 34` 调用 [Shader34Upgrades.apply](../../../core/src/main/java/top/syshub/viarp/convert/intermediate/Shader34Upgrades.java#L26-L30)。逐项对照见 §4。
 8. **`shaders/program/*.json`（后处理）的 blend 仍在解析**：24w21a 里带 blend 解析的只剩 `EffectInstance`（`gej.class`），两条链在 24w21a 分道。**不能把 core 的结论推广到 program**——后处理程序 JSON 的 `blend` 依然是活的。
 
 ---
@@ -144,7 +144,7 @@
 | `ResourceLocation` 全量 API 改名 | 否（路径字面量零变化） | — | pass-through 正确 |
 | 其余 328 个文件 / 50 个资产变更 | 否 | — | pass-through 正确 |
 
-实现入口：[IntermediatePackUpgrades](../../../src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java#L104-L107) 的 `case 34` 调 [Shader34Upgrades.apply](../../../src/main/java/top/syshub/viarp/convert/intermediate/Shader34Upgrades.java#L26-L30)，内部三步：`deleteRetiredCorePrograms` → `deleteRetiredBlitScreen` → `warnIgnoredBlend`。三处处置都只碰 `assets/minecraft/shaders/core/`（`UpgradeWorkspace.fold` 前缀比对，大小写不敏感），自定义命名空间不读、不改、不报。测试见 [IntermediateFormat34UpgradeTest](../../../src/test/java/top/syshub/viarp/convert/IntermediateFormat34UpgradeTest.java)。
+实现入口：[IntermediatePackUpgrades](../../../core/src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java#L104-L107) 的 `case 34` 调 [Shader34Upgrades.apply](../../../core/src/main/java/top/syshub/viarp/convert/intermediate/Shader34Upgrades.java#L26-L30)，内部三步：`deleteRetiredCorePrograms` → `deleteRetiredBlitScreen` → `warnIgnoredBlend`。三处处置都只碰 `assets/minecraft/shaders/core/`（`UpgradeWorkspace.fold` 前缀比对，大小写不敏感），自定义命名空间不读、不改、不报。测试见 [IntermediateFormat34UpgradeTest](../../../core/src/test/java/top/syshub/viarp/convert/IntermediateFormat34UpgradeTest.java)。
 
 ### 4.1 ① `blend` 字段的失效告知（已实现）
 
@@ -156,7 +156,7 @@
 
 `RETIRED_PROGRAMS` 三对「退役 stem → 后继 stem」，命中 `assets/minecraft/shaders/core/<stem>.{json,vsh,fsh}` 的每个文件逐个 `deleteFile` 并单独留痕，警告说明「预加载入口已删、文件再也打不开」以及后继名。**不自动改名到后继**：后继在 24w21a 活着且有自己的消费方集合（`rendertype_armor_glint` 与 `rendertype_armor_entity_glint` 的 `.vsh`/`.fsh` 逐字节相同、`rendertype_glint_direct` 与 `rendertype_glint` 亦然），搬过去等同把这套定制扩到后继的全部消费方，属语义扩张。
 
-**与格式 25 的边界**：这三个 stem 仍在 [Shader25Upgrades.ACTIVE_CORE_PROGRAMS](../../../src/main/java/top/syshub/viarp/convert/intermediate/Shader25Upgrades.java#L48-L66) 里，在格式 25 是**正确的**（24w05a 时期它们是活程序，还要参与「活跃 .vsh 语义已变则保留并提示」的判定）。格式 34 自己独立判断，不改 25 的常量表——同一次转换里 25 节点先跑、34 节点后跑，25 提示过的文件会被 34 删掉，警告历史仍完整。
+**与格式 25 的边界**：这三个 stem 仍在 [Shader25Upgrades.ACTIVE_CORE_PROGRAMS](../../../core/src/main/java/top/syshub/viarp/convert/intermediate/Shader25Upgrades.java#L48-L66) 里，在格式 25 是**正确的**（24w05a 时期它们是活程序，还要参与「活跃 .vsh 语义已变则保留并提示」的判定）。格式 34 自己独立判断，不改 25 的常量表——同一次转换里 25 节点先跑、34 节点后跑，25 提示过的文件会被 34 删掉，警告历史仍完整。
 
 ### 4.3 ③ `blit_screen` 的死契约清理（已实现）
 

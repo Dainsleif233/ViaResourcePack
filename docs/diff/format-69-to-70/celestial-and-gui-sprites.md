@@ -53,7 +53,7 @@
 
 ### 1.4 项目实现
 
-- `src/main/java/top/syshub/viarp/convert/modern/ModernPackUpgrades.java:50-53`：`AliasFiles.texture("environment/sun", "environment/celestial/sun")`、`.../end_flash`、`CelestialMoonUpgrade.apply(workspace)`。
+- `core/src/main/java/top/syshub/viarp/convert/modern/ModernPackUpgrades.java:50-53`：`AliasFiles.texture("environment/sun", "environment/celestial/sun")`、`.../end_flash`、`CelestialMoonUpgrade.apply(workspace)`。
 - `AliasFiles`（同文件 :562 的嵌套类）复制 PNG 与边车、保留来源；来源保留的注释说明是为了不受管理的 shader/CIT 等引用。
 - `CelestialMoonUpgrade`：`UpgradePng.scaledSheet(128, 64)` 后按 `i%4`/`i/4` 写 8 张，目标已存在则跳过，不删源图。
 
@@ -92,7 +92,7 @@
 3. 两张都有 → 以 `small` 为准，`large` 告警。
 4. 作者 `small` 不是 32×32 时不要写 nine_slice 边车，只复制并告警。
 
-- 实现：[Gui70Upgrades](../../../src/main/java/top/syshub/viarp/convert/modern/Gui70Upgrades.java)；尺寸不是 32×32 时不写边车，旧 `small` 的 `.mcmeta` 不复制只告警；测试见 [ModernFormat70UpgradeTest](../../../src/test/java/top/syshub/viarp/convert/ModernFormat70UpgradeTest.java) 的 5 个效果背景用例。
+- 实现：[Gui70Upgrades](../../../core/src/main/java/top/syshub/viarp/convert/modern/Gui70Upgrades.java)；尺寸不是 32×32 时不写边车，旧 `small` 的 `.mcmeta` 不复制只告警；测试见 [ModernFormat70UpgradeTest](../../../core/src/test/java/top/syshub/viarp/convert/ModernFormat70UpgradeTest.java) 的 5 个效果背景用例。
 
 ## 3. 边车新字段：darkened_cutout_mipmap
 

@@ -67,8 +67,8 @@
 
 | 68.0 变化 | 当前处置 | 位置 | 判定 |
 |---|---|---|---|
-| `core/position_color_lightmap.{vsh,fsh}`、`core/position_color_tex_lightmap.{vsh,fsh}` 无消费者 | 存在才删，逐条告警 | [Shader68Upgrades.java:32-44](../../../src/main/java/top/syshub/viarp/convert/modern/Shader68Upgrades.java#L32-L44) | **已实现** |
-| `core/terrain.vsh` 的 lightmap UV 半纹素偏移 | 精确改写旧表达式；已适配的不动，异形写法只告警 | [Shader68Upgrades.java:50-68](../../../src/main/java/top/syshub/viarp/convert/modern/Shader68Upgrades.java#L50-L68) | **已实现** |
+| `core/position_color_lightmap.{vsh,fsh}`、`core/position_color_tex_lightmap.{vsh,fsh}` 无消费者 | 存在才删，逐条告警 | [Shader68Upgrades.java:32-44](../../../core/src/main/java/top/syshub/viarp/convert/modern/Shader68Upgrades.java#L32-L44) | **已实现** |
+| `core/terrain.vsh` 的 lightmap UV 半纹素偏移 | 精确改写旧表达式；已适配的不动，异形写法只告警 | [Shader68Upgrades.java:50-68](../../../core/src/main/java/top/syshub/viarp/convert/modern/Shader68Upgrades.java#L50-L68) | **已实现** |
 | 粒子 JSON schema／路径 | 不需要处置 | [patch:12571-12610] | 已覆盖（无变化） |
 | 粒子数据格式、视野外剔除、GUI／模型／皮肤、铜相关资产 | 不需要处置 | §2 | 已覆盖（无变化） |
 
@@ -80,9 +80,9 @@
 
 | 动作 | 落点 | 状态 |
 |---|---|---|
-| 68.0 分支：删除原版命名空间下这 4 个阶段文件（存在才删，逐条告警，语义与 85／96 的「删掉让原版程序接管」一致） | `Shader68Upgrades.removeDeadStages`，由 [ModernPackUpgrades.java:66-67](../../../src/main/java/top/syshub/viarp/convert/modern/ModernPackUpgrades.java#L66-L67) 的 68.0 分支调用 | 已落地 |
+| 68.0 分支：删除原版命名空间下这 4 个阶段文件（存在才删，逐条告警，语义与 85／96 的「删掉让原版程序接管」一致） | `Shader68Upgrades.removeDeadStages`，由 [ModernPackUpgrades.java:66-67](../../../core/src/main/java/top/syshub/viarp/convert/modern/ModernPackUpgrades.java#L66-L67) 的 68.0 分支调用 | 已落地 |
 | 包内存在 `assets/minecraft/shaders/core/terrain.vsh` 时精确改写 `minecraft_sample_lightmap`：只替换完整旧表达式 `clamp(uv / 256.0, vec2(0.5 / 16.0), vec2(15.5 / 16.0))` → `clamp((uv / 256.0) + 0.5 / 16.0, vec2(0.5 / 16.0), vec2(15.5 / 16.0))`；已含新偏移视为已适配；其它写法只告警保留 | `Shader68Upgrades.migrateTerrainLightmap` | 已落地 |
-| `ModernFormat68UpgradeTest`：4 个阶段被删且逐条告警；`terrain.vsh` 旧表达式被精确改写、已适配的不动、异形写法只告警；自定义命名空间不动；没有着色器时无变化 | [ModernFormat68UpgradeTest.java](../../../src/test/java/top/syshub/viarp/convert/ModernFormat68UpgradeTest.java) | 已落地（6 用例） |
+| `ModernFormat68UpgradeTest`：4 个阶段被删且逐条告警；`terrain.vsh` 旧表达式被精确改写、已适配的不动、异形写法只告警；自定义命名空间不动；没有着色器时无变化 | [ModernFormat68UpgradeTest.java](../../../core/src/test/java/top/syshub/viarp/convert/ModernFormat68UpgradeTest.java) | 已落地（6 用例） |
 | 更新本 README §4 与 `docs/research/migration-gaps.md` 的 68.0 行 | 文档 | 已落地 |
 
 验证命令：`JAVA_HOME=D:/Environments/Java/zulu25 ./gradlew test checkArchitecture`。

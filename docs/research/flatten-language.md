@@ -2,7 +2,7 @@
 
 # 格式 3 → 4：原版语言键的证据与覆盖范围
 
-[映射表](<../../src/main/resources/viarp/migrations/classic/format-4-language.tsv>)用于把原版
+[映射表](<../../core/src/main/resources/viarp/migrations/classic/format-4-language.tsv>)用于把原版
 `assets/minecraft/lang/*.lang` 转成 JSON 时改写**键**，不提供任何原版翻译值。旧端是 1.12.2，
 目标端是项目支持的最早版本 1.14.4；另用 1.13 首个正式格式 4 版本定位变更。下文的「匹配」指同一对象、
 变体或使用位置，不是相同的译文。未知键不应猜测，资源包作者提供的值也不应被改写成原版值。
@@ -63,7 +63,7 @@
   `enchantment` 30、`effect` 27、四种药水/药箭前缀各 20。旗帜图案占 608 条，不能把此数字当作独立对象数。
 - 新旧英文恰好相同的已收录行有 **1,517** 条，其中 **1,448** 条来自初始唯一同文候选；**54** 条译文不同，仍有具名对象依据。
   **1,568** 个目标键在正式版 1.13 已存在；只有红、绿、黄染料使用 1.14 的终点键（本表不是 1.13 目标映射）。
-- 逐项对照旧版 [ClassicPackUpgrades.java](<../../src/main/java/top/syshub/viarp/convert/classic/ClassicPackUpgrades.java>)
+- 逐项对照旧版 [ClassicPackUpgrades.java](<../../core/src/main/java/top/syshub/viarp/convert/classic/ClassicPackUpgrades.java>)
   中原先内联的 `FLAT_LANG`，保留 **23/23** 个键对。验证每个端点的键均在其 Mojang 字典中、目标无重复、
   旧键无重复并已排序；另检查上表列出的错误映射未被采纳。没有用运行游戏或其他语言文件的运行结果替代这些证据。
 - **精确格式：** UTF-8（无 BOM），LF，末行有换行；以 `#` 开头的行是注释。数据行仅含大小写敏感的

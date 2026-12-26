@@ -14,7 +14,7 @@
 3. **`clouds.fsh` 移除 OIT 支持**：不再包含 `oit.glsl`，也不再调用 `sampleColorForAccumulation` / `executeAlphaOnlyPhase`。
 4. **`terrain.fsh` 增加 `IMPROVED_FOG` 路径**：在同一个宏下新增 `SkySampler`、`CloudsSampler`、`CloudsDepthSampler` 与新的雾混合算法。
 5. **OIT include 的深度参数化**：`addTransmittance(float)` → `addTransmittance(float, float deviceDepth)`；`sampleColorForAccumulation(vec4)` → `(vec4, float deviceDepth)`，并保留一个 1 参重载。旧包若覆写这些 include 或直接调用它们，会因参数个数不匹配而编译失败。
-6. **99.0 的迁移已实现**（`Shader99Upgrades`），98.0 边界没有单独迁移；`PackFormatHistory.LAST_CLIENT_TARGET = 97.1`（`src/main/java/top/syshub/viarp/convert/PackFormatHistory.java:15`），`route` 在 `:48` 拒绝超过它的目标：98.0–104.0 已登记但不可达。详见 §4。
+6. **99.0 的迁移已实现**（`Shader99Upgrades`），98.0 边界没有单独迁移；`PackFormatHistory.LAST_CLIENT_TARGET = 97.1`（`core/src/main/java/top/syshub/viarp/convert/PackFormatHistory.java:15`），`route` 在 `:48` 拒绝超过它的目标：98.0–104.0 已登记但不可达。详见 §4。
 7. 全补丁没有 `Codec` 字段增删：非着色器的资源包 JSON schema 不变；语言只有值变化与新增键。
 
 ## 1. 版本跃迁与文件分组
@@ -69,13 +69,13 @@
 | `post_effect` 的 `screenquad` 引用 | `Shader99Upgrades.rewritePostEffectVertexShaders`：包内没有 `screenquad.vsh` 时改写为 `screentriangle` | 已实现 |
 | `screenquad.vsh` 覆写 | `Shader99Upgrades.removeUnusedScreenquadOverride`：没有后处理引用时删除并告警 | 已实现 |
 | OIT include | `Shader99Upgrades` 迁移 1 参定义与调用；92/94/95/96 的既有迁移不受影响 | 已实现 |
-| 单元测试 | `src/test/java/top/syshub/viarp/convert/modern/ModernFormat99UpgradeTest.java`（10 个用例） | 已实现 |
+| 单元测试 | `core/src/test/java/top/syshub/viarp/convert/modern/ModernFormat99UpgradeTest.java`（10 个用例） | 已实现 |
 
 `docs/research/migration-gaps.md:164` 把 99.0 记为「`screenquad` 是纯改名，但依赖的顶点格式已变，不宜机械改名」。本次取证显示：99.0 的后处理顶点格式仍是空格式，`screenquad.vsh` 与 `screentriangle.vsh` 都只用 `gl_VertexIndex` 生成全屏覆盖，差别在深度约定（`z = 0.0` 或 `-1.0`）与 `texCoord` 推导；引用改名本身是安全的，真正的条件是包内是否自带同 id 的覆写文件（见子文档）。
 
 ### 4.2 迁移规则（已实现）
 
-实现位于 `src/main/java/top/syshub/viarp/convert/modern/Shader99Upgrades.java`，由 `ModernPackUpgrades` 的 99.0 分支调用。
+实现位于 `core/src/main/java/top/syshub/viarp/convert/modern/Shader99Upgrades.java`，由 `ModernPackUpgrades` 的 99.0 分支调用。
 
 1. **后处理引用**（所有命名空间）：
    - 包内 `post_effect/*.json` 引用 `minecraft:core/screenquad`，且包内存在 `assets/minecraft/shaders/core/screenquad.vsh` → **保持原样**：`ShaderManager` 在 99.0 按扩展名加载着色器，包内文件的 id 仍然解析，作者的自定义被保留。

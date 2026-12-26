@@ -38,7 +38,7 @@
 - 属于与格式 18 `options.language → options.language.title` 完全同构的**拆键派生**：
   - `options.accessibility` 仍有两个活跃消费方，**绝对不能删除**；
   - 旧包若在语言文件里自定义过 `options.accessibility`（或格式 18 从 `options.accessibility.title` 迁来的值），升级到格式 21 后在 `AccessibilityOnboardingScreen` 上会因缺少新键而回退原版默认值。
-- **项目现状**：[`IntermediatePackUpgrades`](../../../src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java#L40-L114) 当前没有 `case 21`（直接落入 `default`）。若要与 `c3e05f4` 对 `options.language` 的处理保持严格一致，可在 `case 21` 中当存在 `options.accessibility` 且不存在 `accessibility.onboarding.accessibility.button` 时派生新键并保留原键。
+- **项目现状**：[`IntermediatePackUpgrades`](../../../core/src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java#L40-L114) 当前没有 `case 21`（直接落入 `default`）。若要与 `c3e05f4` 对 `options.language` 的处理保持严格一致，可在 `case 21` 中当存在 `options.accessibility` 且不存在 `accessibility.onboarding.accessibility.button` 时派生新键并保留原键。
 
 ---
 

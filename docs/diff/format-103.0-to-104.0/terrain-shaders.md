@@ -90,7 +90,7 @@ Java 侧（`ChunkSectionsToRender.java`，补丁 :5941）：`ImprovedFogTextures
 
 ## 3. 实现
 
-已落地在 `src/main/java/top/syshub/viarp/convert/modern/Shader104Upgrades.java`：
+已落地在 `core/src/main/java/top/syshub/viarp/convert/modern/Shader104Upgrades.java`：
 
 - 只处理 `assets/minecraft/shaders/core/terrain.vsh` 与 `terrain.fsh` 的精确路径（原版按精确路径加载）。
 - vsh：三行全部命中才改写（插入 `packedData2`、索引改 `int(packedData2.y)`、光照坐标改 `packedData2.r`）；已出现 `packedData2` 时静默跳过，半匹配告警保留。

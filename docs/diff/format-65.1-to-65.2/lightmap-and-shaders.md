@@ -117,7 +117,7 @@ Java 侧的 `DimensionSpecialEffects` 把 `forceBrightLightmap` 字段换成 `ha
 
 ## 4. 迁移规则
 
-已实现：[Lightmap65Upgrades.java](../../../src/main/java/top/syshub/viarp/convert/modern/Lightmap65Upgrades.java)，入口是 [ModernPackUpgrades.java:62](../../../src/main/java/top/syshub/viarp/convert/modern/ModernPackUpgrades.java#L62) 的 `65.2` 分支。
+已实现：[Lightmap65Upgrades.java](../../../core/src/main/java/top/syshub/viarp/convert/modern/Lightmap65Upgrades.java)，入口是 [ModernPackUpgrades.java:62](../../../core/src/main/java/top/syshub/viarp/convert/modern/ModernPackUpgrades.java#L62) 的 `65.2` 分支。
 
 只处理精确路径 `assets/minecraft/shaders/core/lightmap.fsh`；大小写不同的条目（原版按精确路径加载，本来就不会被使用）与其他着色器、自定义命名空间不读不写。
 

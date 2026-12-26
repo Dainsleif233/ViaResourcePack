@@ -148,7 +148,7 @@ vec4 minecraft_sample_lightmap(sampler2D lightMap, ivec2 uv) {
 
 ## 4. 实现
 
-`src/main/java/top/syshub/viarp/convert/modern/Shader80Upgrades.java`（包私有 final class），在 `ModernPackUpgrades` 的 `case 80.0` 调用 `Shader80Upgrades.apply(workspace)`：
+`core/src/main/java/top/syshub/viarp/convert/modern/Shader80Upgrades.java`（包私有 final class），在 `ModernPackUpgrades` 的 `case 80.0` 调用 `Shader80Upgrades.apply(workspace)`：
 
 1. `deleteRetiredStages`：对 `core/rendertype_entity_alpha`、`core/rendertype_entity_decal` 的 `.vsh`/`.fsh` 逐文件 `deleteFile` + `warnFormat(80, file, ...)`，文案点名后继 `core/entity` 的 `DISSOLVE` 契约。
 2. `moveItemProgram`：
@@ -161,7 +161,7 @@ vec4 minecraft_sample_lightmap(sampler2D lightMap, ivec2 uv) {
 
 ## 5. 测试
 
-`src/test/java/top/syshub/viarp/convert/ModernFormat80UpgradeTest` 9 个用例：
+`core/src/test/java/top/syshub/viarp/convert/ModernFormat80UpgradeTest` 9 个用例：
 
 1. 6 个死阶段被删并各发一条告警。
 2. 旧物品阶段对整体挪到 `core/item.{vsh,fsh}`（`.fsh` 的未使用 `texCoord1` 声明被删）。

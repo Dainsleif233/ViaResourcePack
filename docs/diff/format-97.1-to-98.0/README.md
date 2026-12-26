@@ -62,10 +62,10 @@
 
 | 位置 | 现状 |
 | --- | --- |
-| `src/main/java/top/syshub/viarp/convert/modern/ModernPackUpgrades.java`（98.0 分支） | `major == 98 && minor == 0` → `Shader98Upgrades.apply(workspace)`（97.0 之后）。 |
-| `src/main/java/top/syshub/viarp/convert/modern/Shader98Upgrades.java` | 只扫 `assets/minecraft/shaders/**` 的 `.vsh/.fsh/.glsl`：删掉重复的 `OIT_NUMBER_OF_DEPTH_BINS` 声明；引用旧系数 ABI 的覆写整份删除并告警。 |
-| `src/test/java/top/syshub/viarp/convert/ModernFormat98UpgradeTest.java` | 11 例：声明删除（`const`/`#define`）、自定义箱数告警、旧 include 删除、新形式保留、只用宏的文件保留、空覆写删除、注释不算、自定义命名空间不动、CRLF 保留。 |
-| `src/main/java/top/syshub/viarp/convert/PackFormatHistory.java:15` | `LAST_CLIENT_TARGET = PackFormat.of(97, 1)` 未改：运行时仍以 97.1 为上限，98.0 规则在支持范围前移时生效。`PackFormatHistoryTest` 明确断言 `route(97.1, 98)` 抛错，提升上限属运行时支持范围决定。 |
+| `core/src/main/java/top/syshub/viarp/convert/modern/ModernPackUpgrades.java`（98.0 分支） | `major == 98 && minor == 0` → `Shader98Upgrades.apply(workspace)`（97.0 之后）。 |
+| `core/src/main/java/top/syshub/viarp/convert/modern/Shader98Upgrades.java` | 只扫 `assets/minecraft/shaders/**` 的 `.vsh/.fsh/.glsl`：删掉重复的 `OIT_NUMBER_OF_DEPTH_BINS` 声明；引用旧系数 ABI 的覆写整份删除并告警。 |
+| `core/src/test/java/top/syshub/viarp/convert/ModernFormat98UpgradeTest.java` | 11 例：声明删除（`const`/`#define`）、自定义箱数告警、旧 include 删除、新形式保留、只用宏的文件保留、空覆写删除、注释不算、自定义命名空间不动、CRLF 保留。 |
+| `core/src/main/java/top/syshub/viarp/convert/PackFormatHistory.java:15` | `LAST_CLIENT_TARGET = PackFormat.of(97, 1)` 未改：运行时仍以 97.1 为上限，98.0 规则在支持范围前移时生效。`PackFormatHistoryTest` 明确断言 `route(97.1, 98)` 抛错，提升上限属运行时支持范围决定。 |
 | `docs/research/migration-gaps.md`（98.0 行） | 已改为「已实现（…Shader98Upgrades…）」。 |
 
 ### 4.1 结论

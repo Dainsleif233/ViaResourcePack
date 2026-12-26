@@ -236,16 +236,17 @@ ZIP 产物按路径排序且时间戳固定；目录仍输出为目录。
 
 ## 5. 构建
 
-- Gradle wrapper 9.9.2、Loom 1.19.4；Maven 与游戏资源镜像由构建配置管理。
+- 工程拆成两个 Gradle 项目：`:core`（`core/`）是纯 Java 转换引擎，只依赖 JDK，不引用 Fabric 或 Minecraft；根项目是 Fabric 模组外壳（`ViaRpClient`、`ViaRpPaths`、配置、缓存、游戏内调度），通过 `implementation(project(":core"))` 使用转换引擎，并聚合 9 个适配器子项目。
+- Gradle wrapper 9.9.3、Loom 1.19.7；Maven 与游戏资源镜像由构建配置管理。
 - **用 JDK 25 构建，core 产出 Java 8 字节码**：用 `-source 8 -target 8`（major 52），不将整项目设成 `--release 8`。适配器编译时需要读取各版本的原版类型，包括新版本的 record；运行期仍以各客户端的 Java 要求为准。
 - 各适配器的 Java 目标和 Mixin `compatibilityLevel` 由矩阵生成。每族的运行门槛见 §2；core 的字节码版本不替代适配器与游戏的最低 JRE 要求。
 - 版本矩阵单一数据源 `gradle/adapters.toml`，由 `settings.gradle.kts`（它自己那几行小解析器）与 buildSrc 的 `viarp.mc.adapter` 插件共同消费。
-- 各适配器的 `fabric.mod.json` 与 mixin 配置由 `generateAdapterResources` 从矩阵生成，不入库——八份手写副本只会互相漂移。
+- 各适配器的 `fabric.mod.json` 与 mixin 配置由 `generateAdapterResources` 从矩阵生成，不入库——九份手写副本只会互相漂移。
 - 校验任务：
-  - `checkArchitecture`：扫描 core 的 class 常量池，禁止出现 `net/minecraft/` 与 `com/mojang/`（白名单 `net/fabricmc/api/`、`net/fabricmc/loader/api/`）。
+  - `checkArchitecture`：扫描 `:core` 的 class 常量池（`core/build/classes/java/main`），禁止出现 `net/minecraft/`、`com/mojang/` 与 `net/fabricmc/`。
   - `validateAdapterMatrix`：矩阵 ↔ 磁盘目录一致性 + 模拟 Loader 选择。
   - `verifyUniversalJar`：嵌套 jar 数量、`depends` 完整性、每个适配器恰好声明矩阵对应的 3 个 mixin 且对应 class 存在，并排除旧转换库及其打包依赖。`build` 同时安排 `universal` 和此校验；单独调用时只检查当前产物，不重新打包。
-- `universal`：core jar + 9 个嵌套适配器 → `build/libs/ViaResourcePack-<version>.jar`。
+- `universal`：`:core` 的纯转换类与迁移表 + 根项目 Fabric 整合 + 9 个嵌套适配器 → `build/libs/ViaResourcePack-<version>.jar`。纯转换核心自身的产物是 `core/build/libs/ViaResourcePack-core-<version>.jar`（`./gradlew :core:jar` 可单独构建，`./gradlew :core:test` 可单独测试，不需要 Fabric/Minecraft）。
 
 转换与缓存不依赖 Fabric API：只用 fabric-loader（`FabricLoader.getGameDir()` + `ClientModInitializer`）、minecraft 与 mixin。中英旧包提示是随 JAR 分发的语言资源；安装与客户端匹配的 Fabric API 资源加载模块时才进入原版语言栈，只有 Loader 时继续显示原版文字。
 

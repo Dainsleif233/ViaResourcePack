@@ -9,7 +9,7 @@
 2. **粒子类型一对二拆分（A 类判定：不迁移，理由留痕）**：`minecraft:gust_emitter` 拆分为 `gust_emitter_large`（`Provider(3.0, 7, 0)`）与 `gust_emitter_small`（`Provider(1.0, 3, 2)`）（[补丁 :2009-2010](../../../refer/diff/25-26.patch#L2009-L2010)）。一对二且三参数（scale/lifetime/tickDelay）组合无法从旧单文件唯一推导，无法机械推导等价映射；且 `gust_emitter` 粒子类型仅存在于 `24w03a` – `24w05b` 快照窗口（格式 24–25），正式版资源包不可能合法携带其覆盖文件，判定不存在需要迁移的旧包内容。
 3. **Pack API 与 known packs 协议（零资源包文件格式变化）**：`Pack.readMetaAndCreate` / `readPackMetadata` 改收 `PackLocationInfo` + `PackSelectionConfig` 记录，原版/内置/下载包的选择配置（fixed、插入位置、可移除性）收口为常量；客户端配置阶段新增 `handleSelectKnownPacks` 上报已知包，服务端选择后以 `SERVER_DATA` 资源参与 registry/tag 同步。均为引擎侧重构，不改变本地资源包文件格式，也不触及本模组的三个拦截点（本地路径 / 服务器路径 / 选包确认）。详见 [pack-api-known-packs-and-particles.md](pack-api-known-packs-and-particles.md)。
 4. **纯内容与引擎杂项（红线 12 范畴）**：犰狳动画关键帧重做（纯 Java 代码动画定义）、`WindChargeModel` / `WindChargeRenderer` 基类化为 `AbstractWindCharge`（纹理路径仍 `textures/entity/projectiles/wind_charge.png`）、`GustSeedParticle.Provider` 参数化、`DebugScreenOverlay` 迭代器清理、`CreateWorldScreen` 签名调整——不动任何资产路径与文件格式。
-5. **迁移实现对比**：格式节点 `26` 已收录进 [`PackFormatHistory.FORMATS`](../../../src/main/java/top/syshub/viarp/convert/PackFormatHistory.java#L19-L20) 路由链（`... 25 26 28 ...`），[`IntermediatePackUpgrades`](../../../src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java) 无 `case 26`——按本项目逐节点设计，未经确认安全性的发布节点不做迁移（default 不动），而格式 26 经全量核对**没有任何需要迁移的资源包定义变更**，pass-through 即完整实现。
+5. **迁移实现对比**：格式节点 `26` 已收录进 [`PackFormatHistory.FORMATS`](../../../core/src/main/java/top/syshub/viarp/convert/PackFormatHistory.java#L19-L20) 路由链（`... 25 26 28 ...`），[`IntermediatePackUpgrades`](../../../core/src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java) 无 `case 26`——按本项目逐节点设计，未经确认安全性的发布节点不做迁移（default 不动），而格式 26 经全量核对**没有任何需要迁移的资源包定义变更**，pass-through 即完整实现。
 
 ---
 
@@ -71,7 +71,7 @@
 
 | 差异项 | 格式 25 (`24w05b`) | 格式 26 (`24w06a`) | ViaResourcePack 当前实现 | 评估 |
 | :--- | :--- | :--- | :--- | :--- |
-| **格式路由节点** | 节点 `25` | 节点 `26` | [`PackFormatHistory.FORMATS`](../../../src/main/java/top/syshub/viarp/convert/PackFormatHistory.java#L19-L20) 已收录 `26`，路由链 `25 → 26` 直通；无 `case 26` | **已覆盖（pass-through）**：经 §2 全量核对无需迁移规则，default 不动即完整 |
+| **格式路由节点** | 节点 `25` | 节点 `26` | [`PackFormatHistory.FORMATS`](../../../core/src/main/java/top/syshub/viarp/convert/PackFormatHistory.java#L19-L20) 已收录 `26`，路由链 `25 → 26` 直通；无 `case 26` | **已覆盖（pass-through）**：经 §2 全量核对无需迁移规则，default 不动即完整 |
 | **font provider `filter`** | 无 `filter` 字段 | 条目可选 `filter` 对象，缺省 `ALWAYS_PASS` | 无代码处理（无 `case 26`） | **完整（无需迁移）**：缺省即旧行为，旧包 JSON 逐字兼容 |
 | **强制 Unicode 字体机制** | `setRenames(default → uniform)` | 重命名废除，原版 provider 按选项过滤 | 无代码处理 | **完整（无需迁移）**；旧包 `default.json` 覆写在新版继续生效，行为差异对旧包是改善（见 [font-options-and-filters.md](font-options-and-filters.md)） |
 | **`gust_emitter` 粒子覆盖** | `minecraft:gust_emitter` 单类型 | 拆为 `gust_emitter_large` / `gust_emitter_small` | 不干预 | **不迁移（判定留痕）**：一对二无法推导 + 快照窗口产物无正式版携带（§2.2） |

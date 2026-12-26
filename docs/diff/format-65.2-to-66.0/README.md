@@ -68,9 +68,9 @@
 
 ## 4 迁移实现对比
 
-- 分发：`ResourcePackUpgrader` 对 `major >= 65` 调用 `ModernPackUpgrades.apply`（`src/main/java/top/syshub/viarp/convert/ResourcePackUpgrader.java:54-57`）。
-- `ModernPackUpgrades.apply` 的 if/else 链从 `src/main/java/top/syshub/viarp/convert/modern/ModernPackUpgrades.java:49` 开始，依次处理 65.0（后处理效果）、70.0（日月贴图别名 + `CelestialMoonUpgrade`）、71.0（mipmap 元数据）、73.0（图集拆分诊断）、83.0（special 物品变换）、86–87（实体图集）、88.0（柱子贴图别名）、89.0（纹饰调色板）、91.0（element shade）、94.0（装备纹饰 override）、95.0、96.0、97.0 等；**没有 66.0 分支**，落空即不做任何修改（原样通过）。
-- `PackFormatHistory.FORMATS` 含 66（`src/main/java/top/syshub/viarp/convert/PackFormatHistory.java:22`）。
+- 分发：`ResourcePackUpgrader` 对 `major >= 65` 调用 `ModernPackUpgrades.apply`（`core/src/main/java/top/syshub/viarp/convert/ResourcePackUpgrader.java:54-57`）。
+- `ModernPackUpgrades.apply` 的 if/else 链从 `core/src/main/java/top/syshub/viarp/convert/modern/ModernPackUpgrades.java:49` 开始，依次处理 65.0（后处理效果）、70.0（日月贴图别名 + `CelestialMoonUpgrade`）、71.0（mipmap 元数据）、73.0（图集拆分诊断）、83.0（special 物品变换）、86–87（实体图集）、88.0（柱子贴图别名）、89.0（纹饰调色板）、91.0（element shade）、94.0（装备纹饰 override）、95.0、96.0、97.0 等；**没有 66.0 分支**，落空即不做任何修改（原样通过）。
+- `PackFormatHistory.FORMATS` 含 66（`core/src/main/java/top/syshub/viarp/convert/PackFormatHistory.java:22`）。
 - 测试：`src/test` 有 `ModernFormat65UpgradeTest`、`ModernFormat83And89UpgradeTest`、`ModernDeadResourceCleanupTest`，没有 66 专属测试；本页建立前 `docs/diff/README.md` 也没有 65.2 → 66.0 行。
 
 | 差异 | 类别 | 能否迁移 | 项目实现 |

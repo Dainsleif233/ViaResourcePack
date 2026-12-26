@@ -29,7 +29,7 @@ tints 出现在 107 个物品上（151 处节点）；带 `special` 的物品 63
 
 ## 3 随包入口表的一致性
 
-`src/main/resources/viarp/migrations/intermediate/item-entrypoints-44.txt` 记录 1385 个物品的 44a 入口形状，221 个标为「-」。逐项核验：
+`core/src/main/resources/viarp/migrations/intermediate/item-entrypoints-44.txt` 记录 1385 个物品的 44a 入口形状，221 个标为「-」。逐项核验：
 
 - 119 个非纯 `model` 顶层条目**全部**是「-」；
 - 151 处 tints 所在物品**全部**是「-」；
@@ -56,7 +56,7 @@ tints 出现在 107 个物品上（151 处节点）；带 `special` 的物品 63
 
 ## 7 项目落地（format 44）
 
-`src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java:176-186` 的 `case 44` 依次调用：
+`core/src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java:176-186` 的 `case 44` 依次调用：
 
 | 变更 | 实现 |
 |---|---|
@@ -67,4 +67,4 @@ tints 出现在 107 个物品上（151 处节点）；带 `special` 的物品 63
 | `broken_elytra` 贴图 | `renameVanillaResource(..., "broken_elytra", "elytra_broken", false)` |
 | 16 个 `*_darker_trim` 模型 | `renameDarkerTrimModels`：改名为 `*_trim` 并同步 `overrides` 引用 |
 
-测试：`src/test/java/top/syshub/viarp/convert/IntermediateFormat44UpgradeTest.java`（12 个用例）。
+测试：`core/src/test/java/top/syshub/viarp/convert/IntermediateFormat44UpgradeTest.java`（12 个用例）。

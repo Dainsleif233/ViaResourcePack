@@ -159,7 +159,7 @@
 
 ## 7. 项目落地
 
-[Shader34Upgrades](../../../src/main/java/top/syshub/viarp/convert/intermediate/Shader34Upgrades.java) 是格式 34 的唯一入口，由 [IntermediatePackUpgrades 的 `case 34`](../../../src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java#L104-L107) 调用，`apply` 三步：
+[Shader34Upgrades](../../../core/src/main/java/top/syshub/viarp/convert/intermediate/Shader34Upgrades.java) 是格式 34 的唯一入口，由 [IntermediatePackUpgrades 的 `case 34`](../../../core/src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java#L104-L107) 调用，`apply` 三步：
 
 1. `deleteRetiredCorePrograms`：`RETIRED_PROGRAMS` 三对「退役 stem → 后继 stem」，命中 `core/<stem>.{json,vsh,fsh}` 的每个文件**单独** `deleteFile` + 单独警告（警告里写清预加载入口已删、后继是谁、为什么不改名）。
 2. `deleteRetiredBlitScreen`：`blit_screen.{json,vsh,fsh}` 删除 + 警告新契约（0..1 归一化 + 无矩阵 + 无 UV/Color）。

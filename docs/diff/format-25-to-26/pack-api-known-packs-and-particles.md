@@ -34,7 +34,7 @@
   2. **红线 12**：两个新类型是 1.20.5 开发期新内容，为旧覆盖文件指定任意映射等于伪造素材；
   3. **不存在合法旧包内容**：`gust_emitter` 粒子类型仅存在于 `24w03a` – `24w05b` 快照窗口（格式 24–25），正式版资源包不可能合法携带其覆盖文件；即便快照期手工包带此文件，格式 26 下它只是死文件（粒子类型查不到，回退原版默认），**不阻断加载**。
 
-遵「无法推出的内容保留并记录原因」：本节即留痕，[`IntermediatePackUpgrades`](../../../src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java) 不做处理。
+遵「无法推出的内容保留并记录原因」：本节即留痕，[`IntermediatePackUpgrades`](../../../core/src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java) 不做处理。
 
 ## 4. 内容与引擎杂项（不动资产）
 

@@ -102,7 +102,7 @@
 | shulker_box | `orientation` 缺失或 `up` 时写 UP 变换并删字段；其它方向告警并保留字段（无法核实变换） |
 | chest / decorated_pot | 不处理（正确：没有姿态变化或默认值兜底） |
 | 祖先已有 `transformation` | 静默跳过（不叠加） |
-| 测试 | `src/test/java/top/syshub/viarp/convert/ModernFormat83And89UpgradeTest.java` 的 83 用例（2 个） |
+| 测试 | `core/src/test/java/top/syshub/viarp/convert/ModernFormat83And89UpgradeTest.java` 的 83 用例（2 个） |
 
 ### 4.2 完善方案（已全部落地，保留原始方案与证据）
 

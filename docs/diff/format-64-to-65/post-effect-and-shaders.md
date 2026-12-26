@@ -105,7 +105,7 @@ void main() {
 5. **幂等**：已指向 `core/screenquad` 的 pass、已删除的 vsh 不产生第二次改动或告警。
 6. 保持现有的 `warnUnsupportedExtensions` 全局提示（有 `shaders/` 或 `post_effect/` 时）。
 
-实现位置：`ModernPackUpgrades.apply` 的 65.0 分支（[ModernPackUpgrades.java:49-51](../../../src/main/java/top/syshub/viarp/convert/modern/ModernPackUpgrades.java#L49-L51)）调用 [PostEffect65Upgrades.java](../../../src/main/java/top/syshub/viarp/convert/modern/PostEffect65Upgrades.java)（`rewriteVertexShaders`、`removeDeadStages`、`warnLegacyStages`）。
+实现位置：`ModernPackUpgrades.apply` 的 65.0 分支（[ModernPackUpgrades.java:49-51](../../../core/src/main/java/top/syshub/viarp/convert/modern/ModernPackUpgrades.java#L49-L51)）调用 [PostEffect65Upgrades.java](../../../core/src/main/java/top/syshub/viarp/convert/modern/PostEffect65Upgrades.java)（`rewriteVertexShaders`、`removeDeadStages`、`warnLegacyStages`）。
 
 ## 7. 边界情况
 
@@ -119,7 +119,7 @@ void main() {
 
 ## 8. 测试清单
 
-`ModernFormat65UpgradeTest`（`src/test/java/top/syshub/viarp/convert/ModernFormat65UpgradeTest.java`，6 个用例）已覆盖：
+`ModernFormat65UpgradeTest`（`core/src/test/java/top/syshub/viarp/convert/ModernFormat65UpgradeTest.java`，6 个用例）已覆盖：
 
 - 引用 `post/blur`、`post/sobel` 的 `post_effect` 被改写为 `core/screenquad` 并告警；同一文件多个 pass 各自改写；
 - `post/rotscale` 与自定义着色器引用保留、文件不被重写、无告警。

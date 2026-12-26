@@ -65,4 +65,4 @@
 | 旧包引用 `minecraft:uniform` 字体 | `uniform` 字体仍存在，未删除 | 否 |
 | 新包使用 `filter` | 原版新能力，向下不兼容的严格解码仅发生在写了未知键时 | 不涉及（非旧包内容） |
 
-结论：格式 26 的字体变更是「**新增可选扩展 + 原版内部机制重构**」，旧包合法内容零定义变更，[`IntermediatePackUpgrades`](../../../src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java) 不设 `case 26` 处理是完整实现。
+结论：格式 26 的字体变更是「**新增可选扩展 + 原版内部机制重构**」，旧包合法内容零定义变更，[`IntermediatePackUpgrades`](../../../core/src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java) 不设 `case 26` 处理是完整实现。

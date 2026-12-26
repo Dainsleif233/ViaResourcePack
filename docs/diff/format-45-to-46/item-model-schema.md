@@ -78,7 +78,7 @@
 
 ## 7. 项目落地（已实现）
 
-`IntermediatePackUpgrades` 的 `case 46` 调用 `ItemModel46Upgrades.apply`（[ItemModel46Upgrades.java](../../../src/main/java/top/syshub/viarp/convert/intermediate/ItemModel46Upgrades.java)）：
+`IntermediatePackUpgrades` 的 `case 46` 调用 `ItemModel46Upgrades.apply`（[ItemModel46Upgrades.java](../../../core/src/main/java/top/syshub/viarp/convert/intermediate/ItemModel46Upgrades.java)）：
 
 | 变更 | 做法 | 告警 |
 |------|------|------|
@@ -88,4 +88,4 @@
 
 - 扫描范围：全部命名空间的 `items/**/*.json`（属性 id 是全局注册表），`models/item` 等其它目录不动。
 - 递归覆盖 `model`/`fallback`/`on_true`/`on_false`/`cases[].model` 等任意嵌套位置。
-- 测试：[IntermediateFormat46UpgradeTest](../../../src/test/java/top/syshub/viarp/convert/IntermediateFormat46UpgradeTest.java)。
+- 测试：[IntermediateFormat46UpgradeTest](../../../core/src/test/java/top/syshub/viarp/convert/IntermediateFormat46UpgradeTest.java)。

@@ -126,8 +126,8 @@
 
 ### 4.2 实现与残留
 
-- 实现：`src/main/java/top/syshub/viarp/convert/modern/Shader84Upgrades.java`（84.0 分支见
-  `ModernPackUpgrades.java`），测试：`src/test/java/top/syshub/viarp/convert/ModernFormat84UpgradeTest.java`（7 用例）。
+- 实现：`core/src/main/java/top/syshub/viarp/convert/modern/Shader84Upgrades.java`（84.0 分支见
+  `ModernPackUpgrades.java`），测试：`core/src/test/java/top/syshub/viarp/convert/ModernFormat84UpgradeTest.java`（7 用例）。
 - `warnUnsupportedActions` 式的泛化告警（`warnUnsupportedExtensions`）仍在 84.0 执行：删除后若还留下其他自定义着色器/
   后处理或 OptiFine 等扩展资产，它继续提示「无法自动校验」，与 65.0 的做法一致；被删掉的旧阶段不会再触发它。
 - [migration-gaps.md](../../research/migration-gaps.md) 第 84 行仍写「:113-117 同 65」，是共享台账里的过时记录，本任务不改动它。

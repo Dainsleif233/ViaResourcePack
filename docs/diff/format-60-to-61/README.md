@@ -119,8 +119,8 @@
 
 ### 5.1 P0：`Shader61Upgrades` 处理 `entity.vsh`
 
-- 新建 `src/main/java/top/syshub/viarp/convert/intermediate/Shader61Upgrades.java`，在 `IntermediatePackUpgrades` 的 `case 61:` 调用。
-- 只扫描 `assets/minecraft/shaders/core/`（与 [Shader34Upgrades](../../../src/main/java/top/syshub/viarp/convert/intermediate/Shader34Upgrades.java)、[Shader38Upgrades](../../../src/main/java/top/syshub/viarp/convert/intermediate/Shader38Upgrades.java) 一致：自定义命名空间没有装载入口）。
+- 新建 `core/src/main/java/top/syshub/viarp/convert/intermediate/Shader61Upgrades.java`，在 `IntermediatePackUpgrades` 的 `case 61:` 调用。
+- 只扫描 `assets/minecraft/shaders/core/`（与 [Shader34Upgrades](../../../core/src/main/java/top/syshub/viarp/convert/intermediate/Shader34Upgrades.java)、[Shader38Upgrades](../../../core/src/main/java/top/syshub/viarp/convert/intermediate/Shader38Upgrades.java) 一致：自定义命名空间没有装载入口）。
 - 匹配：文件里恰好一次 `lightMapColor = texelFetch(Sampler2, UV2 / 16, 0);`，且没有 `EMISSIVE` 宏（作者已处理）。
 - 改写：在该行外包 `#ifndef EMISSIVE` / `#endif`（保持缩进）。
 - 保护条件：`lightMapColor` 或 `Sampler2` 在声明与该赋值之外还有引用，或赋值出现多次 → 告警保留。
@@ -134,7 +134,7 @@
   1. `vertices` 每组 4 个顶点 `[v0,v1,v2,v3]` → `[v0,v1,v2,v2,v3,v0]`（共 36 条，与具体坐标值无关，作者改过的坐标也能保留）；
   2. `int index = gl_InstanceID * 3;` → `int quadVertex = gl_VertexID % 6;` + `int index = (gl_VertexID / 6) * 3;`；
   3. `direction * 4` → `direction * 6`，`3 - gl_VertexID` → `5 - quadVertex`，行尾 `gl_VertexID` → `quadVertex`。
-- 不匹配 → 告警保留（沿用 [Shader51Upgrades](../../../src/main/java/top/syshub/viarp/convert/intermediate/Shader51Upgrades.java) 的「能证明意图才改」原则）。
+- 不匹配 → 告警保留（沿用 [Shader51Upgrades](../../../core/src/main/java/top/syshub/viarp/convert/intermediate/Shader51Upgrades.java) 的「能证明意图才改」原则）。
 - 测试：原版结构迁移后与 25w20a 原版逐行等价；半匹配告警。
 
 ### 5.3 P2：`rendertype_crumbling` / `rendertype_translucent_moving_block` 补雾

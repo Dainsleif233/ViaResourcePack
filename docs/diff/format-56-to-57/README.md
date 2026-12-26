@@ -94,9 +94,9 @@
 
 ## 3 迁移实现对比
 
-`PackFormatHistory.FORMATS` 含 57（`src/main/java/top/syshub/viarp/convert/PackFormatHistory.java:21`）；`IntermediatePackUpgrades` 的 `case 57` 只调用 `PostEffectUpgrades.apply(entered, workspace)`（`src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java:247-249`）。
+`PackFormatHistory.FORMATS` 含 57（`core/src/main/java/top/syshub/viarp/convert/PackFormatHistory.java:21`）；`IntermediatePackUpgrades` 的 `case 57` 只调用 `PostEffectUpgrades.apply(entered, workspace)`（`core/src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java:247-249`）。
 
-`PostEffectUpgrades` 的 57 分支（`src/main/java/top/syshub/viarp/convert/intermediate/PostEffectUpgrades.java`）：
+`PostEffectUpgrades` 的 57 分支（`core/src/main/java/top/syshub/viarp/convert/intermediate/PostEffectUpgrades.java`）：
 
 - `PASSES_57` 把 (vertex_shader, fragment_shader) 映射到 UBO 块与成员顺序：`blur|box_blur`、`blur|entity_outline_box_blur` → `BlurConfig(BlurDir, Radius)`；`sobel|color_convolve` → `ColorConfig`；`sobel|bits` → `BitsConfig`；`sobel|entity_sobel` → 无块；`blit|blit` → `BlitConfig`；`blit|invert` → `InvertConfig`；`rotscale|spiderclip` → `RotScaleConfig` + `SpiderConfig` 两块；`screenquad|transparency` → 无块。
 - 每个 pass 的旧 `uniforms` 列表按名字归块、按块成员顺序重排，`values` → `value`；旧文件没声明的块成员补 0（旧着色器的 GL 默认值），且只写旧文件真正声明过的块；声明了却没有 `values` 的成员同样补 0，并汇总告警 `uniform(s) without a value used the shader default 0: ...`。

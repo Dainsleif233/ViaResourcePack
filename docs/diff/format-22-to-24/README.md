@@ -14,8 +14,8 @@
 3. **客户端协议与渲染重构（无旧包定义变更）**：补丁绝大部分篇幅为 **服务器传输与 Cookie 协议**（`TransferState`、`ClientboundTransferPacket`、`keepResourcePacks` 跨服保留已下载资源包）、**界面焦点与 Tooltip 重构**（`Screen.setInitialFocus()`、`WidgetTooltipHolder`、`Gui.renderExperienceLevel` 分层、`ServerSelectionList` 去除冗余 `ICON_MISSING`）以及 **实体 `scale` 属性渲染支持**（`LivingEntityRenderer` 及 15 个实体渲染器传递 `scale`、`WolfArmorLayer`/`WolfCollarLayer` 改用无受击覆层绘制）。
 4. **迁移实现对比**：
    - `PackFormatHistory`、`renameVanillaResource(workspace, 24, "scute", "turtle_scute", false)`（含双兼容包防冲突删旧保新）与 `inspectTrueTypeProviders`（全命名空间 TTF 诊断警告）**均已实现**；
-   - **存在 1 处 C 类静默失效缺口**：[`IntermediatePackUpgrades`](../../../src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java#L70-L74) 的 `case 24` **未迁移语言键 `item.minecraft.scute` → `item.minecraft.turtle_scute`**（与已补齐的 `case 22` `block.minecraft.grass → block.minecraft.short_grass` 完全同构）；
-   - **存在 1 处测试覆盖空白**：[`IntermediateFormat24UpgradeTest`](../../../src/test/java/top/syshub/viarp/convert/IntermediateFormat24UpgradeTest.java) 仅覆盖了 `scute` 改名，尚无任何单元测试覆盖 `inspectTrueTypeProviders` 的 `case 24` TTF 诊断逻辑。
+   - **存在 1 处 C 类静默失效缺口**：[`IntermediatePackUpgrades`](../../../core/src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java#L70-L74) 的 `case 24` **未迁移语言键 `item.minecraft.scute` → `item.minecraft.turtle_scute`**（与已补齐的 `case 22` `block.minecraft.grass → block.minecraft.short_grass` 完全同构）；
+   - **存在 1 处测试覆盖空白**：[`IntermediateFormat24UpgradeTest`](../../../core/src/test/java/top/syshub/viarp/convert/IntermediateFormat24UpgradeTest.java) 仅覆盖了 `scute` 改名，尚无任何单元测试覆盖 `inspectTrueTypeProviders` 的 `case 24` TTF 诊断逻辑。
 
 ---
 
@@ -83,7 +83,7 @@
 
 | 差异项 | 格式 22 (`23w51b`) | 格式 24 (`24w03a`) | ViaResourcePack 当前实现 | 评估 |
 | :--- | :--- | :--- | :--- | :--- |
-| **格式路由节点** | 节点 `22` | 节点 `24`（跳过未发行 `23`） | [`PackFormatHistory.FORMATS`](../../../src/main/java/top/syshub/viarp/convert/PackFormatHistory.java#L19-L20) 已收录 `22 24` 并由 `PackFormatHistoryTest` 锁定跳过 `23` | **已覆盖** |
+| **格式路由节点** | 节点 `22` | 节点 `24`（跳过未发行 `23`） | [`PackFormatHistory.FORMATS`](../../../core/src/main/java/top/syshub/viarp/convert/PackFormatHistory.java#L19-L20) 已收录 `22 24` 并由 `PackFormatHistoryTest` 锁定跳过 `23` | **已覆盖** |
 | **`scute` 资产路径与模型引用** | `textures/item/scute.png`、`models/item/scute.json` | `turtle_scute.png`、`turtle_scute.json` | `case 24` 调用 `renameVanillaResource(workspace, 24, "scute", "turtle_scute", false)` 完成改名、引用改写与双兼容包保新删旧 | **完整（已有 2 项单测）** |
 | **`scute` 物品翻译键** | `item.minecraft.scute` | 死键残留 `item.minecraft.scute`，物品改读 `item.minecraft.turtle_scute` | `case 24` `migrateScuteLanguageKey24`：经共享 `migrateVanillaDeadLanguageKey` 在 `assets/minecraft/lang/*.json` 死键迁值删除（新键已存在只删旧键）；自定义命名空间语言文件保留原样并警告留痕 | **已补齐（与格式 22 对齐为原版命名空间死键迁值删除，新增 3 项单测）** |
 | **TrueType 字体换后端 (`FreeType`)** | `STB`（双 `shift`、`hhea` 缩放、非统一基线） | `FreeType`（单 `shift`、EM 缩放、基线 `7`、严格 TTF/Unicode 校验） | 无迁移职责：定义字段在 24 仍合法解析，`font/*.json` 原样保留；引擎内部差异无法从定义逆推，不告警（早期 `inspectTrueTypeProviders` 诊断已裁决删除） | **完整（C 类静默保留）** |

@@ -52,7 +52,7 @@
 
 ## 6. 迁移规则（已实现）
 
-实现在 `ModernPackUpgrades.migrateIcicleTemplates`（`src/main/java/top/syshub/viarp/convert/modern/ModernPackUpgrades.java`）。只处理 `assets/minecraft/`：
+实现在 `ModernPackUpgrades.migrateIcicleTemplates`（`core/src/main/java/top/syshub/viarp/convert/modern/ModernPackUpgrades.java`）。只处理 `assets/minecraft/`：
 
 1. **引用改写**：遍历包内所有 `*.json`，把完整 id `minecraft:block/icicle` → `minecraft:block/template_icicle`、`minecraft:block/icicle_base` → `minecraft:block/template_icicle_base`；无命名空间的 `block/icicle` / `block/icicle_base` 同样处理。必须按完整 id 边界匹配，不能改到 `block/icicle_down_base` 等更长 id。
 2. **模板文件**：
@@ -71,7 +71,7 @@
 
 ## 8. 测试清单（已覆盖）
 
-以下用例位于 `src/test/java/top/syshub/viarp/convert/ModernFormat100MinorUpgradeTest.java` 并已通过：
+以下用例位于 `core/src/test/java/top/syshub/viarp/convert/ModernFormat100MinorUpgradeTest.java` 并已通过：
 
 - `rewritesIcicleTemplateReferences`：10 个 parent 全部改写。
 - `keepsLongerIcicleIds`：`block/icicle_down_base` 不被误改。

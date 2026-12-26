@@ -84,7 +84,7 @@
 
 ### 5.1 装备 trim
 
-[ModernPackUpgrades.java](../../../src/main/java/top/syshub/viarp/convert/modern/ModernPackUpgrades.java) 的 `major == 94 && minor == 0` 分支调用 `migrateEquipmentTrimOverrides(workspace)`：
+[ModernPackUpgrades.java](../../../core/src/main/java/top/syshub/viarp/convert/modern/ModernPackUpgrades.java) 的 `major == 94 && minor == 0` 分支调用 `migrateEquipmentTrimOverrides(workspace)`：
 
 - 遍历 `assets/*/equipment/*.json`（不限命名空间），没有 `trim_palette_replacements` 就跳过；
 - 已有 `trim_overrides` 或旧字段不是对象 → 告警保留；
@@ -95,14 +95,14 @@
 
 ### 5.2 着色器：Shader94Upgrades
 
-[Shader94Upgrades.java](../../../src/main/java/top/syshub/viarp/convert/modern/Shader94Upgrades.java) 只处理 `assets/minecraft/shaders/` 下的 `.vsh`/`.fsh`/`.glsl`：
+[Shader94Upgrades.java](../../../core/src/main/java/top/syshub/viarp/convert/modern/Shader94Upgrades.java) 只处理 `assets/minecraft/shaders/` 下的 `.vsh`/`.fsh`/`.glsl`：
 
 - `uniform DynamicTransforms {` 与 `uniform Globals {`：按 94.0 的成员顺序重排（include 与内联块同一套逻辑），保留声明前的注释、缩进与行尾；已是新顺序则静默跳过；成员集合不是 93.0 的集合则告警保留。
 - `uniform ChunkSection {`：由 93.0 的四个成员改成 `ivec3 ChunkPosition; float ChunkVisibility;`；改完后仍从该块取 `ModelViewMat`/`TextureSize` 的其它着色器会收到告警（terrain 已改接 `terrainglobals`）。
 - `core/terrain.vsh`/`terrain.fsh`：在 chunksection include 前插入 `#include <minecraft:terrainglobals.glsl>`（已有则不重复），把 include 包进 `#ifndef MULTIDRAW_TERRAIN`，并在 `#ifdef MULTIDRAW_TERRAIN` 下补 `location = 4/5` 的顶点属性、`flat out/in float ChunkVisibility` 与 main 末尾的 `ChunkVisibility = InChunkVisibility;`；文件已含 `MULTIDRAW_TERRAIN` 视为已适配，缺少可定位的 in/out/main 锚点时告警保留。
 - `include/oit_add_transmittance.glsl`、`oit_sample.glsl`：在大括号配对得到的函数末尾或 `sampleTransmittance` 调用前插入 `#ifdef RENDERPEARL_EXPLICIT_DEPTH_INVARIANCE` / `gl_FragDepth = gl_FragCoord.z;` / `#endif`；已含守卫则跳过，找不到锚点则告警保留。
 
-测试：[ModernFormat94UpgradeTest.java](../../../src/test/java/top/syshub/viarp/convert/ModernFormat94UpgradeTest.java) 9 个用例（include 重排、内联块与 CRLF、未知成员告警、ChunkSection 改写、terrain 迁移、无法识别的 terrain 告警、OIT 注入、已适配 OIT、自定义命名空间），全部通过；`./gradlew checkArchitecture` 通过。
+测试：[ModernFormat94UpgradeTest.java](../../../core/src/test/java/top/syshub/viarp/convert/ModernFormat94UpgradeTest.java) 9 个用例（include 重排、内联块与 CRLF、未知成员告警、ChunkSection 改写、terrain 迁移、无法识别的 terrain 告警、OIT 注入、已适配 OIT、自定义命名空间），全部通过；`./gradlew checkArchitecture` 通过。
 
 ## 6. 完善方案与落地
 

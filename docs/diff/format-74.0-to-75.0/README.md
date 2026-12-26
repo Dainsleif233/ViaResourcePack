@@ -73,7 +73,7 @@ layout(std140) uniform Globals {
 
 | 资源变化 | 迁移语义 | 当前实现 | 结论 |
 | --- | --- | --- | --- |
-| `globals.glsl` 块尾 +`int UseRgss;` | 属「增」，但新版原版 `terrain.fsh` 引用它：旧覆盖副本缺少声明时 terrain 程序编译失败（未声明标识符）。旧覆盖 shader 不用它，可用默认值 0（= 旧 `sampleNearest` 路径） | `75.0` 分支 → [`Shader75Upgrades`](../../../src/main/java/top/syshub/viarp/convert/modern/Shader75Upgrades.java)：严格匹配 74.0 六成员时追加，否则告警 | **已实现** |
+| `globals.glsl` 块尾 +`int UseRgss;` | 属「增」，但新版原版 `terrain.fsh` 引用它：旧覆盖副本缺少声明时 terrain 程序编译失败（未声明标识符）。旧覆盖 shader 不用它，可用默认值 0（= 旧 `sampleNearest` 路径） | `75.0` 分支 → [`Shader75Upgrades`](../../../core/src/main/java/top/syshub/viarp/convert/modern/Shader75Upgrades.java)：严格匹配 74.0 六成员时追加，否则告警 | **已实现** |
 | `terrain.fsh` 的 RGSS 分支 | 纯新增效果，旧覆写不启用它也合法 | 无 | 不迁 |
 | `alpha_cutoff_bias` 元数据 | 可选新增字段，旧包没有时默认 0.0；71.0 的 mcmeta 重写只增删 `texture` 内已知键，未知字段原样保留 | 无 | 不迁 |
 | 皮革马铠 overlay 图层与新贴图 | 新增，旧包不可能有；旧底层贴图仍被使用（美术已变，不可迁移） | 无 | 不迁 |
@@ -83,10 +83,10 @@ layout(std140) uniform Globals {
 
 当前代码位置：
 
-- `PackFormatHistory.FORMATS` 含 75（[src/main/java/top/syshub/viarp/convert/PackFormatHistory.java](../../../src/main/java/top/syshub/viarp/convert/PackFormatHistory.java)）。
-- `ModernPackUpgrades.apply` 的 `75.0` 分支调用 `Shader75Upgrades.apply`（[src/main/java/top/syshub/viarp/convert/modern/ModernPackUpgrades.java](../../../src/main/java/top/syshub/viarp/convert/modern/ModernPackUpgrades.java)）；`(major == 75 && minor == 0)` 另在 `warnUnsupportedExtensions` 的条件里保留。
-- `warnUnsupportedExtensions`：包内有 `shaders/`/`post_effect/` 或 `optifine/`/`mcpatcher/`/`citresewn/` 时各发一条告警，不改写（[ModernPackUpgrades.java:631-646](../../../src/main/java/top/syshub/viarp/convert/modern/ModernPackUpgrades.java#L631-L646)）。
-- 测试：[src/test/java/top/syshub/viarp/convert/ModernFormat75UpgradeTest.java](../../../src/test/java/top/syshub/viarp/convert/ModernFormat75UpgradeTest.java) 6 个用例。
+- `PackFormatHistory.FORMATS` 含 75（[core/src/main/java/top/syshub/viarp/convert/PackFormatHistory.java](../../../core/src/main/java/top/syshub/viarp/convert/PackFormatHistory.java)）。
+- `ModernPackUpgrades.apply` 的 `75.0` 分支调用 `Shader75Upgrades.apply`（[core/src/main/java/top/syshub/viarp/convert/modern/ModernPackUpgrades.java](../../../core/src/main/java/top/syshub/viarp/convert/modern/ModernPackUpgrades.java)）；`(major == 75 && minor == 0)` 另在 `warnUnsupportedExtensions` 的条件里保留。
+- `warnUnsupportedExtensions`：包内有 `shaders/`/`post_effect/` 或 `optifine/`/`mcpatcher/`/`citresewn/` 时各发一条告警，不改写（[ModernPackUpgrades.java:631-646](../../../core/src/main/java/top/syshub/viarp/convert/modern/ModernPackUpgrades.java#L631-L646)）。
+- 测试：[core/src/test/java/top/syshub/viarp/convert/ModernFormat75UpgradeTest.java](../../../core/src/test/java/top/syshub/viarp/convert/ModernFormat75UpgradeTest.java) 6 个用例。
 
 ## 5. 结论与完善方案
 
@@ -99,7 +99,7 @@ layout(std140) uniform Globals {
 3. 解析 `layout(std140) uniform Globals { ... };`，成员序列严格等于 74.0 的六个（`ivec3 CameraBlockPos; vec3 CameraOffset; vec2 ScreenSize; float GlintAlpha; float GameTime; int MenuBlurRadius;`）→ 在 `};` 前插入 `int UseRgss;`（默认 0 = 旧 `sampleNearest` 路径），迁移成功保持安静（红线 15）。
 4. 其余情况（块缺失/未闭合/成员不同）→ 只告警，保留原文件。
 
-可复用 [Shader72Upgrades](../../../src/main/java/top/syshub/viarp/convert/modern/Shader72Upgrades.java) 的 `BLOCK_START`/`BLOCK_END`/成员解析逻辑（建议抽成公共 helper）。72.0 已会先补 `CameraBlockPos`/`CameraOffset`，因此从 ≤72 升上来的包在 75.0 正好是六成员；直接声明 73/74 的包也是六成员。
+可复用 [Shader72Upgrades](../../../core/src/main/java/top/syshub/viarp/convert/modern/Shader72Upgrades.java) 的 `BLOCK_START`/`BLOCK_END`/成员解析逻辑（建议抽成公共 helper）。72.0 已会先补 `CameraBlockPos`/`CameraOffset`，因此从 ≤72 升上来的包在 75.0 正好是六成员；直接声明 73/74 的包也是六成员。
 
 **测试建议**（`ModernFormat75UpgradeTest`）：
 

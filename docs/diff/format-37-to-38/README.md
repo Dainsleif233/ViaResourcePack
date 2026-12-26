@@ -11,7 +11,7 @@
 3. **`include/fog.glsl` 两版逐字节相同**，`linear_fog` / `linear_fog_fade` / `fog_distance` 三个函数一字未改；`shaders/core` 的 JSON 总数 55 → 55。变化只在 7 个 JSON 的 uniform 声明。
 4. **其余资产变化都不是定义变更**：新增 8 个 GUI 精灵（`container/slot_highlight_{back,front}` 与 `container/bundle/slot_highlight_{back,front}`，均 24×24、`nine_slice` border 4）属红线 12 的新内容；`models/block/template_torch.json` 与 `template_redstone_torch.json` 只是给 `down` 面补 `cullface`（视觉等价）；`models/equipment/{chainmail,netherite}.json` 是原版数据修正（`chain` → `chainmail`、`diamond` → `netherite`）；`lang/en_us.json` 只有 3 处值修改，键数 6880 → 6880。
 5. **59 个文件的其余部分全部是 Java 内部重构**：Profiler 静态化、Tracy 集成、执行器命名、世界创建 cookie、模型与图层、GUI/tooltip、reload 监听器签名。它们不改变任何资源包内文件的定义或消费者。
-6. **项目实现**：`PackFormatHistory` 已含 38，[IntermediatePackUpgrades](../../../src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java#L126-L129) 的 `case 38` 调用 `Shader38Upgrades` 补齐这 7 个程序的雾 uniform；其余「不迁移」的判定都是正确行为（见 §4）。
+6. **项目实现**：`PackFormatHistory` 已含 38，[IntermediatePackUpgrades](../../../core/src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java#L126-L129) 的 `case 38` 调用 `Shader38Upgrades` 补齐这 7 个程序的雾 uniform；其余「不迁移」的判定都是正确行为（见 §4）。
 
 ---
 
@@ -145,10 +145,10 @@
 
 ### 4.1 已实现：7 个 core JSON 的雾 uniform
 
-- 落点：[IntermediatePackUpgrades.java](../../../src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java#L126-L129) 的 `case 38` → [Shader38Upgrades.java](../../../src/main/java/top/syshub/viarp/convert/intermediate/Shader38Upgrades.java)。
+- 落点：[IntermediatePackUpgrades.java](../../../core/src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java#L126-L129) 的 `case 38` → [Shader38Upgrades.java](../../../core/src/main/java/top/syshub/viarp/convert/intermediate/Shader38Upgrades.java)。
 - 做法：只处理 `assets/minecraft/shaders/core/` 下这 7 个精确文件名（大小写折叠比对）。读取 `uniforms` 数组，缺 `FogColor` 则追加 `{"name":"FogColor","type":"float","count":4,"values":[0.0,0.0,0.0,0.0]}`、缺 `FogShape` 则追加 `{"name":"FogShape","type":"int","count":1,"values":[0]}`；已有条目与作者值一律保留；只有真正追加时才写回并告警。
 - 边界：`uniforms` 缺失或不是数组时告警保留；坏 JSON 由 `readObject` 告警保留；自定义命名空间与其他 core 程序不读不改。
-- 测试：[IntermediateFormat38UpgradeTest.java](../../../src/test/java/top/syshub/viarp/convert/IntermediateFormat38UpgradeTest.java) 的 7 个用例覆盖追加与顺序、两个都缺、作者值保留、自定义命名空间与其他程序不动、坏 JSON、缺 `uniforms`、`uniforms` 非数组。
+- 测试：[IntermediateFormat38UpgradeTest.java](../../../core/src/test/java/top/syshub/viarp/convert/IntermediateFormat38UpgradeTest.java) 的 7 个用例覆盖追加与顺序、两个都缺、作者值保留、自定义命名空间与其他程序不动、坏 JSON、缺 `uniforms`、`uniforms` 非数组。
 
 ---
 

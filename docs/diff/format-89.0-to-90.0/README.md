@@ -108,10 +108,10 @@ beacon_beam、crumbling、entity_shadow、lightning、lines、clouds，外加 wo
 
 | 项目 | 现状 |
 |------|------|
-| `PackFormatHistory` | [PackFormatHistory.java:23](../../../src/main/java/top/syshub/viarp/convert/PackFormatHistory.java) 的 FORMATS 已含 `90` |
-| `ModernPackUpgrades` | [ModernPackUpgrades.java:143](../../../src/main/java/top/syshub/viarp/convert/modern/ModernPackUpgrades.java) 的 `major == 90 && minor == 0` 分支调用 `Shader90Upgrades.apply(workspace)` |
-| 90.0 迁移 | [Shader90Upgrades.java](../../../src/main/java/top/syshub/viarp/convert/modern/Shader90Upgrades.java)：改名（目标占用则删旧并告警）、删除旧后处理链、给 15 个 core 片元着色器注入 OIT 骨架 |
-| 90.0 单测 | [ModernFormat90UpgradeTest.java](../../../src/test/java/top/syshub/viarp/convert/ModernFormat90UpgradeTest.java) 13 例：改名与目标冲突、删后处理、带雾/纯色注入、多分支、已适配不动、循环内赋值保留、带限定符输出保留、辅助函数写输出保留、CRLF、其他程序不动、自定义命名空间不动 |
+| `PackFormatHistory` | [PackFormatHistory.java:23](../../../core/src/main/java/top/syshub/viarp/convert/PackFormatHistory.java) 的 FORMATS 已含 `90` |
+| `ModernPackUpgrades` | [ModernPackUpgrades.java:143](../../../core/src/main/java/top/syshub/viarp/convert/modern/ModernPackUpgrades.java) 的 `major == 90 && minor == 0` 分支调用 `Shader90Upgrades.apply(workspace)` |
+| 90.0 迁移 | [Shader90Upgrades.java](../../../core/src/main/java/top/syshub/viarp/convert/modern/Shader90Upgrades.java)：改名（目标占用则删旧并告警）、删除旧后处理链、给 15 个 core 片元着色器注入 OIT 骨架 |
+| 90.0 单测 | [ModernFormat90UpgradeTest.java](../../../core/src/test/java/top/syshub/viarp/convert/ModernFormat90UpgradeTest.java) 13 例：改名与目标冲突、删后处理、带雾/纯色注入、多分支、已适配不动、循环内赋值保留、带限定符输出保留、辅助函数写输出保留、CRLF、其他程序不动、自定义命名空间不动 |
 | `migration-gaps` | [migration-gaps.md:34](../../research/migration-gaps.md) 的 90.0 行已标「已实现」 |
 
 **结论：已实现。** 90.0 的三类既有资源变化（改名、被删的后处理、OIT 契约）均已迁移。

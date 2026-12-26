@@ -40,7 +40,7 @@ JSON 写法支持两种（05.md `:403-445`）：矩阵（16 个数字的列表�
 
 ## 4 当前实现
 
-`SpecialItemTransforms`（`src/main/java/top/syshub/viarp/convert/modern/SpecialItemTransforms.java`）：
+`SpecialItemTransforms`（`core/src/main/java/top/syshub/viarp/convert/modern/SpecialItemTransforms.java`）：
 
 - 只扫描 `items/*.json`，递归 `special`/`condition`/`select`/`range_dispatch`/`composite` 子树，并记录「祖先是否已有 transformation」。
 - `shield`/`trident`/`conduit`：在无祖先变换、且 `special` 节点恰为 `base`+`type`+`model`、renderer 恰为 `type` 时，直接写 `transformation`。

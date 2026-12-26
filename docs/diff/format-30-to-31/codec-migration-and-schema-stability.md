@@ -190,5 +190,5 @@ public static final MetadataSectionType<GuiMetadataSection> TYPE = new MetadataS
 ## 7. 结论
 
 - 格式 31 的解析层改动是**内部装配重构**，资源包 JSON 的 schema 逐字节不变；
-- ViaResourcePack 因此**不需要**为 Codec → MapCodec 写任何迁移逻辑，[IntermediatePackUpgrades](../../../src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java#L59-L63) 没有 `case 31` 属于正确实现（总述见 [README §4.1](README.md)）；
+- ViaResourcePack 因此**不需要**为 Codec → MapCodec 写任何迁移逻辑，[IntermediatePackUpgrades](../../../core/src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java#L59-L63) 没有 `case 31` 属于正确实现（总述见 [README §4.1](README.md)）；
 - 本项目自己产出的 `.mcmeta`（格式 16 / 30 的图集切片）在格式 31 下继续合法，无需为新格式调整写入侧的 `gui.scaling` 结构。

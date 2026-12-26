@@ -88,7 +88,7 @@ ShaderManager 里保留的错误文本是 `Failed to load required shader progra
 
 ## 7. 当前实现
 
-`Shader93Upgrades`（`src/main/java/top/syshub/viarp/convert/modern/Shader93Upgrades.java`），由 `ModernPackUpgrades` 的 93.0 分支调用；`ShaderBoundaryDiagnostics` 不再处理 93.0。
+`Shader93Upgrades`（`core/src/main/java/top/syshub/viarp/convert/modern/Shader93Upgrades.java`），由 `ModernPackUpgrades` 的 93.0 分支调用；`ShaderBoundaryDiagnostics` 不再处理 93.0。
 
 - **所有命名空间**：`#moj_import` → `#include`；`.glsl` include 删除 `#version`；`gl_VertexID` → `gl_VertexIndex`；`B3D_DEPTH_IS_ZERO_TO_ONE` → `RENDERPEARL_DEPTH_IS_ZERO_TO_ONE`。这些是语义等价的纯语法变化，成功时保持安静。
 - **`assets/minecraft/shaders/` 的原版阶段**：按 93.0 接口表给缺失的 `in`/`out` 补 `layout(location = N)`（已有位置不覆盖），并在 `#version` 之后补 `#extension GL_ARB_separate_shader_objects : require`（已有则不重复）。

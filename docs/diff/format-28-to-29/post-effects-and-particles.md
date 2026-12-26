@@ -37,7 +37,7 @@
 
 ### 1.4 死文件处置口径：`EFFECTS` 退役资产一律删除
 
-格式 29 起，上述 20 套 `post/*.json`、21 项退役 `program/*.json` 及其无人复用的 `.vsh` / `.fsh` 在客户端已**没有任何消费方**——继续留在包里既不会被加载，也永远不会产生效果。[`PostEffect29Upgrades`](../../../src/main/java/top/syshub/viarp/convert/intermediate/PostEffect29Upgrades.java) 按「下一版本无消费即删除」处理：
+格式 29 起，上述 20 套 `post/*.json`、21 项退役 `program/*.json` 及其无人复用的 `.vsh` / `.fsh` 在客户端已**没有任何消费方**——继续留在包里既不会被加载，也永远不会产生效果。[`PostEffect29Upgrades`](../../../core/src/main/java/top/syshub/viarp/convert/intermediate/PostEffect29Upgrades.java) 按「下一版本无消费即删除」处理：
 
 | 情形 | 处理 | 警告留痕 |
 | :--- | :--- | :--- |

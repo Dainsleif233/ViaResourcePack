@@ -97,7 +97,7 @@
 | 节点 | 形态 |
 | :--- | :--- |
 | **35（本文）** | 目录仍 `shaders/post/*.json`；pass 键 `name/inputs/output/uniforms`；`targets` 值 `{}` 或 `{width,height}` |
-| 36 | 目录迁到 `post_effect/`；pass 的 `name` 原位换成 `program`（见 [Shader36Upgrades](../../../src/main/java/top/syshub/viarp/convert/intermediate/Shader36Upgrades.java#L135)） |
+| 36 | 目录迁到 `post_effect/`；pass 的 `name` 原位换成 `program`（见 [Shader36Upgrades](../../../core/src/main/java/top/syshub/viarp/convert/intermediate/Shader36Upgrades.java#L135)） |
 | 52 | 字段再改为独立 `vertex_shader`/`fragment_shader` |
 | 26.4（现网） | `POST_CHAIN_ID_CONVERTER = FileToIdConverter.json("post_effect")`；`targets` 值增加 `persistent`/`clear_color`；`Pass` 不再有 `name`，改 `vertex_shader`/`fragment_shader` |
 
@@ -120,7 +120,7 @@
 
 ## 9. 项目落地
 
-[Shader35Upgrades](../../../src/main/java/top/syshub/viarp/convert/intermediate/Shader35Upgrades.java) 的 `deleteLegacyPostChains` 只扫 `assets/minecraft/shaders/post/*.json`（`UpgradeWorkspace.fold` 前缀比对），判据是 `isLegacyPostChain`：「`targets` 是数组」或「任一 pass 带 `intarget`/`outtarget`/`auxtargets`」。命中即 `deleteFile` + 警告「旧键不再解析、该链再也加载不了，已删除以回退原版新链」。
+[Shader35Upgrades](../../../core/src/main/java/top/syshub/viarp/convert/intermediate/Shader35Upgrades.java) 的 `deleteLegacyPostChains` 只扫 `assets/minecraft/shaders/post/*.json`（`UpgradeWorkspace.fold` 前缀比对），判据是 `isLegacyPostChain`：「`targets` 是数组」或「任一 pass 带 `intarget`/`outtarget`/`auxtargets`」。命中即 `deleteFile` + 警告「旧键不再解析、该链再也加载不了，已删除以回退原版新链」。
 
 > 判据**不能只看 `targets` 类型**：`targets` 在新 Codec 里是 `optionalFieldOf("targets", Map.of())`，作者省略它、只写 `{"passes":[...]}` 是合法的新写法，照删会误伤。这条已由 `acceptsNewSchemaThatOmitsTheTargetsField` 用例固定。
 

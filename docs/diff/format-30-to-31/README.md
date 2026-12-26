@@ -10,7 +10,7 @@
 2. **Codec → MapCodec 的全面迁移没有改变任何 JSON 文本结构**：图集 `sources`（`SpriteSourceType` / `SpriteSources` / 5 个内置 source）、GUI sprite 缩放（`GuiMetadataSection` / `GuiSpriteScaling`）、字形提供器（`GlyphProviderDefinition` / `BitmapProvider` / `TrueTypeGlyphProviderDefinition` / `UnihexProvider` / `FontManager`）、`pack.mcmeta` 的 `language` 段（`LanguageMetadataSection`）、聊天记录（`LoggedChatEvent` / `LoggedChatMessage`）全部只是把 `Codec` 换成 `MapCodec`、把 `ExtraCodecs.validate/strictOptionalField/withAlternative` 换成对应的实例方法，**字段名、字段类型、嵌套层级一字未动**。旧包的定义文件逐字节兼容。详见 [codec-migration-and-schema-stability.md](codec-migration-and-schema-stability.md)。
 3. **其余改动全部是 1.21 内容侧新增与纯 Java 重构，不产生任何迁移职责**：新增 53 个原版资源文件（`textures/block/vault_*_ominous.png` 8 张、`trial_spawner_*_ominous.png` 5 张、7 张 `mob_effect` 图标、`small_gust_0..6` 与 `trial_spawner_detection_ominous_0..4` 等）、6 份 `particles/*.json`、9 个 block/item 模型、14 个新声音事件（`sounds.json` 事件数 `1590 → 1604`、**移除 0 修改 0**）；代码侧新增 9 处粒子注册（其中 4 个是新写的 provider 内部类）、5 个世界事件码（2013 / 3018 / 3019 / 3020 / 3021）、`OminousItemSpawnerRenderer` 与 `MobEffectTextureManager` 的 `bad_omen_121` 分支。按红线 12，**新版本新增内容一律不补齐**。
 4. **补丁里没有任何资源路径字面量被删除**：逐行扫描所有增删行里的字符串字面量，删除侧只有日志/选项文案（`"Error parsing option value "`、`"Failed to parse atlas definition {} in pack {}"`、`"Could not retrieve profile key pair"` 等）、`"24w12a"`、`"filter"`、`"scaling"`、`"inventory.hotbarInfo"` 与空串，**没有任何一个含 `/` 的资源路径**；新增侧只多出 `"24w13a"`、`"bad_omen_121"`、`"options.telemetry.disabled"`。这说明**格式 31 不存在「旧路径被新路径取代」的死文件**——没有需要按「无法消费即删」处理的旧素材。
-5. **迁移实现对比：格式 31 的正确实现就是 pass-through（完整）**。节点 `31` 已收录进 [PackFormatHistory.FORMATS](../../../src/main/java/top/syshub/viarp/convert/PackFormatHistory.java#L19-L24)，[IntermediatePackUpgrades](../../../src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java#L59-L63) 没有 `case 31` ——这正是完整实现：本边界没有任何「旧包既有内容的定义方式发生变化」的项需要处理，dispatch 到该节点时工作副本原样通过、不增删不改任何文件（见 §4.1）。
+5. **迁移实现对比：格式 31 的正确实现就是 pass-through（完整）**。节点 `31` 已收录进 [PackFormatHistory.FORMATS](../../../core/src/main/java/top/syshub/viarp/convert/PackFormatHistory.java#L19-L24)，[IntermediatePackUpgrades](../../../core/src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java#L59-L63) 没有 `case 31` ——这正是完整实现：本边界没有任何「旧包既有内容的定义方式发生变化」的项需要处理，dispatch 到该节点时工作副本原样通过、不增删不改任何文件（见 §4.1）。
 
 ---
 
@@ -132,13 +132,13 @@ index 层面新增的 29 个对象**全部是音频**：`block/cobweb/{break1..6
 
 | 差异项 | 格式 30（24w12a） | 格式 31（24w13a） | ViaResourcePack 当前实现 | 评估 |
 | :--- | :--- | :--- | :--- | :--- |
-| **格式路由节点** | 节点 `30` | 节点 `31` | [PackFormatHistory.FORMATS](../../../src/main/java/top/syshub/viarp/convert/PackFormatHistory.java#L19-L24) 已含 `31` | **已实现** |
-| **节点分支** | `case 30` → `splitMapIcons` | 无 `case 31` | [IntermediatePackUpgrades.apply](../../../src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java#L59-L63) 的 `switch (entered.major())` 落到 `default` 时不做任何事 | **完整（pass-through 即正确实现）**，论证见 §4.1 |
+| **格式路由节点** | 节点 `30` | 节点 `31` | [PackFormatHistory.FORMATS](../../../core/src/main/java/top/syshub/viarp/convert/PackFormatHistory.java#L19-L24) 已含 `31` | **已实现** |
+| **节点分支** | `case 30` → `splitMapIcons` | 无 `case 31` | [IntermediatePackUpgrades.apply](../../../core/src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java#L59-L63) 的 `switch (entered.major())` 落到 `default` 时不做任何事 | **完整（pass-through 即正确实现）**，论证见 §4.1 |
 | **blockstate 新增 `ominous` 维度** | 6 / 16 个键 | 12 / 32 个键 | 无处理 | **完整（无需迁移）**：旧键是超集匹配、语义仍正确；`ominous` 的模型属新内容不补齐（§2.1 / §2.3） |
 | **Codec → MapCodec（图集 / GUI scaling / 字体 / language / 聊天）** | `Codec` | `MapCodec` | 无处理 | **完整（无需迁移）**：JSON 文本结构未变，旧包定义逐字节兼容 |
 | **新增 53 个原版资源 + 14 个声音事件** | 不存在 | 新增 | 无处理 | **完整（遵从红线 12）**：纯新增不补齐 |
 | **旧路径死文件** | — | — | 无处理 | **完整（不存在）**：本 patch 未删除任何资源路径字面量（核心结论 4） |
-| **单元测试** | — | — | 无新增用例 | **完整**：无新增迁移职责，`31` 的合法性由 [PackFormatHistory.FORMATS](../../../src/main/java/top/syshub/viarp/convert/PackFormatHistory.java#L19-L24) 收录保证，理由见 §4.2 |
+| **单元测试** | — | — | 无新增用例 | **完整**：无新增迁移职责，`31` 的合法性由 [PackFormatHistory.FORMATS](../../../core/src/main/java/top/syshub/viarp/convert/PackFormatHistory.java#L19-L24) 收录保证，理由见 §4.2 |
 
 ### 4.1 为什么「没有 `case 31`」就是完整实现
 
@@ -155,7 +155,7 @@ index 层面新增的 29 个对象**全部是音频**：`block/cobweb/{break1..6
 
 单元测试的价值是固定「有分支的规则」。节点 31 没有任何分支，新增一个「升级到 31 后文件逐字节不变」的用例只是在测试 `for` 循环不写盘，收益为零。
 
-`31` 的合法性由 [PackFormatHistory.FORMATS](../../../src/main/java/top/syshub/viarp/convert/PackFormatHistory.java#L19-L24) 收录保证（`knows` 只认这张表），路由相邻性由 [PackFormatHistoryTest](../../../src/test/java/top/syshub/viarp/convert/PackFormatHistoryTest.java) 的 `knowsReleasedAndRejectsSkippedFormats` / `routeFollowsOnlyReleasedFormatsUpwardAndStopsAtLastClientTarget` 所测的同一套机制保证——这两个用例覆盖的是「表驱动」的正确性，而不是逐个节点列举；因此无需为 31 单独补一个 pass-through 用例。
+`31` 的合法性由 [PackFormatHistory.FORMATS](../../../core/src/main/java/top/syshub/viarp/convert/PackFormatHistory.java#L19-L24) 收录保证（`knows` 只认这张表），路由相邻性由 [PackFormatHistoryTest](../../../core/src/test/java/top/syshub/viarp/convert/PackFormatHistoryTest.java) 的 `knowsReleasedAndRejectsSkippedFormats` / `routeFollowsOnlyReleasedFormatsUpwardAndStopsAtLastClientTarget` 所测的同一套机制保证——这两个用例覆盖的是「表驱动」的正确性，而不是逐个节点列举；因此无需为 31 单独补一个 pass-through 用例。
 
 ### 4.3 与前序节点无冲突
 

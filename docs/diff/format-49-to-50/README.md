@@ -65,11 +65,11 @@
 
 ### 4.1 节点是否被认识
 
-已认识：`src/main/java/top/syshub/viarp/convert/PackFormatHistory.java:20-26` 的 `FORMATS` 列表包含 `50`（同一行区间还含 49、51），`LAST_CLIENT_TARGET = 97.1`（同文件 :15）。所以 49 → 50 是一个可达的转换节点，不是跳号。
+已认识：`core/src/main/java/top/syshub/viarp/convert/PackFormatHistory.java:20-26` 的 `FORMATS` 列表包含 `50`（同一行区间还含 49、51），`LAST_CLIENT_TARGET = 97.1`（同文件 :15）。所以 49 → 50 是一个可达的转换节点，不是跳号。
 
 ### 4.2 规则实现
 
-`src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java` 的 `switch` 现有 case：33、34、35、36、37、38、39、43、44、45、47、48、49、50、51、52、53、54、57、60；`default` 注释为「其余发布节点未确认本类能安全执行的迁移」，直接 `break`。`case 50` 调用 `migratePigAndCowVariants50(workspace)`：`expandCowTextureCanvas50` 处理 `cow.png`、`red_mooshroom.png`、`brown_mooshroom.png`，随后 `moveTexturePairs(workspace, 50, ...)` 成对改名 `pig`→`temperate_pig`、`cow`→`temperate_cow`。
+`core/src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java` 的 `switch` 现有 case：33、34、35、36、37、38、39、43、44、45、47、48、49、50、51、52、53、54、57、60；`default` 注释为「其余发布节点未确认本类能安全执行的迁移」，直接 `break`。`case 50` 调用 `migratePigAndCowVariants50(workspace)`：`expandCowTextureCanvas50` 处理 `cow.png`、`red_mooshroom.png`、`brown_mooshroom.png`，随后 `moveTexturePairs(workspace, 50, ...)` 成对改名 `pig`→`temperate_pig`、`cow`→`temperate_cow`。
 
 `firefly` 粒子与 `bush` / `firefly_bush` 方块没有资源包侧规则：粒子定义与图集精灵都是新增内容，按红线 12 不处理。
 

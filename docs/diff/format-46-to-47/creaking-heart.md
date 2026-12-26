@@ -41,7 +41,7 @@
 - `dormant` 是 46 的布尔态无法区分出的新状态：46 的 `active=false` 在语义上同时覆盖「休眠但附着」与「被拔起」，47 才把它们拆开。
 ## 4. 实现
 
-[IntermediatePackUpgrades.java:198-202](../../../src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java#L198-L202) 的 `case 47` 调用 [migrateCreakingHeart](../../../src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java#L769-L789) 与 [expandPigTextureCanvas](../../../src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java#L976-L996)；Creaking Heart 的状态改写由 [rewriteCreakingHeartState](../../../src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java#L794-L845) 完成。
+[IntermediatePackUpgrades.java:198-202](../../../core/src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java#L198-L202) 的 `case 47` 调用 [migrateCreakingHeart](../../../core/src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java#L769-L789) 与 [expandPigTextureCanvas](../../../core/src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java#L976-L996)；Creaking Heart 的状态改写由 [rewriteCreakingHeartState](../../../core/src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java#L794-L845) 完成。
 
 1. 建立改名表：纹理 `block/creaking_heart_active → block/creaking_heart_awake`、`block/creaking_heart_top_active → block/creaking_heart_top_awake`；模型 `creaking_heart_active(_horizontal) → creaking_heart_awake(_horizontal)`。
 2. 纹理经 `planTexturePair`、模型经 `planFile` 加入移动表：目标已存在时按「挪」的规则删除旧文件并告警，否则移动；随后 `workspace.moveFiles(moves)`。
@@ -54,5 +54,5 @@
 - **`dormant` 不新建模型或纹理**：旧包在 `active=false` 时对休眠与拔起使用同一模型，迁移后保持一致；原版 `dormant` 资产属「增」，按红线 12 不补。
 - **作者已提前适配时保新**：目标文件或变体键已存在时，旧文件 / 旧键被丢弃，作者版本保留（红线 13 的「挪」）。
 - **`pig.png`**：2:1 的无动画画布补齐为正方形透明画布，原有像素与 UV 采样不变；带 `.mcmeta` 的动画贴图跳过。
-- 单元测试：[IntermediateFormat47UpgradeTest.java](../../../src/test/java/top/syshub/viarp/convert/IntermediateFormat47UpgradeTest.java)。
+- 单元测试：[IntermediateFormat47UpgradeTest.java](../../../core/src/test/java/top/syshub/viarp/convert/IntermediateFormat47UpgradeTest.java)。
 

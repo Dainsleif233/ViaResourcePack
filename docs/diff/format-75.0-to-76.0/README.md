@@ -78,9 +78,9 @@
 
 | 项 | 位置 | 现状 |
 | --- | --- | --- |
-| 格式节点声明 | `src/main/java/top/syshub/viarp/convert/PackFormatHistory.java:22` | `76` 已在 `FORMATS` 中，可解析 |
-| 迁移分派 | `src/main/java/top/syshub/viarp/convert/modern/ModernPackUpgrades.java` | 有 76.0 分支（`Lightmap76Upgrades.apply`），紧跟 75.0 |
-| 单元测试 | `src/test/java/top/syshub/viarp/convert/` | `ModernFormat76UpgradeTest`（7 例） |
+| 格式节点声明 | `core/src/main/java/top/syshub/viarp/convert/PackFormatHistory.java:22` | `76` 已在 `FORMATS` 中，可解析 |
+| 迁移分派 | `core/src/main/java/top/syshub/viarp/convert/modern/ModernPackUpgrades.java` | 有 76.0 分支（`Lightmap76Upgrades.apply`），紧跟 75.0 |
+| 单元测试 | `core/src/test/java/top/syshub/viarp/convert/` | `ModernFormat76UpgradeTest`（7 例） |
 | 缺口记录 | `docs/research/migration-gaps.md:31` | 76.0 行状态为「已实现」 |
 | 差异文档 | `docs/diff/` | 本目录（新增） |
 

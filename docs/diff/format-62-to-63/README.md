@@ -103,7 +103,7 @@
 
 ### 5.1 P0：`Shader63Upgrades` 把云着色器恢复为 63 形式
 
-- 新建 `src/main/java/top/syshub/viarp/convert/intermediate/Shader63Upgrades.java`，在 `IntermediatePackUpgrades` 的 `case 63:` 调用。
+- 新建 `core/src/main/java/top/syshub/viarp/convert/intermediate/Shader63Upgrades.java`，在 `IntermediatePackUpgrades` 的 `case 63:` 调用。
 - 只扫描 `assets/minecraft/shaders/core/rendertype_clouds.vsh`（与 61 一致：自定义命名空间没有装载入口）。
 - 匹配（LF 归一化后逐行）：
   - 恰好一行 `int quadVertex = gl_VertexID % 6;`、一行 `int index = (gl_VertexID / 6) * 3;`；

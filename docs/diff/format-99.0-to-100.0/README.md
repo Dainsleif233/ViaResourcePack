@@ -86,12 +86,12 @@
 
 | 检查项 | 当前实现 | 结论 |
 | --- | --- | --- |
-| 100.0 分派 | `ModernPackUpgrades` 的 `else if (major == 100 && minor == 0)`（`src/main/java/top/syshub/viarp/convert/modern/ModernPackUpgrades.java`:180）调用 `removeRetiredResources100` | 已实现 |
+| 100.0 分派 | `ModernPackUpgrades` 的 `else if (major == 100 && minor == 0)`（`core/src/main/java/top/syshub/viarp/convert/modern/ModernPackUpgrades.java`:180）调用 `removeRetiredResources100` | 已实现 |
 | 粒子 JSON | `RETIRED_PARTICLE_DEFINITIONS_100` = `particles/item_snowball.json`，存在才删并告警 | 已实现 |
 | 死 GUI 精灵 | `RETIRED_GUI_SPRITES_100` = 4 个 png + `friends/loading.png.mcmeta`，存在才删并告警；`friends/button*.png.mcmeta` 保留 | 已实现 |
 | 着色器 | 100.0 没有对应的 `Shader*Upgrades`；9 个 `.fsh` 的旧覆写仍可链接 | 无需迁移 |
 | 文档 | `docs/research/migration-gaps.md` 的 100.0 行 | 已更新为「已实现」并指向本文档 |
-| 可达性 | `src/main/java/top/syshub/viarp/convert/PackFormatHistory.java`:15 的 `LAST_CLIENT_TARGET = PackFormat.of(97, 1)`；`:24` 的 FORMATS 已列出 `98 99 100 100.1 100.2 101 102 103 104` | 100.0 已登记但当前不可达；规则先写好，等上限推进即可生效 |
+| 可达性 | `core/src/main/java/top/syshub/viarp/convert/PackFormatHistory.java`:15 的 `LAST_CLIENT_TARGET = PackFormat.of(97, 1)`；`:24` 的 FORMATS 已列出 `98 99 100 100.1 100.2 101 102 103 104` | 100.0 已登记但当前不可达；规则先写好，等上限推进即可生效 |
 
 ### 4.2 落地情况
 

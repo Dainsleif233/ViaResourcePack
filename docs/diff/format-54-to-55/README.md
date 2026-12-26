@@ -77,7 +77,7 @@
 
 ## 3 迁移实现对比
 
-项目 `PackFormatHistory.FORMATS` 已含 55（`src/main/java/top/syshub/viarp/convert/PackFormatHistory.java:21`）；`IntermediatePackUpgrades.apply` 没有 `case 55`（最近的分支是 `case 54`），走 `default` ⇒ pass-through。
+项目 `PackFormatHistory.FORMATS` 已含 55（`core/src/main/java/top/syshub/viarp/convert/PackFormatHistory.java:21`）；`IntermediatePackUpgrades.apply` 没有 `case 55`（最近的分支是 `case 54`），走 `default` ⇒ pass-through。
 
 | 差异 | 类别 | 能否迁移 | 项目实现 |
 |---|---|---|---|

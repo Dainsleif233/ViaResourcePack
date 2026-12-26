@@ -8,7 +8,7 @@
 ## 核心结论
 
 1. **67.0 唯一需要迁移的资源定义变化是 `chain` → `iron_chain` 的改名**：6 组资产路径整体改名，两张纹理逐字节相同，4 个 JSON 只把内部引用同步改为 `iron_chain`；`BlockModelGenerators` 同时把 `Items.CHAIN` 改为 `Items.IRON_CHAIN`（补丁 `:122-129`）。详见 [chain-rename.md](chain-rename.md)。
-2. **chain 改名已实现迁移**：`ModernPackUpgrades.apply` 的 67.0 分支调用 `migrateChainRename`（[ModernPackUpgrades.java:51-52](../../../src/main/java/top/syshub/viarp/convert/modern/ModernPackUpgrades.java#L51-L52)），把 6 组旧路径整体挪到 `iron_chain` 并改写 minecraft 命名空间内的精确引用，目标已存在时删旧保新。分析时该分支缺失，旧包的 chain 覆写会在 67 上全部失效；实现与测试见第 4 节。
+2. **chain 改名已实现迁移**：`ModernPackUpgrades.apply` 的 67.0 分支调用 `migrateChainRename`（[ModernPackUpgrades.java:51-52](../../../core/src/main/java/top/syshub/viarp/convert/modern/ModernPackUpgrades.java#L51-L52)），把 6 组旧路径整体挪到 `iron_chain` 并改写 minecraft 命名空间内的精确引用，目标已存在时删旧保新。分析时该分支缺失，旧包的 chain 覆写会在 67 上全部失效；实现与测试见第 4 节。
 3. **其余变更资产都不需要迁移**：91 个 shelf 模型只是新增/改写 `particle` 纹理槽（shelf 是 65.0 新增内容，红线 12）；8 张铜箱子实体纹理同尺寸重绘；`lightmap.fsh` 只改原版实现，`LightmapInfo` UBO 布局不变；语言文件只增键与改值。
 4. **93 个 Java 文件没有资源包 JSON schema 的字段增删**：字体 `PlayerGlyphProvider`、光标、`BookModel` record 化、`CopperGolemModel` 几何、特殊物品渲染器提交 API、玩家皮肤下载等全是内部重构。详见 [java-and-render-refactors.md](java-and-render-refactors.md)。
 
@@ -87,7 +87,7 @@
 
 ### 4.1 当前状态
 
-已实现：`ModernPackUpgrades.apply` 的 67.0 分支调用 `migrateChainRename`（[ModernPackUpgrades.java:51-52](../../../src/main/java/top/syshub/viarp/convert/modern/ModernPackUpgrades.java#L51-L52)）与 `rewriteChainReferences`；`PackFormatHistory` 的节点表（[PackFormatHistory.java:22](../../../src/main/java/top/syshub/viarp/convert/PackFormatHistory.java#L22)）包含 67，路线会经过 67。分析时该分支不存在，67 落入无分支的空档。
+已实现：`ModernPackUpgrades.apply` 的 67.0 分支调用 `migrateChainRename`（[ModernPackUpgrades.java:51-52](../../../core/src/main/java/top/syshub/viarp/convert/modern/ModernPackUpgrades.java#L51-L52)）与 `rewriteChainReferences`；`PackFormatHistory` 的节点表（[PackFormatHistory.java:22](../../../core/src/main/java/top/syshub/viarp/convert/PackFormatHistory.java#L22)）包含 67，路线会经过 67。分析时该分支不存在，67 落入无分支的空档。
 
 ### 4.2 67.0 的 chain 改名（已落地）
 

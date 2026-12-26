@@ -112,7 +112,7 @@ public class MapDecorationTextureManager extends TextureAtlasHolder {
 
 > 迁移实现必须用**右列**（asset id / 文件名），不能用注册名——这也是 Mojang Slicer 1.20.5 的做法。
 
-项目实现：[splitMapIcons](../../../src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java#L150-L164) 的 34 项名称数组，坐标 `i % 16 * 8` / `i / 16 * 8`，尺寸 8×8，通过 [GuiAtlasUpgrade.writeSprites](../../../src/main/java/top/syshub/viarp/convert/classic/GuiAtlasUpgrade.java#L119-L164) 以 `edge = 128` 切图。
+项目实现：[splitMapIcons](../../../core/src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java#L150-L164) 的 34 项名称数组，坐标 `i % 16 * 8` / `i / 16 * 8`，尺寸 8×8，通过 [GuiAtlasUpgrade.writeSprites](../../../core/src/main/java/top/syshub/viarp/convert/classic/GuiAtlasUpgrade.java#L119-L164) 以 `edge = 128` 切图。
 
 ---
 
@@ -172,7 +172,7 @@ matched 34 of 34, bad: []
 
 结论：迁移到格式 30 之后，工作副本里的 `textures/map/map_icons.png` 属于死文件，按项目「无法消费即删」口径必须删除并留痕。原版从未为它提供 `.mcmeta`，作者自加的边车在主图删除后失去挂载对象，同样按死文件处理。
 
-**当前实现**：`splitMapIcons` 切图后 `deleteFile(source)`；若存在 `source + ".mcmeta"`，也一并 `deleteFile` 并单独留一条警告，另有一条说明切图结果（[:162-190](../../../src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java#L162-L190)）。与 classic 侧 `deleteMigratedGuiSheets`「只在切齐时删」不同，格式 30 是该大图的唯一消费者，删掉后再无节点需要它，所以尺寸不可切的失败分支同样删。详见 [README.md §4.1](README.md#41-旧图处置已按无法消费即删落地)。
+**当前实现**：`splitMapIcons` 切图后 `deleteFile(source)`；若存在 `source + ".mcmeta"`，也一并 `deleteFile` 并单独留一条警告，另有一条说明切图结果（[:162-190](../../../core/src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java#L162-L190)）。与 classic 侧 `deleteMigratedGuiSheets`「只在切齐时删」不同，格式 30 是该大图的唯一消费者，删掉后再无节点需要它，所以尺寸不可切的失败分支同样删。详见 [README.md §4.1](README.md#41-旧图处置已按无法消费即删落地)。
 
 ---
 
@@ -182,7 +182,7 @@ matched 34 of 34, bad: []
 
 ### 7.1 边车为什么不构成拒绝理由
 
-`writeSprites` 默认对「源图带 `.mcmeta`」直接 `return false`（[GuiAtlasUpgrade.java:150-155](../../../src/main/java/top/syshub/viarp/convert/classic/GuiAtlasUpgrade.java#L150-L155)），那是给 16/18 的 GUI 图集准备的：那边产出的精灵会走 `SpriteContents` 的图集路径，而图集路径在 1.20.3 也不读 `TextureMetadataSection`、在 26.4 只取 `mipmapStrategy`/`alphaCutoffBias`，所以边车字段本来就下发不到独立精灵。
+`writeSprites` 默认对「源图带 `.mcmeta`」直接 `return false`（[GuiAtlasUpgrade.java:150-155](../../../core/src/main/java/top/syshub/viarp/convert/classic/GuiAtlasUpgrade.java#L150-L155)），那是给 16/18 的 GUI 图集准备的：那边产出的精灵会走 `SpriteContents` 的图集路径，而图集路径在 1.20.3 也不读 `TextureMetadataSection`、在 26.4 只取 `mipmapStrategy`/`alphaCutoffBias`，所以边车字段本来就下发不到独立精灵。
 
 `map_icons.png` 更彻底——它在源版本连图集路径都不走：
 
@@ -192,7 +192,7 @@ matched 34 of 34, bad: []
 | 1.20.3 `geg`（SimpleTexture）`javap -c` | 引用 `ggj`（TextureMetadataSection）3 次，引用 `gfx`（AnimationMetadataSection）**0 次** |
 | 1.20.3 `geh`（SpriteContents）`javap -c` | 引用 `ggj` **0 次** |
 
-`MapRenderer` 在 1.20.3 走的是 `RenderType.text` → `TextureManager`(`geo`) → `SimpleTexture`(`geg`)，也就是普通贴图路径，只认 `texture` 段。作者若给它写 `animation`，源版本从未读取过。因此格式 30 显式传 `splitDespiteSidecar = true`（[GuiAtlasUpgrade.java:134-136](../../../src/main/java/top/syshub/viarp/convert/classic/GuiAtlasUpgrade.java#L134-L136)），照常切图；16/18 保持默认 `false`。
+`MapRenderer` 在 1.20.3 走的是 `RenderType.text` → `TextureManager`(`geo`) → `SimpleTexture`(`geg`)，也就是普通贴图路径，只认 `texture` 段。作者若给它写 `animation`，源版本从未读取过。因此格式 30 显式传 `splitDespiteSidecar = true`（[GuiAtlasUpgrade.java:134-136](../../../core/src/main/java/top/syshub/viarp/convert/classic/GuiAtlasUpgrade.java#L134-L136)），照常切图；16/18 保持默认 `false`。
 
 ### 7.2 善后顺序
 

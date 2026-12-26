@@ -94,11 +94,11 @@ GUI 的 `isInGameUi`/`renderBackground` 重构与 `GuiRenderState` 层级收敛�
 | 136 个铜器新资产 | 增 | 不创建 | 正确（红线 12） |
 | `chain.json` / `iron_bars_*.json` 模板化 | 等价重构 | 不处理 | 正确 |
 | 字体、图集、GUI、渲染器重构 | 内部 | 不处理 | 正确 |
-| `warnUnsupportedExtensions` / `ShaderBoundaryDiagnostics` | 只在 `minor == 0` 的节点运行 | [ModernPackUpgrades.java:88-95](../../../src/main/java/top/syshub/viarp/convert/modern/ModernPackUpgrades.java#L88-L95) | 正确（65.1 不触发） |
+| `warnUnsupportedExtensions` / `ShaderBoundaryDiagnostics` | 只在 `minor == 0` 的节点运行 | [ModernPackUpgrades.java:88-95](../../../core/src/main/java/top/syshub/viarp/convert/modern/ModernPackUpgrades.java#L88-L95) | 正确（65.1 不触发） |
 
 ### 4.1 结论
 
-65.1 没有任何需要迁移的资源包定义变化：项目 [PackFormatHistory.java](../../../src/main/java/top/syshub/viarp/convert/PackFormatHistory.java) 已含 `65.1`，[ModernPackUpgrades.java](../../../src/main/java/top/syshub/viarp/convert/modern/ModernPackUpgrades.java) 只有 `65.0` 分支（[PostEffect65Upgrades.java](../../../src/main/java/top/syshub/viarp/convert/modern/PostEffect65Upgrades.java)），65.1 不进入任何分支即 pass-through。**当前实现是完善的，完善方案无需代码改动**；本轮只补充本文档、索引与两处过时描述（见第 5 节）。
+65.1 没有任何需要迁移的资源包定义变化：项目 [PackFormatHistory.java](../../../core/src/main/java/top/syshub/viarp/convert/PackFormatHistory.java) 已含 `65.1`，[ModernPackUpgrades.java](../../../core/src/main/java/top/syshub/viarp/convert/modern/ModernPackUpgrades.java) 只有 `65.0` 分支（[PostEffect65Upgrades.java](../../../core/src/main/java/top/syshub/viarp/convert/modern/PostEffect65Upgrades.java)），65.1 不进入任何分支即 pass-through。**当前实现是完善的，完善方案无需代码改动**；本轮只补充本文档、索引与两处过时描述（见第 5 节）。
 
 ## 5. 观察项
 

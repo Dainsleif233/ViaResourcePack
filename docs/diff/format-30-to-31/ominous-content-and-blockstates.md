@@ -168,4 +168,4 @@ return this.getSprite((ResourceLocation)holder.unwrapKey().map(ResourceKey::loca
 2. 旧包的旧键在语义上是新键集合的超集匹配，作者视觉意图完整保留，**不需要迁移**；
 3. 旧包不会因此加载失败（三层容错），最坏情况是某个变体被 warn 掉并回退原版；
 4. 新增的 53 个资源、14 个音效、9 处粒子注册、5 个事件码全部是 1.21 新内容，按红线 12 不补齐；
-5. 因此 [IntermediatePackUpgrades](../../../src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java#L59-L63) 没有 `case 31` 是**正确的完整实现**，理由总述见 [README §4.1](README.md)。
+5. 因此 [IntermediatePackUpgrades](../../../core/src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java#L59-L63) 没有 `case 31` 是**正确的完整实现**，理由总述见 [README §4.1](README.md)。

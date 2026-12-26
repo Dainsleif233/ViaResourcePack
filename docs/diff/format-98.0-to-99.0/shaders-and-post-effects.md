@@ -324,7 +324,7 @@ void main() {
 
 ## 10. 迁移规则（已实现）
 
-实现位于 `src/main/java/top/syshub/viarp/convert/modern/Shader99Upgrades.java`，由 `ModernPackUpgrades` 的 99.0 分支调用；以下规则均已落地。
+实现位于 `core/src/main/java/top/syshub/viarp/convert/modern/Shader99Upgrades.java`，由 `ModernPackUpgrades` 的 99.0 分支调用；以下规则均已落地。
 
 1. 所有命名空间的 `post_effect/*.json`：`vertex_shader` 为 `minecraft:core/screenquad` 时，
    - 包内存在 `assets/minecraft/shaders/core/screenquad.vsh` → 保持原样（作者的着色器仍是该 id 的提供者）；

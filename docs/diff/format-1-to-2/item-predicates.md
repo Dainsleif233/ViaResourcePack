@@ -94,7 +94,7 @@ boolean matchesItemStack(ItemStack itemStack, World world, EntityLivingBase enti
 
 ## 四、 ViaResourcePack `case 2` 的工程实现
 
-在 [ClassicPackUpgrades.java](../../../src/main/java/top/syshub/viarp/convert/classic/ClassicPackUpgrades.java) 与 [ClassicClockTextures.java](../../../src/main/java/top/syshub/viarp/convert/classic/ClassicClockTextures.java) 中，模组实现了全套自动化救济：
+在 [ClassicPackUpgrades.java](../../../core/src/main/java/top/syshub/viarp/convert/classic/ClassicPackUpgrades.java) 与 [ClassicClockTextures.java](../../../core/src/main/java/top/syshub/viarp/convert/classic/ClassicClockTextures.java) 中，模组实现了全套自动化救济：
 
 1. **自动补齐原版弓与钓竿 Overrides（`upgradeModels`）**：
    - 扫描包内若提供了自定义 `bow.json` 或 `fishing_rod.json` 但未包含 `overrides`，模组自动注入标准的拉弓三段变体（`pulling: 1`, `pull: 0.65`, `pull: 0.9`）与抛竿变体（`cast: 1`），使旧包武器无需重做即可获得 1.9 动态特性。

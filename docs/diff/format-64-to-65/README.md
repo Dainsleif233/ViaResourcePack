@@ -7,9 +7,9 @@
 
 ## 核心结论
 
-1. **65.0 是 `major.minor` 格式号的起点**：`pack.mcmeta` 由 `pack_format`/`supported_formats` 改为必选的 `min_format`/`max_format`，`overlays.entries` 的 `formats` 同样被 `min_format`/`max_format` 取代（官方更新日志 [04.md:7](../../research/resource-pack-versions/04.md)、[04.md:24-36](../../research/resource-pack-versions/04.md)）。本项目 [PackMetadata.java:19-20](../../../src/main/java/top/syshub/viarp/pack/PackMetadata.java#L19-L20) 已按代际解析，[PackMetadata.java:229-245](../../../src/main/java/top/syshub/viarp/pack/PackMetadata.java#L229-L245) 对 65 以上输出 `min_format`/`max_format`，所以这一项不需要 `ModernPackUpgrades` 再迁移。
+1. **65.0 是 `major.minor` 格式号的起点**：`pack.mcmeta` 由 `pack_format`/`supported_formats` 改为必选的 `min_format`/`max_format`，`overlays.entries` 的 `formats` 同样被 `min_format`/`max_format` 取代（官方更新日志 [04.md:7](../../research/resource-pack-versions/04.md)、[04.md:24-36](../../research/resource-pack-versions/04.md)）。本项目 [PackMetadata.java:19-20](../../../core/src/main/java/top/syshub/viarp/pack/PackMetadata.java#L19-L20) 已按代际解析，[PackMetadata.java:229-245](../../../core/src/main/java/top/syshub/viarp/pack/PackMetadata.java#L229-L245) 对 65 以上输出 `min_format`/`max_format`，所以这一项不需要 `ModernPackUpgrades` 再迁移。
 2. **本边界唯一需要迁移的素材接口是后处理顶点着色器**：`PostPass` 不再绑定顶点/索引缓冲，改为 `draw(0, 3)` 三个顶点；`RenderPipelines.POST_PROCESSING_SNIPPET` 的顶点格式变成 `EMPTY`、模式 `TRIANGLES`、不再提供 `Projection` uniform。`core/screenquad.vsh` 用 `gl_VertexID` 生成坐标；6 个顶点着色器删除；6 个原版 `post_effect` JSON 的 `vertex_shader` 全部改写为 `minecraft:core/screenquad`；7 个片段/顶点着色器改为自己计算原先由顶点着色器提供的 varying；`post/rotscale.vsh` 保留但重写。详见 [post-effect-and-shaders.md](post-effect-and-shaders.md)。
-3. **迁移已实现**：`ModernPackUpgrades` 的 65.0 分支调用 `PostEffect65Upgrades`（[ModernPackUpgrades.java:49-51](../../../src/main/java/top/syshub/viarp/convert/modern/ModernPackUpgrades.java#L49-L51)、[PostEffect65Upgrades.java:47-56](../../../src/main/java/top/syshub/viarp/convert/modern/PostEffect65Upgrades.java#L47-L56)）：把 `post_effect` 中对已删原版顶点着色器的引用改写为 `minecraft:core/screenquad`，删除 `minecraft` 命名空间下无消费者的阶段覆写，并报告仍声明旧接口的保留覆写。详见 [post-effect-and-shaders.md](post-effect-and-shaders.md) 第 6 节。
+3. **迁移已实现**：`ModernPackUpgrades` 的 65.0 分支调用 `PostEffect65Upgrades`（[ModernPackUpgrades.java:49-51](../../../core/src/main/java/top/syshub/viarp/convert/modern/ModernPackUpgrades.java#L49-L51)、[PostEffect65Upgrades.java:47-56](../../../core/src/main/java/top/syshub/viarp/convert/modern/PostEffect65Upgrades.java#L47-L56)）：把 `post_effect` 中对已删原版顶点着色器的引用改写为 `minecraft:core/screenquad`，删除 `minecraft` 命名空间下无消费者的阶段覆写，并报告仍声明旧接口的保留覆写。详见 [post-effect-and-shaders.md](post-effect-and-shaders.md) 第 6 节。
 4. **其余资产变化都不需要迁移**：298 个新增资产是铜器时代的新方块/物品/纹理（红线 12「增：不处理」）；16 张染料纹理只是重绘；避雷针模型改为引用新模板但模型 ID 不变；语言文件只增键/改值；`textures/misc/white.png` 被删除（原版两版都不再按名字引用它，包内仍可能有自引用）。
 5. **430 个 Java 文件里没有资源包 JSON schema 的字段增删**：图集/纹理管理器合并为 `AtlasManager`、字体烘焙改为 `GlyphStitcher`、实体渲染改为提交节点、GUI 渲染状态记录化等都是内部重构；`post_effect`、`atlases`、`blockstates`、`items`、`sounds.json`、字体 provider 的 Codec 未变。详见 [java-and-texture-refactors.md](java-and-texture-refactors.md)。
 
@@ -70,7 +70,7 @@
 
 65.0 起 `pack_format` 可选、`supported_formats` 删除、`min_format`/`max_format` 必选，单整数等价于 minor 0，最大值的单整数等价于 `0x7fffffff`（[04.md:24-36](../../research/resource-pack-versions/04.md)）。`ClientPackSource` 与 `DownloadedPackSource` 的补丁只是改用 `PackMetadataSection.CLIENT_TYPE`、`minorRange()` 与带 `PackType` 的 `Pack.readPackMetadata(...)`。
 
-本项目的 [PackMetadata.java](../../../src/main/java/top/syshub/viarp/pack/PackMetadata.java) 已经同时解析两代声明（`pack_format`/`supported_formats` 与 `min_format`/`max_format`），并在写出目标元数据时按目标是否大于 64 选择旧整数或 `[major, minor]` 数组；overlays 在物化后整体移除。这是 `ResourcePackUpgrader` 收尾时统一写的，不经过 `ModernPackUpgrades`，所以本边界不需要新的迁移代码。
+本项目的 [PackMetadata.java](../../../core/src/main/java/top/syshub/viarp/pack/PackMetadata.java) 已经同时解析两代声明（`pack_format`/`supported_formats` 与 `min_format`/`max_format`），并在写出目标元数据时按目标是否大于 64 选择旧整数或 `[major, minor]` 数组；overlays 在物化后整体移除。这是 `ResourcePackUpgrader` 收尾时统一写的，不经过 `ModernPackUpgrades`，所以本边界不需要新的迁移代码。
 
 ### 2.5 D 类：Java 内部重构
 
@@ -101,7 +101,7 @@
 
 ### 4.2 已实现：后处理着色器
 
-`ModernPackUpgrades.apply` 的 65.0 分支调用 [PostEffect65Upgrades.java](../../../src/main/java/top/syshub/viarp/convert/modern/PostEffect65Upgrades.java)（与 `ShaderBoundaryDiagnostics` 并列）：
+`ModernPackUpgrades.apply` 的 65.0 分支调用 [PostEffect65Upgrades.java](../../../core/src/main/java/top/syshub/viarp/convert/modern/PostEffect65Upgrades.java)（与 `ShaderBoundaryDiagnostics` 并列）：
 
 1. **重写引用**：扫描 `assets/<ns>/post_effect/**/*.json`（所有命名空间），把 pass 的 `vertex_shader` 从 `minecraft:post/{blur,sobel,blit,invert,screenquad}` 或 `minecraft:core/blit_screen` 改成 `minecraft:core/screenquad`，每个文件告警一次。`post/rotscale` 保留。
 2. **删除死阶段**：删除 `assets/minecraft/shaders/` 下 65 已删除的 6 个 vsh 覆写并告警；自定义命名空间里的同名文件不动。

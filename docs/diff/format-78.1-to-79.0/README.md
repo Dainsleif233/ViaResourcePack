@@ -60,7 +60,7 @@
 
 当前代码位置：
 
-- `PackFormatHistory.FORMATS` 含 79（[src/main/java/top/syshub/viarp/convert/PackFormatHistory.java](../../../src/main/java/top/syshub/viarp/convert/PackFormatHistory.java)）。
+- `PackFormatHistory.FORMATS` 含 79（[core/src/main/java/top/syshub/viarp/convert/PackFormatHistory.java](../../../core/src/main/java/top/syshub/viarp/convert/PackFormatHistory.java)）。
 - `ModernPackUpgrades.apply` 的 `79.0` 分支调用 `Gui79Upgrades`（删除 `textures/gui/demo_background.png` 与其伴随 `.mcmeta`，并记录原因）和 `Shader79Upgrades`（改写 core vsh 的原版 lightmap 采样行）；单测 `ModernFormat79UpgradeTest`。
 - [migration-gaps.md](../research/migration-gaps.md) 已登记 79.0 行为「缺」。
 

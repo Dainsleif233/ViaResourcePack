@@ -70,7 +70,7 @@
 
 - 53 时 `ItemRenderer.ENCHANTED_GLINT_ENTITY` 同时被盔甲实体光效和物品光效的 `RenderType` 引用；54 把常量改名为 `ENCHANTED_GLINT_ARMOR` 并只给盔甲用，物品改用 `ENCHANTED_GLINT_ITEM`。
 - 新旧文件字节相同 ⇒ 按红线 13「挪」：目标处已有文件时删旧、不得覆盖。
-- 历史背景：格式 13 曾把 `misc/enchanted_item_glint.png` 复制成 ``enchanted_glint_{item,entity}.png``（[ClassicPackUpgrades](../../../src/main/java/top/syshub/viarp/convert/classic/ClassicPackUpgrades.java):525-541），格式 35 删掉了失去挂载对象的 `enchanted_item_glint.png.mcmeta`（[IntermediatePackUpgrades](../../../src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java):1527-1529）。
+- 历史背景：格式 13 曾把 `misc/enchanted_item_glint.png` 复制成 ``enchanted_glint_{item,entity}.png``（[ClassicPackUpgrades](../../../core/src/main/java/top/syshub/viarp/convert/classic/ClassicPackUpgrades.java):525-541），格式 35 删掉了失去挂载对象的 `enchanted_item_glint.png.mcmeta`（[IntermediatePackUpgrades](../../../core/src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java):1527-1529）。
 
 ### 2.2 光效路由与 UV 缩放（改）
 
@@ -113,7 +113,7 @@
 
 ## 4 迁移实现对比
 
-`PackFormatHistory.FORMATS` 已含 54；[`IntermediatePackUpgrades`](../../../src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java):235-239 的 `case 54`：
+`PackFormatHistory.FORMATS` 已含 54；[`IntermediatePackUpgrades`](../../../core/src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java):235-239 的 `case 54`：
 
 ```java
 case 54:
@@ -135,7 +135,7 @@ case 54:
 
 - 唯一必需的资源迁移（光效改名）已实现，PNG 与 `.mcmeta` 成对处理。
 - 冲突策略已按红线 13 改为 `discardOnCollision=true`：目标已有 armor 图（含 sidecar）时删除旧 entity 图并告警，不再抛 `Pack migration texture/sidecar collision` / `Pack migration path collision` 中止整包升级。
-- 已补 [IntermediateFormat54UpgradeTest](../../../src/test/java/top/syshub/viarp/convert/IntermediateFormat54UpgradeTest.java)（5 个用例：成对移动、目标占用时删旧、item 缺失时复制、item 已有作者图时保留、item 只有 sidecar 时不混合）。
+- 已补 [IntermediateFormat54UpgradeTest](../../../core/src/test/java/top/syshub/viarp/convert/IntermediateFormat54UpgradeTest.java)（5 个用例：成对移动、目标占用时删旧、item 缺失时复制、item 已有作者图时保留、item 只有 sidecar 时不混合）。
 - `docs/research/migration-gaps.md` 已补 54 行；此前光效改名只记在 48 行里（该行同时描述 `case 48` 与 `case 54`）。
 
 ## 5 观察项

@@ -45,7 +45,7 @@
 
 ## 三、1.8.9 → 1.9 完整周期与 ViaResourcePack `case 2` 实现对照
 
-ViaResourcePack 的格式 `2` 迁移目标面向 **1.9 – 1.10.2**（详见 [classic-pack-formats.md](../../research/classic-pack-formats.md) 与 [ClassicPackUpgrades.java](../../../src/main/java/top/syshub/viarp/convert/classic/ClassicPackUpgrades.java)）。比对 1.8.9 → 1.9 完整源码 diff 与 ViaResourcePack 现行实现的对照如下：
+ViaResourcePack 的格式 `2` 迁移目标面向 **1.9 – 1.10.2**（详见 [classic-pack-formats.md](../../research/classic-pack-formats.md) 与 [ClassicPackUpgrades.java](../../../core/src/main/java/top/syshub/viarp/convert/classic/ClassicPackUpgrades.java)）。比对 1.8.9 → 1.9 完整源码 diff 与 ViaResourcePack 现行实现的对照如下：
 
 | 变更项 | 1.9 正式版行为 | ViaResourcePack `case 2` 实现状态 | 架构设计考量 |
 | --- | --- | --- | --- |
@@ -55,6 +55,6 @@ ViaResourcePack 的格式 `2` 迁移目标面向 **1.9 – 1.10.2**（详见 [cl
 | **显示标签 `display` 迁移** | 废弃 `thirdperson` / `firstperson`，仅反序列化 `*_righthand` 与 `*_lefthand` | **已完整实现**（`upgradeModels`） | 自动将旧视角键名改写为 `*_righthand`，在缺少左手或存在基准差异时发出告警，不破坏几何定义 |
 | **生成类父模型继承搬迁** | `builtin/generated` 搬迁至 `item/generated`（及 `item/handheld` 等） | **已完整实现**（`upgradeModels`） | 自动更新旧 `parent` 引用链，包内已覆盖该父模型时保守保留 |
 | **火方块状态清理** | `BlockFire` 移除 `flip`/`alt`/`upper`，引入布尔型 `up` | **已完整实现**（`ClassicFireBlockUpgrade`） | 自动清理 `blockstates/fire.json` 中的旧废弃属性，并将 `upper=1/0` 映射为 `up=true/false` |
-| **音效事件现代化重命名** | `SoundEvent.REGISTRY` 全面启用规范化键名（`ui.button.click` 等） | **已完整实现**（`ClassicSoundUpgrades.migrateEvents`） | 依据 [format-2-sound-events.tsv](../../../src/main/resources/viarp/migrations/classic/format-2-sound-events.tsv) 自动改写，同时保留旧键防止跨包引用断裂 |
+| **音效事件现代化重命名** | `SoundEvent.REGISTRY` 全面启用规范化键名（`ui.button.click` 等） | **已完整实现**（`ClassicSoundUpgrades.migrateEvents`） | 依据 [format-2-sound-events.tsv](../../../core/src/main/resources/viarp/migrations/classic/format-2-sound-events.tsv) 自动改写，同时保留旧键防止跨包引用断裂 |
 | **1.6 早期音频池遗留兼容** | 规范音效文件存放于 `sounds/` 目录下 | **已完整实现**（`ClassicSoundUpgrades.migrateLegacyFiles`） | 将遗留的 `sound/`、`records/`、`music/` 自动移动至 `sounds/` |
 | **HUD 副手槽、攻击指示器与新实体贴图** | `widgets.png` 新增副手框，新增鞘翅/潜影贝/盾牌/药箭贴图 | **保持原样（原版兜底）** | 严格遵循红线 12：新版本新增的特性、槽位与实体不凭空伪造，缺失时由游戏原版默认资源自然兜底 |

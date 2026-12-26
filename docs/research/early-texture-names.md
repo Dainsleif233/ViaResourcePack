@@ -1,10 +1,10 @@
 # 格式 1 早期方块／物品纹理名到格式 2
 
-**结论：格式 2 只补两条：`items/fish_raw` → `items/fish_cod_raw`，`items/fish_cooked` → `items/fish_cod_cooked`。** 这是格式 1 内 1.6.x→1.7.2 已完成的改名；1.8.9、格式 2 首个快照 15w31a 和 1.9 仍用目标名。只在**升入**格式 2 时消费[别名表](../../src/main/resources/viarp/migrations/classic/format-2-early-textures.tsv)，不重写同格式输入。表中是 `assets/minecraft/textures/` 下不含扩展名的逻辑 ID，由迁移实现按同一表处理原版 PNG、侧车及模型纹理字段；不碰自定义命名空间、注册 ID、语言键，也不因未匹配而删旧文件。两条原版输入、输出均无 `.png.mcmeta`；移动时保留用户像素与用户提供的侧车。
+**结论：格式 2 只补两条：`items/fish_raw` → `items/fish_cod_raw`，`items/fish_cooked` → `items/fish_cod_cooked`。** 这是格式 1 内 1.6.x→1.7.2 已完成的改名；1.8.9、格式 2 首个快照 15w31a 和 1.9 仍用目标名。只在**升入**格式 2 时消费[别名表](../../core/src/main/resources/viarp/migrations/classic/format-2-early-textures.tsv)，不重写同格式输入。表中是 `assets/minecraft/textures/` 下不含扩展名的逻辑 ID，由迁移实现按同一表处理原版 PNG、侧车及模型纹理字段；不碰自定义命名空间、注册 ID、语言键，也不因未匹配而删旧文件。两条原版输入、输出均无 `.png.mcmeta`；移动时保留用户像素与用户提供的侧车。
 
 ## 失效点及两层分工
 
-以 `359960c` 为初始图集证据基线。本次按[图集规则](../../src/main/resources/viarp/migrations/legacy/atlas-shared.tsv)和[格式 1 路径表](../../src/main/resources/viarp/migrations/legacy/texture-paths.tsv)串出 135 个互异的纹理 ID，并对比 1.8.9、1.9、1.12.2 和 1.14.4 的原版 JAR。对照本轮接入前的[格式 4 TSV](../../src/main/resources/viarp/migrations/classic/format-4-textures.tsv)与 Java `FLAT_TEXTURE_EXCEPTIONS`，可复现 57 个路径在格式 4 查不到映射：
+以 `359960c` 为初始图集证据基线。本次按[图集规则](../../core/src/main/resources/viarp/migrations/legacy/atlas-shared.tsv)和[格式 1 路径表](../../core/src/main/resources/viarp/migrations/legacy/texture-paths.tsv)串出 135 个互异的纹理 ID，并对比 1.8.9、1.9、1.12.2 和 1.14.4 的原版 JAR。对照本轮接入前的[格式 4 TSV](../../core/src/main/resources/viarp/migrations/classic/format-4-textures.tsv)与 Java `FLAT_TEXTURE_EXCEPTIONS`，可复现 57 个路径在格式 4 查不到映射：
 
 - **2 个** 1.6.1 名不被 1.8.9 使用；本表将其归一为 1.12.2 仍使用的 `items/fish_cod_raw`、`items/fish_cod_cooked`。格式 4 仍须由另一张表分别接至 `item/cod`、`item/cooked_cod`；在 1.14.4 的 `models/item/{cod,cooked_cod}.json` 可直接核对 `textures.layer0`，两目标 PNG 实存。本表不跨过格式 3／4，也不重复收录后续别名。
 - **55 个**原 ID 在 1.8.9、1.9、1.12.2 均存在，不是早期改名。下面按 1.12.2 源键记录未覆盖集合，并不宣称每项后期都能无损一对一迁移。

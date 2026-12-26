@@ -94,9 +94,9 @@
 
 | 位置 | 现状 |
 |---|---|
-| `src/main/java/top/syshub/viarp/convert/PackFormatHistory.java:22` | `FORMATS` 已含 `70 70.1`，70.1 被当作独立节点 |
-| `src/main/java/top/syshub/viarp/convert/modern/ModernPackUpgrades.java:69-75` | 只有 `70.0` 分支（天体别名 + `CelestialMoonUpgrade` + `Gui70Upgrades` + `Shader70Upgrades`）；`70.1` 无分支，直通 |
-| `src/test/java/top/syshub/viarp/convert/ModernFormat70UpgradeTest.java` | 只覆盖 70.0，没有 70.1 用例 |
+| `core/src/main/java/top/syshub/viarp/convert/PackFormatHistory.java:22` | `FORMATS` 已含 `70 70.1`，70.1 被当作独立节点 |
+| `core/src/main/java/top/syshub/viarp/convert/modern/ModernPackUpgrades.java:69-75` | 只有 `70.0` 分支（天体别名 + `CelestialMoonUpgrade` + `Gui70Upgrades` + `Shader70Upgrades`）；`70.1` 无分支，直通 |
+| `core/src/test/java/top/syshub/viarp/convert/ModernFormat70UpgradeTest.java` | 只覆盖 70.0，没有 70.1 用例 |
 | `docs/diff/format-69-to-70/README.md` | 已声明 70.1（25w42a）不在其补丁范围；本文补齐 |
 | `docs/research/migration-gaps.md` | 原本没有 70 / 70.1 行；本次补 70.1 行 |
 

@@ -31,7 +31,7 @@
 
 ## 4 当前实现分析
 
-`src/main/java/top/syshub/viarp/convert/intermediate/PanoramaCubeMapUpgrade.java`（163 行，由 `IntermediatePackUpgrades.java:255` 的 `case 60` 调用）：
+`core/src/main/java/top/syshub/viarp/convert/intermediate/PanoramaCubeMapUpgrade.java`（163 行，由 `IntermediatePackUpgrades.java:255` 的 `case 60` 调用）：
 
 | 行为 | 判定 |
 | --- | --- |

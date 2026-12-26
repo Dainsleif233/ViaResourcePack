@@ -84,7 +84,7 @@ snapshot-8 → snapshot-9 的 6 个内容变化文件（`lang/en_us.json`、`lan
 
 | 变化 | 当前实现 | 位置 | 状态 |
 |------|----------|------|------|
-| 5 组地图改名 | `migrateExplorerMaps(workspace, MAP_RENAMES_97)` | `src/main/java/top/syshub/viarp/convert/modern/ModernPackUpgrades.java:38-44`（表）、`:166-167`（`major == 97 && minor == 0` 分支）、`:477`（方法） | 已实现；单测 `ModernFormat97UpgradeTest` |
+| 5 组地图改名 | `migrateExplorerMaps(workspace, MAP_RENAMES_97)` | `core/src/main/java/top/syshub/viarp/convert/modern/ModernPackUpgrades.java:38-44`（表）、`:166-167`（`major == 97 && minor == 0` 分支）、`:477`（方法） | 已实现；单测 `ModernFormat97UpgradeTest` |
 | `clouds.vsh` | 无 | — | 无需动作 |
 | Realms GUI / 美术 / 模型 display | 无 | — | 按红线 12 不处理 |
 | `textures/item/<旧>.png` 冲突 | `AliasFiles` 告警并保留源 | `ModernPackUpgrades.java:927-970` | 已覆盖 |

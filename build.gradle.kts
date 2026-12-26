@@ -33,6 +33,9 @@ dependencies {
     compileOnly(libs.fabric.loader)
     compileOnly(libs.slf4j.api)
 
+    // 根项目保留 Fabric 引导与运行期整合，转换引擎全部来自纯 Java 的 :core。
+    implementation(project(":core"))
+
     testImplementation(libs.junit.jupiter)
     testImplementation(libs.assertj.core)
     testRuntimeOnly(libs.slf4j.api)
@@ -44,6 +47,7 @@ tasks.test {
     testLogging {
         events("passed", "failed", "skipped")
     }
+    dependsOn(":core:test")
 }
 
 tasks.processResources {
@@ -67,11 +71,11 @@ fun nestedJarFile(adapter: McAdapter): File {
 
 fun packageUniversalJar() {
     // universal fat jar 是最终交付物，占用朴素的 `<name>-<version>.jar` 名字，取代
-    // `:jar` 产出的 core jar。打包时先复制到临时文件、写完再原子移动覆盖输出，
+    // `:jar` 产出的 mod jar。打包时先复制到临时文件、写完再原子移动覆盖输出，
     // 避免直接打开 Gradle 追踪的输出文件（会撞上独占文件锁）。
     val outputFile = layout.buildDirectory.file("libs/${project.name}-${project.version}.jar").get().asFile
-    val coreJar = layout.buildDirectory.file("libs/${project.name}-core-${project.version}.jar").get().asFile
-    require(coreJar.isFile) { "Core jar missing: ${coreJar.absolutePath}. Run `:jar` first." }
+    val modJar = layout.buildDirectory.file("libs/${project.name}-mod-${project.version}.jar").get().asFile
+    require(modJar.isFile) { "Mod jar missing: ${modJar.absolutePath}. Run `:jar` first." }
 
     matrix.mc.forEach { adapter ->
         val jar = nestedJarFile(adapter)
@@ -82,7 +86,7 @@ fun packageUniversalJar() {
     }
 
     val tmp = File(outputFile.parentFile, "universal-${System.nanoTime()}.jar")
-    coreJar.copyTo(tmp)
+    modJar.copyTo(tmp)
 
     try {
         FileSystems.newFileSystem(URI.create("jar:" + tmp.toURI()), emptyMap<String, Any>()).use { fs ->
@@ -260,6 +264,9 @@ val verifyUniversalJar = tasks.register("verifyUniversalJar") {
         logger.lifecycle("Verifying ${universalJar.name} (expecting ${expected.size} nested adapters)")
 
         ZipFile(universalJar).use { zip ->
+            require(zip.getEntry("top/syshub/viarp/convert/ResourcePackUpgrader.class") != null) {
+                "Universal jar is missing the pure core classes from :core"
+            }
             val rootEntry = zip.getEntry("fabric.mod.json") ?: error("Universal jar has no fabric.mod.json")
             val rootMod = zip.getInputStream(rootEntry).bufferedReader().use {
                 Gson().fromJson(it, JsonObject::class.java)
@@ -335,24 +342,24 @@ val verifyUniversalJar = tasks.register("verifyUniversalJar") {
 }
 
 /**
- * 扫描 core 编译产物的常量池，禁止出现 Minecraft 引用。
+ * 扫描 :core 编译产物的常量池，禁止出现 Minecraft 或 Fabric 引用。
  *
- * core 是八个适配器族共用的那一份 Java 8 字节码，一旦引用了 `net/minecraft/`，
- * 它就只能在某一个版本上加载，整个架构随之失效。
+ * core 是独立的纯 Java 转换引擎，不属于任何游戏版本；一旦引用了
+ * `net/minecraft/`、`com/mojang/` 或 `net/fabricmc/`，它就不能再脱离游戏运行。
  */
 val checkArchitecture = tasks.register("checkArchitecture") {
     group = "verification"
-    description = "Scan core classes for forbidden net.minecraft references"
-    dependsOn(tasks.named("compileJava"))
+    description = "Scan pure core classes for forbidden Minecraft or Fabric references"
+    dependsOn(":core:compileJava")
 
     doLast {
-        val classesDir = layout.buildDirectory.dir("classes/java/main").get().asFile
+        val classesDir = project(":core").layout.buildDirectory.dir("classes/java/main").get().asFile
         require(classesDir.isDirectory) {
-            "Compiled classes not found: ${classesDir.absolutePath}. Run `compileJava` first."
+            "Compiled core classes not found: ${classesDir.absolutePath}. Run `:core:compileJava` first."
         }
 
-        val forbidden = listOf("net/minecraft/", "com/mojang/")
-        val allowed = listOf("net/fabricmc/api/", "net/fabricmc/loader/api/")
+        val forbidden = listOf("net/minecraft/", "com/mojang/", "net/fabricmc/")
+        val allowed = emptyList<String>()
 
         fun scan(bytes: ByteArray): List<String> = scanConstantPoolStrings(bytes).filter { text ->
             allowed.none { text.startsWith(it) } && forbidden.any { text.startsWith(it) }
@@ -442,6 +449,7 @@ val validateAdapterMatrix = tasks.register("validateAdapterMatrix") {
 }
 
 tasks.build {
+    dependsOn(":core:build")
     dependsOn(universal)
     dependsOn(verifyUniversalJar)
     dependsOn(checkArchitecture)
@@ -466,8 +474,10 @@ tasks.compileTestJava {
     targetCompatibility = "17"
 }
 
-// core jar 以 `ViaResourcePack-core-<version>.jar` 名字产出；universal 任务把它连同
-// 嵌套 jar 重新打包成朴素命名的最终交付物。
+// 根项目的中间产物包含纯 core 与 Fabric 整合类，命名为
+// `ViaResourcePack-mod-<version>.jar`；universal 任务把它连同嵌套 jar 重新打包成
+// 朴素命名的最终交付物。纯 core 由 :core:jar 产出。
 tasks.jar {
-    archiveAppendix = "core"
+    archiveAppendix = "mod"
+    from(project(":core").sourceSets.getByName("main").output)
 }

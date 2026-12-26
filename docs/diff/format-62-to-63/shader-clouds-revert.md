@@ -42,7 +42,7 @@ renderPass.drawIndexed(0, 0, 6 * this.quadCount, 1);
 
 ## 4 迁移口径
 
-- 输入是 61 迁移产物（见 [Shader61Upgrades](../../../src/main/java/top/syshub/viarp/convert/intermediate/Shader61Upgrades.java)）：36 项顶点表、`% 6`/`/ 6`、`direction * 6`、`5 - quadVertex`。
+- 输入是 61 迁移产物（见 [Shader61Upgrades](../../../core/src/main/java/top/syshub/viarp/convert/intermediate/Shader61Upgrades.java)）：36 项顶点表、`% 6`/`/ 6`、`direction * 6`、`5 - quadVertex`。
 - 已在 `Shader63Upgrades.migrateClouds` 实现：只在全部结构精确匹配时改写（匹配条件见 README §5.1）；已是 63 形式 → 不动；不匹配 → 告警保留，不猜。
 
 ## 5 测试

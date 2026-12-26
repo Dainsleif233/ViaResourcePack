@@ -67,6 +67,6 @@ float fog_distance(vec3 pos, int shape)
 
 ## 6. 验证（已实现）
 
-- 单测：[IntermediateFormat38UpgradeTest.java](../../../src/test/java/top/syshub/viarp/convert/IntermediateFormat38UpgradeTest.java) 的 7 个用例：缺声明时追加且原有条目顺序与值不变；作者已有的 `FogColor` 自定义值不被覆盖；自定义命名空间同名文件不动；坏 JSON 保留并告警；`uniforms` 缺失或非数组时告警。
+- 单测：[IntermediateFormat38UpgradeTest.java](../../../core/src/test/java/top/syshub/viarp/convert/IntermediateFormat38UpgradeTest.java) 的 7 个用例：缺声明时追加且原有条目顺序与值不变；作者已有的 `FogColor` 自定义值不被覆盖；自定义命名空间同名文件不动；坏 JSON 保留并告警；`uniforms` 缺失或非数组时告警。
 - 端到端：把 24w36a 的原版 7 个 JSON 放进测试包升级到 38，与 24w37a JAR 的同名文件逐字段比对。
 

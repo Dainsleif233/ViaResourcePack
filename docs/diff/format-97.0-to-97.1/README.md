@@ -90,7 +90,7 @@
 
 ## 5. 迁移实现对比与结论
 
-当前 97.1 节点：[ModernPackUpgrades.java:175-177](../../../src/main/java/top/syshub/viarp/convert/modern/ModernPackUpgrades.java#L175-L177) 只调用 [`warnUnsupportedExtensions`](../../../src/main/java/top/syshub/viarp/convert/modern/ModernPackUpgrades.java#L839-L854)，没有本边界专属规则。
+当前 97.1 节点：[ModernPackUpgrades.java:175-177](../../../core/src/main/java/top/syshub/viarp/convert/modern/ModernPackUpgrades.java#L175-L177) 只调用 [`warnUnsupportedExtensions`](../../../core/src/main/java/top/syshub/viarp/convert/modern/ModernPackUpgrades.java#L839-L854)，没有本边界专属规则。
 
 | 97.1 变化 | 资源包侧类别 | 当前实现 | 结论 |
 |-----------|--------------|----------|------|

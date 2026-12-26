@@ -28,7 +28,7 @@ assets/minecraft/shaders/core/position_color_tex_lightmap.fsh
 
 - 资源包格式 57 之后 `shaders/core/*.json` 已不存在，程序改由代码定义。把 25w35a 全部 class 文件中的 `core/*` 与 `pipeline/*` 字符串列出，只有 `core/position`、`core/position_color`、`core/position_tex_color`、`core/lightmap` 等，**没有** `position_color_lightmap` 或 `position_color_tex_lightmap` 的 stem。
 - 也就是说，没有证据表明 25w35a 还有任何代码把它们装配成程序；这两套阶段自某个更早的节点起就已失去入口（这正是它们一直留在 JAR 里没被引用的原因）。
-- 历史注记：`Shader25Upgrades` 在格式 25 时把这两套列为仍活跃的 core 程序并保留（[Shader25Upgrades.java:48-53](../../../src/main/java/top/syshub/viarp/convert/intermediate/Shader25Upgrades.java#L48-L53)），当时是正确的；到 25w35a 它们已无主。
+- 历史注记：`Shader25Upgrades` 在格式 25 时把这两套列为仍活跃的 core 程序并保留（[Shader25Upgrades.java:48-53](../../../core/src/main/java/top/syshub/viarp/convert/intermediate/Shader25Upgrades.java#L48-L53)），当时是正确的；到 25w35a 它们已无主。
 
 结论：删除它们不会改变任何画面；对覆盖过它们的旧包，这些覆盖早已是静默无效的影写。但按红线 13 的「删」，「源版本合法存在、目标版本无消费者」的旧包资源仍应在 68.0 清理，避免继续留下影子覆写。
 
@@ -61,10 +61,10 @@ assets/minecraft/shaders/core/position_color_tex_lightmap.fsh
 
 | 68.0 变化 | 当前处置 | 位置 |
 |---|---|---|
-| 4 个无消费者阶段 | 保留，无告警 | `ModernPackUpgrades.apply` 没有 68.0 分支（[ModernPackUpgrades.java:45-96](../../../src/main/java/top/syshub/viarp/convert/modern/ModernPackUpgrades.java#L45-L96)） |
+| 4 个无消费者阶段 | 保留，无告警 | `ModernPackUpgrades.apply` 没有 68.0 分支（[ModernPackUpgrades.java:45-96](../../../core/src/main/java/top/syshub/viarp/convert/modern/ModernPackUpgrades.java#L45-L96)） |
 | `terrain.vsh` 的 lightmap UV | 保留，无告警 | 同上 |
 
-`ShaderBoundaryDiagnostics.inspect` 只在 85／93／96 被调用（[ModernPackUpgrades.java:84-86](../../../src/main/java/top/syshub/viarp/convert/modern/ModernPackUpgrades.java#L84-L86)），其中 85／96 正是「目标版本无入口 → 删阶段并告警」的先例；精确改写可以照 `Shader51Upgrades` 的模式（旧表达式存在才改写，否则告警保留）。
+`ShaderBoundaryDiagnostics.inspect` 只在 85／93／96 被调用（[ModernPackUpgrades.java:84-86](../../../core/src/main/java/top/syshub/viarp/convert/modern/ModernPackUpgrades.java#L84-L86)），其中 85／96 正是「目标版本无入口 → 删阶段并告警」的先例；精确改写可以照 `Shader51Upgrades` 的模式（旧表达式存在才改写，否则告警保留）。
 
 ## 6. 完善方案（摘要）
 

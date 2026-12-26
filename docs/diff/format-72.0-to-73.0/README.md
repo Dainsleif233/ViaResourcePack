@@ -65,12 +65,12 @@
 
 | 项 | 当前实现 | 评价 |
 | --- | --- | --- |
-| 分派 | [ModernPackUpgrades.java](../../../src/main/java/top/syshub/viarp/convert/modern/ModernPackUpgrades.java) 的 `else if (major == 73 && minor == 0)` → [ItemModelAtlasUpgrade.java](../../../src/main/java/top/syshub/viarp/convert/modern/ItemModelAtlasUpgrade.java) | 已接入 |
+| 分派 | [ModernPackUpgrades.java](../../../core/src/main/java/top/syshub/viarp/convert/modern/ModernPackUpgrades.java) 的 `else if (major == 73 && minor == 0)` → [ItemModelAtlasUpgrade.java](../../../core/src/main/java/top/syshub/viarp/convert/modern/ItemModelAtlasUpgrade.java) | 已接入 |
 | 贴图复制 | 混用模型里非目标图集一侧的贴图复制到目标目录，`.png.mcmeta` 动画边车一起复制 | 像素不变 |
 | 模型改写 | 改写声明该贴图的模型文件的 `textures` 条目（可能是 parent） | 引用与贴图一起改 |
 | 共享保护 | 平铺模型同时被 blockstate 入口可达时保留原引用并告警 | 避免把方块贴图挪进 items |
 | 冲突保护 | 目标贴图已存在时不覆盖，保留原引用并告警 | 不覆盖作者资源 |
-| 测试 | [ModernFormat73UpgradeTest.java](../../../src/test/java/top/syshub/viarp/convert/ModernFormat73UpgradeTest.java) 9 用例 | 通过 |
+| 测试 | [ModernFormat73UpgradeTest.java](../../../core/src/test/java/top/syshub/viarp/convert/ModernFormat73UpgradeTest.java) 9 用例 | 通过 |
 
 `ItemModelAtlasUpgrade` 的实际行为：
 

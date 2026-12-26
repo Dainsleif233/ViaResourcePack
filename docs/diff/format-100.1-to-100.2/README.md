@@ -75,11 +75,11 @@
 | `core/text` 宏 | `Shader100Upgrades.migrateTextStage` | 已实现 |
 | `core/particle.vsh` | `Shader100Upgrades.migrateParticleStage` | 已实现 |
 | 台账 | `docs/research/migration-gaps.md:169` 记 100.2「仅提升格式号 / 无需迁移」 | 与 JAR 证据不符（只对未覆写原版文件的包成立） |
-| 可达性 | `PackFormatHistory.LAST_CLIENT_TARGET = PackFormat.of(97, 1)`（`src/main/java/top/syshub/viarp/convert/PackFormatHistory.java:15`） | 100.2 当前不可达（`docs/research/migration-gaps.md:155-164`） |
+| 可达性 | `PackFormatHistory.LAST_CLIENT_TARGET = PackFormat.of(97, 1)`（`core/src/main/java/top/syshub/viarp/convert/PackFormatHistory.java:15`） | 100.2 当前不可达（`docs/research/migration-gaps.md:155-164`） |
 
 ### 4.2 迁移规则（已实现）
 
-实现在 `src/main/java/top/syshub/viarp/convert/modern/Shader100Upgrades.java` 与 `ModernPackUpgrades.migrateIcicleTemplates`，单元测试为 `src/test/java/top/syshub/viarp/convert/ModernFormat100MinorUpgradeTest.java`（11 个用例）。规则：
+实现在 `core/src/main/java/top/syshub/viarp/convert/modern/Shader100Upgrades.java` 与 `ModernPackUpgrades.migrateIcicleTemplates`，单元测试为 `core/src/test/java/top/syshub/viarp/convert/ModernFormat100MinorUpgradeTest.java`（11 个用例）。规则：
 
 1. **冰锥模板（原版命名空间）**：
    - 在所有 `assets/minecraft/**/*.json` 中把精确 id `minecraft:block/icicle` / `block/icicle` 改写为 `minecraft:block/template_icicle`，`block/icicle_base` 同理改写为 `block/template_icicle_base`（必须按完整 id 匹配，不能碰 `icicle_down_base` 等更长 id）。

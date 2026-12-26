@@ -54,7 +54,7 @@ return shadeDirectionOverride != null
 
 ## 4. 当前实现
 
-`src/main/java/top/syshub/viarp/convert/modern/ModernPackUpgrades.java`：
+`core/src/main/java/top/syshub/viarp/convert/modern/ModernPackUpgrades.java`：
 
 - `:145-146`：`else if (major == 91 && minor == 0) { migrateElementShade(workspace); }`
 - `:384-415` `migrateElementShade`：
@@ -62,7 +62,7 @@ return shadeDirectionOverride != null
   - 逐个 `elements[]`：`shade` 为 boolean 且没有冲突的 `shade_direction_override` 时，删除 `shade`，`false` 则写入 `"up"`；
   - `shade` 非 boolean，或 `shade: false` 与已有的非 `up` override、或 `shade: true` 与任何 override 同时存在时，告警并原样保留（`"91.0: retained invalid/conflicting elements[].shade in " + file`）。
 
-与 JAR 实证一致。缺口只有一个：**没有单元测试**（`src/test/java/top/syshub/viarp/convert/` 下没有 `ModernFormat91UpgradeTest`）。
+与 JAR 实证一致。缺口只有一个：**没有单元测试**（`core/src/test/java/top/syshub/viarp/convert/` 下没有 `ModernFormat91UpgradeTest`）。
 
 ## 5. 建议的测试用例
 

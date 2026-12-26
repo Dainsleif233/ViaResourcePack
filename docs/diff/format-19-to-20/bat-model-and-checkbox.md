@@ -40,7 +40,7 @@
 ### 1.3 迁移判定与当前实现审查
 
 - **像素重排边界**：旧版像素画与新版 32×32 UV 分区及新增 `feet` 不存在 1:1 矩形块对应，无法以算法无损重排；删掉原版命名空间旧贴图并警告、交由原版默认贴图兜底，是符合红线 12 与本项目“无用旧资产删除”约定的方案。
-- **当前代码实现**：[`IntermediatePackUpgrades.deleteBatTextures`](../../../src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java#L617-L648) 在 `case 20` 执行，已按 `9137069` 与 `ee69617` 确立的 B 类规范收敛：
+- **当前代码实现**：[`IntermediatePackUpgrades.deleteBatTextures`](../../../core/src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java#L617-L648) 在 `case 20` 执行，已按 `9137069` 与 `ee69617` 确立的 B 类规范收敛：
   - **原版精确路径**：对完整路径 `assets/minecraft/textures/entity/bat.png`（及 `.mcmeta`）做大小写折叠后的精确比对——只认 minecraft 命名空间，不扫自定义命名空间、不误命中子目录；自定义贴图保留且不产生越界警告（`keepsCustomNamespaceBatTextureWithoutWarning`）。
   - **边车与大小写**：PNG 或孤儿 sidecar（PNG 已缺失的残留）任一存在即发一条迁移警告后成对删除，不再静默（`deletesOrphanBatSidecarWithWarning`）；大小写变体（如 `assets/minecraft/textures/entity/Bat.png`）在大小写不敏感文件系统上同样挡住原版读取，按原版路径一并处理（`deletesCaseVariantVanillaBatPathAsVanilla`）。
   - **保守前提（策略边界，维持）**：新旧 64×64 布局同分辨率无法从分辨率唯一区分，声明 `from < 20` 的包统一删除原版命名空间旧贴图并交由默认资源兜底。

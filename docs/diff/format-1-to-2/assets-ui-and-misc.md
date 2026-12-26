@@ -131,7 +131,7 @@ public SoundList deserialize(JsonElement jsonElement, ...) throws JsonParseExcep
 
 ## 五、 ViaResourcePack `case 2` 的工程实现闭环
 
-在 [ClassicPackUpgrades.java](../../../src/main/java/top/syshub/viarp/convert/classic/ClassicPackUpgrades.java) 中，模组对上述破坏性变更给出了工业级闭环：
+在 [ClassicPackUpgrades.java](../../../core/src/main/java/top/syshub/viarp/convert/classic/ClassicPackUpgrades.java) 中，模组对上述破坏性变更给出了工业级闭环：
 
 1. **箭纹理搬迁（`upgradeArrowTextures`）**：
    - 自动检测并将 `textures/entity/arrow.png` 搬迁至 `textures/entity/projectiles/arrow.png`，若新文件已存在则安全保留；
@@ -139,7 +139,7 @@ public SoundList deserialize(JsonElement jsonElement, ...) throws JsonParseExcep
    - 自动读取旧包中的 `textures/gui/icons.png`，精确在 `y = 74..84` 裁切背景槽与填充条；
    - 按照 1.9 `GuiBossOverlay` 的渲染布局算法，合成 7 种颜色与 5 种分段样式，写出为标准的 256×256 `textures/gui/bars.png`，支持高清纹理自适应缩放；
 3. **音效事件现代化迁移（`ClassicSoundUpgrades.migrateEvents`）**：
-   - 依据 [format-2-sound-events.tsv](../../../src/main/resources/viarp/migrations/classic/format-2-sound-events.tsv) 自动改写旧版 `sounds.json` 中的音效事件键名；
+   - 依据 [format-2-sound-events.tsv](../../../core/src/main/resources/viarp/migrations/classic/format-2-sound-events.tsv) 自动改写旧版 `sounds.json` 中的音效事件键名；
    - 自动保留旧名映射，杜绝跨资源包引用断裂；
 4. **1.6 早期音频池迁移（`ClassicSoundUpgrades.migrateLegacyFiles`）**：
-   - 依据 [format-2-sound-files.tsv](../../../src/main/resources/viarp/migrations/classic/format-2-sound-files.tsv)，将遗留的 `sound/`、`records/`、`music/` 物理移动至 `sounds/` 目录下。
+   - 依据 [format-2-sound-files.tsv](../../../core/src/main/resources/viarp/migrations/classic/format-2-sound-files.tsv)，将遗留的 `sound/`、`records/`、`music/` 物理移动至 `sounds/` 目录下。

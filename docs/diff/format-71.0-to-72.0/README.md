@@ -151,10 +151,10 @@ layout(std140) uniform Globals { ivec3 CameraBlockPos; vec3 CameraOffset; vec2 S
 
 ## 4 迁移实现对比
 
-- 分发：`ResourcePackUpgrader` 对 `major >= 65` 调用 `ModernPackUpgrades.apply`（`src/main/java/top/syshub/viarp/convert/ResourcePackUpgrader.java:54-57`）。
-- `ModernPackUpgrades.apply`（`src/main/java/top/syshub/viarp/convert/modern/ModernPackUpgrades.java:49` 起）的 `72.0` 分支调用 `Shader72Upgrades.apply`（`src/main/java/top/syshub/viarp/convert/modern/Shader72Upgrades.java`）；相邻节点的着色器规则在 `Shader68Upgrades`、`Shader69Diagnostics`、`Shader70Upgrades`、`ShaderBoundaryDiagnostics`，不覆盖本节点的 `ChunkSection`/`Globals` 契约。
-- `PackFormatHistory.FORMATS` 含 72（`src/main/java/top/syshub/viarp/convert/PackFormatHistory.java:22`）。
-- 测试：`src/test/java/top/syshub/viarp/convert/ModernFormat72UpgradeTest.java`，8 个用例（可改写的 vsh/fsh、其它成员用法告警、`Globals` 合并（成功不告警）与布局不符告警、已适配不告警、自定义命名空间不处理）。
+- 分发：`ResourcePackUpgrader` 对 `major >= 65` 调用 `ModernPackUpgrades.apply`（`core/src/main/java/top/syshub/viarp/convert/ResourcePackUpgrader.java:54-57`）。
+- `ModernPackUpgrades.apply`（`core/src/main/java/top/syshub/viarp/convert/modern/ModernPackUpgrades.java:49` 起）的 `72.0` 分支调用 `Shader72Upgrades.apply`（`core/src/main/java/top/syshub/viarp/convert/modern/Shader72Upgrades.java`）；相邻节点的着色器规则在 `Shader68Upgrades`、`Shader69Diagnostics`、`Shader70Upgrades`、`ShaderBoundaryDiagnostics`，不覆盖本节点的 `ChunkSection`/`Globals` 契约。
+- `PackFormatHistory.FORMATS` 含 72（`core/src/main/java/top/syshub/viarp/convert/PackFormatHistory.java:22`）。
+- 测试：`core/src/test/java/top/syshub/viarp/convert/ModernFormat72UpgradeTest.java`，8 个用例（可改写的 vsh/fsh、其它成员用法告警、`Globals` 合并（成功不告警）与布局不符告警、已适配不告警、自定义命名空间不处理）。
 
 | 差异 | 类别 | 能否迁移 | 项目实现 |
 |---|---|---|---|
@@ -172,7 +172,7 @@ layout(std140) uniform Globals { ivec3 CameraBlockPos; vec3 CameraOffset; vec2 S
 
 ## 5 完善方案
 
-- **P0（已实现）**：`Shader72Upgrades`（`src/main/java/top/syshub/viarp/convert/modern/Shader72Upgrades.java`），在 `ModernPackUpgrades` 的 `(72, 0)` 分支接入：
+- **P0（已实现）**：`Shader72Upgrades`（`core/src/main/java/top/syshub/viarp/convert/modern/Shader72Upgrades.java`），在 `ModernPackUpgrades` 的 `(72, 0)` 分支接入：
   1. `shaders/core/terrain.vsh`：含 `#moj_import <minecraft:dynamictransforms.glsl>` 且存在固定行 `vec3 pos = Position + ModelOffset;`、没有其它 `ModelOffset`/`ColorModulator`/`TextureMat` 使用时，把 import 换成 `globals.glsl` + `chunksection.glsl` 并改写该行；否则告警保留。
   2. `shaders/core/terrain.fsh`：原版颜色行是唯一的 `ColorModulator` 使用时去掉它，并把 import 换成 `chunksection.glsl`；其它使用则告警保留。
   3. `shaders/include/globals.glsl`：块内严格是原版四成员时在块首插入 `ivec3 CameraBlockPos;`、`vec3 CameraOffset;`；已有其一或布局不同则告警（std140 偏移后移 32 字节）。

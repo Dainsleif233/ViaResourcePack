@@ -54,7 +54,7 @@
 5. **语言（可选）**：目标键不存在时把 `block.minecraft.chain` 复制为 `block.minecraft.iron_chain`；67 仍保留旧键，所以不删旧键（与 96/97 的 `migrateExplorerMaps` 语言处理一致）。
 6. **幂等**：第二次运行时没有 `chain` 文件，不产生任何改动。
 
-关于「移动」还是「复制后保留来源」：现有 `ModernPackUpgrades` 的 `AliasFiles`（[ModernPackUpgrades.java:562](../../../src/main/java/top/syshub/viarp/convert/modern/ModernPackUpgrades.java#L562)）在 96/97 的重命名里是复制并保留来源，以照顾包内不受管理的引用。但红线 13 明确要求「挪」，且 47 的 creaking_heart 已按「删旧保新」修正过，因此这里建议真正移动；若后续发现自定义命名空间引用旧 id 的情况需要照顾，再退回别名方案。
+关于「移动」还是「复制后保留来源」：现有 `ModernPackUpgrades` 的 `AliasFiles`（[ModernPackUpgrades.java:562](../../../core/src/main/java/top/syshub/viarp/convert/modern/ModernPackUpgrades.java#L562)）在 96/97 的重命名里是复制并保留来源，以照顾包内不受管理的引用。但红线 13 明确要求「挪」，且 47 的 creaking_heart 已按「删旧保新」修正过，因此这里建议真正移动；若后续发现自定义命名空间引用旧 id 的情况需要照顾，再退回别名方案。
 
 已实现：`ModernPackUpgrades.migrateChainRename`（67.0 分支）采用真正移动，冲突时删旧保新并告警；引用改写只覆盖 `assets/minecraft`。测试见 `ModernFormat67UpgradeTest`（7 个用例）。
 

@@ -12,7 +12,7 @@
 3. **四足动物腿部的镜像变化是渲染层变化，贴图上无法等价修复**：`QuadrupedModel.createBodyMesh` 新增两个镜像开关（patch:9547-9581），猪改为镜像左腿（9543）、羊改为镜像右腿（9589）、狼改为镜像右侧腿（9601）。画布与 UV 布局不变 ⇒ 不迁移，只在文档记录。
 4. **GUI 渲染架构重构纯属内部**：新增 `gui/render/` 包（`GuiRenderer` + render state + 画中画渲染器），`GuiGraphics.blit` 改为提交 render state，`RenderType` 去掉 `TriState` 模糊参数、纹理过滤改由 `AbstractTexture.setUseMipmaps` 承担，`LayeredDraw` 被删除。所有 sprite ID 不变，RenderPipeline 只是内部枚举换名。
 5. **快乐恶魂、干枯恶魂、harness 全是新增内容**（红线 12 不补齐）：新模型、新渲染器、新实体贴图 `entity/ghast/happy_ghast*.png`、新装备层、新方块与物品模型、新音效事件。
-6. **当前实现：已实现 `sounds.json` 事件改名。** `IntermediatePackUpgrades` 的 `case 56` 调用 `ClassicSoundUpgrades.migrateEvents(workspace, 56)`，映射表 `src/main/resources/viarp/migrations/classic/format-56-sound-events.tsv` 只有 `block.sand.wind → block.dry_grass.ambient`；测试 `IntermediateFormat56UpgradeTest` 覆盖改名、目标键已存在、自定义命名空间与 OGG 不动。事件名目前只有 03.md 这一份证据，双端 JAR 复核尚未做。
+6. **当前实现：已实现 `sounds.json` 事件改名。** `IntermediatePackUpgrades` 的 `case 56` 调用 `ClassicSoundUpgrades.migrateEvents(workspace, 56)`，映射表 `core/src/main/resources/viarp/migrations/classic/format-56-sound-events.tsv` 只有 `block.sand.wind → block.dry_grass.ambient`；测试 `IntermediateFormat56UpgradeTest` 覆盖改名、目标键已存在、自定义命名空间与 OGG 不动。事件名目前只有 03.md 这一份证据，双端 JAR 复核尚未做。
 
 ## 1. 版本跃迁与文件分组
 
@@ -76,12 +76,12 @@
 ### 4.1 节点与现有实现
 
 - `IntermediatePackUpgrades` 的 switch 现有 `case` 为 18、20-22、24、25、29、30、33-39、43-46、47-54、56、57、60。
-- `PackFormatHistory` 认识 56 这个节点（`src/main/java/top/syshub/viarp/convert/PackFormatHistory.java:21` 的格式列表含 56），55 的包会走到 56；`case 56` 只做 `sounds.json` 事件改名，没有文件映射。
+- `PackFormatHistory` 认识 56 这个节点（`core/src/main/java/top/syshub/viarp/convert/PackFormatHistory.java:21` 的格式列表含 56），55 的包会走到 56；`case 56` 只做 `sounds.json` 事件改名，没有文件映射。
 - `IntermediateFormat56UpgradeTest` 覆盖：原版 `sounds.json` 的旧键改名且事件内容保留、目标键已存在时删旧保新、自定义命名空间自己的键不动但指向原版声音事件的引用随改名、OGG 文件原地不动、没有 `sounds.json` 时包不变。
 
 ### 4.2 可迁移项分析：`sounds.json` 事件改名
 
-仓库里已有现成基础：`ClassicSoundUpgrades.migrateEvents(UpgradeWorkspace, int edge, Map<String, String> soundFiles)`（`src/main/java/top/syshub/viarp/convert/classic/ClassicSoundUpgrades.java:77-102`）：
+仓库里已有现成基础：`ClassicSoundUpgrades.migrateEvents(UpgradeWorkspace, int edge, Map<String, String> soundFiles)`（`core/src/main/java/top/syshub/viarp/convert/classic/ClassicSoundUpgrades.java:77-102`）：
 
 - 遍历 `assets/*/sounds.json`，对 `minecraft` 命名空间的事件键按 `/viarp/migrations/classic/format-<edge>-sound-events.tsv` 改名；
 - 目标键已存在时**删旧键**（作者已提前适配），否则把事件对象挂到新键；
@@ -97,7 +97,7 @@ case 56:
     break;
 ```
 
-外加 `src/main/resources/viarp/migrations/classic/format-56-sound-events.tsv`：
+外加 `core/src/main/resources/viarp/migrations/classic/format-56-sound-events.tsv`：
 
 ```tsv
 block.sand.wind	block.dry_grass.ambient

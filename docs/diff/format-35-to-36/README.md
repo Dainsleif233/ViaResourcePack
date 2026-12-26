@@ -14,7 +14,7 @@
 6. **`#moj_import` 允许带命名空间，但裸名仍然可用**：新版 `applyImport` 先 `ResourceLocation.parse(string)` 再 `withPrefix("shaders/include/")`（[补丁 :5735](../../../refer/diff/35-36.patch#L5735)，`javap` 确认 `withPrefix` 只把前缀拼到 path 前、namespace 保持 `minecraft`），所以 `<fog.glsl>` 与 `<minecraft:fog.glsl>` 解析到同一个 `minecraft:shaders/include/fog.glsl`。⇒ 27 个保留路径的 core 阶段文件那一行改动是**规范化而非破坏性变更**，所以旧包覆写含裸名 import 的 GLSL 仍能编译 —— 这一条**不构成迁移项**，项目不加任何改写与告警。
 7. **死文件的判据在 36 第一次变成「有定义、无消费者」而不是「解析失败」**：旧 `shaders/program/**` 的 24 个文件在 36 仍会被 `ShaderManager.prepare` 扫到（`listResources("shaders", ...)` 只看后缀不看目录，`.json` 即 program），只是没有任何原版代码按 `program/<stem>` 取用它（34a 全部 `.class` 的字符串里 `"shaders/program/"` 0 命中）。⇒ 属「有定义、无消费者」的死文件；项目按「无法消费即删」把整个目录搬到 `shaders/post/`（同名冲突则删除并告警），让原版 stage 配置不再被遮蔽。
 8. **旧后处理链文件残留是「不崩但会吃掉原版 stage 配置」**：`entity_outline` / `invert` / `spider` / `transparency` 四个路径在 34a 被原版改写成 stage 配置；作者包里的同名旧链文件会占住这个 id，`loadProgram` 因缺必填 `vertex`/`fragment` 解析失败只记一条 error（[补丁 :5805](../../../refer/diff/35-36.patch#L5805)），但原版同名条目已被包优先级挤掉 ⇒ `post/<stem>` 程序缺失 ⇒ 依赖它的链在 `createPass` 抛 `"Shader '<id>' could not be loaded"`（[补丁 :3876](../../../refer/diff/35-36.patch#L3876)）。`transparency` 这一条会走到 `LevelRenderer.getTransparencyChain` 的 `emergencySaveAndCrash`（单包时，[补丁 :3110](../../../refer/diff/35-36.patch#L3110)）；`entity_outline` / `spider` 只让效果静默失效。
-9. **迁移实现对比：八项缺口已全部补齐**。节点 `36` 收录在 [PackFormatHistory.FORMATS](../../../src/main/java/top/syshub/viarp/convert/PackFormatHistory.java#L19-L24)，[IntermediatePackUpgrades](../../../src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java#L113-L116) 的 `case 36` 只调用 [Shader36Upgrades](../../../src/main/java/top/syshub/viarp/convert/intermediate/Shader36Upgrades.java)（542 行），六步依次完成：core 程序 id 命名空间化与 25 套合并 + `defines`、六条链搬到 `post_effect/` 并改写 `program`、`shaders/program/**` 搬进 `shaders/post/`、stage 配置 id 命名空间化、两个退役 core 定义与死 stage 删除。用真实 33a 全量 shader 树跑一遍 → 36，**55/55 core JSON 与 6/6 后处理链与 34a 官方文件逐键相同**。逐项对照与全量映射表见 [shader-pipeline-migration.md](shader-pipeline-migration.md)。
+9. **迁移实现对比：八项缺口已全部补齐**。节点 `36` 收录在 [PackFormatHistory.FORMATS](../../../core/src/main/java/top/syshub/viarp/convert/PackFormatHistory.java#L19-L24)，[IntermediatePackUpgrades](../../../core/src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java#L113-L116) 的 `case 36` 只调用 [Shader36Upgrades](../../../core/src/main/java/top/syshub/viarp/convert/intermediate/Shader36Upgrades.java)（542 行），六步依次完成：core 程序 id 命名空间化与 25 套合并 + `defines`、六条链搬到 `post_effect/` 并改写 `program`、`shaders/program/**` 搬进 `shaders/post/`、stage 配置 id 命名空间化、两个退役 core 定义与死 stage 删除。用真实 33a 全量 shader 树跑一遍 → 36，**55/55 core JSON 与 6/6 后处理链与 34a 官方文件逐键相同**。逐项对照与全量映射表见 [shader-pipeline-migration.md](shader-pipeline-migration.md)。
 
 ---
 
@@ -71,7 +71,7 @@
 
 ### 2.0 处置动作只有三种：改、挪、删（本节点不新建任何文件）
 
-按 [AGENTS.md](../../../AGENTS.md#L100) 红线 12，迁移只对**旧包已有内容**做等价适配，原版新增内容一律不补齐。所以本节点的全部处置可以穷举成三张表以外的第四种动作只有「不动」，**没有任何一条是「新建文件」**：`grep writeNewText src/main/java/top/syshub/viarp/convert/intermediate/Shader36Upgrades.java` = **0**。下文出现的「原版新增」只作为差分事实登记，不构成迁移职责。
+按 [AGENTS.md](../../../AGENTS.md#L100) 红线 12，迁移只对**旧包已有内容**做等价适配，原版新增内容一律不补齐。所以本节点的全部处置可以穷举成三张表以外的第四种动作只有「不动」，**没有任何一条是「新建文件」**：`grep writeNewText core/src/main/java/top/syshub/viarp/convert/intermediate/Shader36Upgrades.java` = **0**。下文出现的「原版新增」只作为差分事实登记，不构成迁移职责。
 
 | 原版在 34a 的动作 | 条目数 | 作者包里对应的东西 | 项目处置 | 动作 |
 | :--- | :--- | :--- | :--- | :--- |
@@ -137,7 +137,7 @@
 | 是否仍被读取 | — | **是**：`listResources("shaders", isProgram)` 只看 `.json` 后缀，`shaders/program/x.json` 会被注册成 program `program/x` |
 | 是否有人取用 | — | 否（没有任何 `core/program` id 被 `CoreShaders` 或 `post_effect` 链引用） |
 
-**判定：B 类死文件，按「无法消费即删」处置。** 与 34→35 的 bundle 死文件不同，这里的文件**不会解析失败**（它本来就是合法的 stage 配置形态），只是没人用；但它们的**路径**在 36 被原版重新占用了（`shaders/post/<stem>.json` 现在是 stage 配置），留在原位会遮蔽原版文件。因此项目的处置不是「留 + 告警」也不是「删」，而是**整体搬到 `shaders/post/`**：原 33a 的 `shaders/program/**` 本就与 34a 的 `shaders/post/**` 是同一批文件（14 个字节相同、只有 `rotscale.vsh` 少一行 `uniform float Time;`），搬过去即以路径对齐的方式复活；搬移时目标已被作者占用（含 `.mcmeta`）的则删除原文并点名告警。见 §4.5 与 [Shader36Upgrades.moveProgramDirectory](../../../src/main/java/top/syshub/viarp/convert/intermediate/Shader36Upgrades.java#L184)。
+**判定：B 类死文件，按「无法消费即删」处置。** 与 34→35 的 bundle 死文件不同，这里的文件**不会解析失败**（它本来就是合法的 stage 配置形态），只是没人用；但它们的**路径**在 36 被原版重新占用了（`shaders/post/<stem>.json` 现在是 stage 配置），留在原位会遮蔽原版文件。因此项目的处置不是「留 + 告警」也不是「删」，而是**整体搬到 `shaders/post/`**：原 33a 的 `shaders/program/**` 本就与 34a 的 `shaders/post/**` 是同一批文件（14 个字节相同、只有 `rotscale.vsh` 少一行 `uniform float Time;`），搬过去即以路径对齐的方式复活；搬移时目标已被作者占用（含 `.mcmeta`）的则删除原文并点名告警。见 §4.5 与 [Shader36Upgrades.moveProgramDirectory](../../../core/src/main/java/top/syshub/viarp/convert/intermediate/Shader36Upgrades.java#L184)。
 
 ### 2.5 零影响
 
@@ -186,20 +186,20 @@
 | `#moj_import` 允许命名空间（裸名仍可用） | 否 | 不改（裸名等价，不加告警） | pass-through 正确 |
 | 13 个区块/剔除引擎文件、52 个其它客户端文件 | 否 | 不改 | pass-through 正确 |
 
-当前实现入口：[IntermediatePackUpgrades](../../../src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java#L113-L116) 的 `case 36` 只做一件事 —— `Shader36Upgrades.apply(workspace)`。该类 542 行，`apply`（[Shader36Upgrades.java:39](../../../src/main/java/top/syshub/viarp/convert/intermediate/Shader36Upgrades.java#L39)）按固定顺序走六步，**顺序本身有语义**：
+当前实现入口：[IntermediatePackUpgrades](../../../core/src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java#L113-L116) 的 `case 36` 只做一件事 —— `Shader36Upgrades.apply(workspace)`。该类 542 行，`apply`（[Shader36Upgrades.java:39](../../../core/src/main/java/top/syshub/viarp/convert/intermediate/Shader36Upgrades.java#L39)）按固定顺序走六步，**顺序本身有语义**：
 
-1. `rewriteCoreProgramIds`（[:84](../../../src/main/java/top/syshub/viarp/convert/intermediate/Shader36Upgrades.java#L84)）—— 改 core JSON 的程序 id 并补 `defines`；
-2. `migratePostChains`（[:135](../../../src/main/java/top/syshub/viarp/convert/intermediate/Shader36Upgrades.java#L135)）—— 搬链、改 pass 的 `program`；
-3. `moveProgramDirectory`（[:184](../../../src/main/java/top/syshub/viarp/convert/intermediate/Shader36Upgrades.java#L184)）—— `shaders/program/**` → `shaders/post/**`；
-4. `rewriteStageProgramIds`（[:221](../../../src/main/java/top/syshub/viarp/convert/intermediate/Shader36Upgrades.java#L221)）—— stage 配置的程序 id 加 `minecraft:post/` 前缀、剥 `attributes`/`blend`；
-5. `deleteRetiredCoreDefinitions`（[:415](../../../src/main/java/top/syshub/viarp/convert/intermediate/Shader36Upgrades.java#L415)）—— 两个整体消失的 core 定义；
-6. `deleteDeadCoreStages`（[:432](../../../src/main/java/top/syshub/viarp/convert/intermediate/Shader36Upgrades.java#L432)）—— 引用闭包之外的核心阶段文件。
+1. `rewriteCoreProgramIds`（[:84](../../../core/src/main/java/top/syshub/viarp/convert/intermediate/Shader36Upgrades.java#L84)）—— 改 core JSON 的程序 id 并补 `defines`；
+2. `migratePostChains`（[:135](../../../core/src/main/java/top/syshub/viarp/convert/intermediate/Shader36Upgrades.java#L135)）—— 搬链、改 pass 的 `program`；
+3. `moveProgramDirectory`（[:184](../../../core/src/main/java/top/syshub/viarp/convert/intermediate/Shader36Upgrades.java#L184)）—— `shaders/program/**` → `shaders/post/**`；
+4. `rewriteStageProgramIds`（[:221](../../../core/src/main/java/top/syshub/viarp/convert/intermediate/Shader36Upgrades.java#L221)）—— stage 配置的程序 id 加 `minecraft:post/` 前缀、剥 `attributes`/`blend`；
+5. `deleteRetiredCoreDefinitions`（[:415](../../../core/src/main/java/top/syshub/viarp/convert/intermediate/Shader36Upgrades.java#L415)）—— 两个整体消失的 core 定义；
+6. `deleteDeadCoreStages`（[:432](../../../core/src/main/java/top/syshub/viarp/convert/intermediate/Shader36Upgrades.java#L432)）—— 引用闭包之外的核心阶段文件。
 
 第 2、3 步必须先于第 4 步：`rewriteStageProgramIds` 只能看见 `shaders/post/` 下的文件，而 stage 配置是先由第 3 步搬进来的；第 6 步必须最后：它要读全量 `vertex`/`fragment`/`program` 引用才知道哪些阶段文件还活着。
 
 **端到端验证**：把 24w33a 官方 JAR 里完整的 `assets/minecraft/shaders/`（202 个文件）与 `pack.mcmeta`（format 35）做成资源包跑一遍 36 节点，产物与 24w34a 官方 JAR 逐项比对 —— 55/55 core JSON 的 `vertex`/`fragment`/`defines` 逐键相同、6/6 后处理链语义相同、多余死文件 0；产物比官方少 8 个文件，正是 `entity`/`glint`/`gui`/`terrain` 四个新共享程序的 `.vsh`/`.fsh`（原版新增内容，按红线 12 不补齐）。
 
-**本节点有直接测试**：[IntermediateFormat36UpgradeTest](../../../src/test/java/top/syshub/viarp/convert/IntermediateFormat36UpgradeTest.java) 13 个用例覆盖 ①–⑧ 与三条不误伤（自定义命名空间、已是新形态、无覆写）。
+**本节点有直接测试**：[IntermediateFormat36UpgradeTest](../../../core/src/test/java/top/syshub/viarp/convert/IntermediateFormat36UpgradeTest.java) 13 个用例覆盖 ①–⑧ 与三条不误伤（自定义命名空间、已是新形态、无覆写）。
 
 ### 4.1 ① ② core 程序 id 命名空间化与合并重定向（已实现）
 

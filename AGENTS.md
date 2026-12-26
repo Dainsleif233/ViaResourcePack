@@ -7,7 +7,8 @@
 
 Fabric 客户端模组：只把符合条件的旧资源包升级到当前客户端格式。
 支持 **MC 1.14.4 – 26.4.1**，单个 universal jar 通用，**不依赖 Fabric API**（只用
-fabric-loader + minecraft + mixin）。
+fabric-loader + minecraft + mixin）。纯转换引擎位于独立 Gradle 子项目 `:core`，
+根项目只保留 Fabric 引导、游戏内运行期整合与 universal 打包。
 
 **核心设计目的**：**让能在旧版运行的资源包正常运行在新版**。
 资源包之所以需要升级，是因为它是为某个历史旧版本合法设计的。模组的一切迁移机制、路径映射、贴图切片与数据转换，其唯一目的都是让旧版合法资源包在新版客户端上达到等价、正确的视觉与功能呈现。任何关于兼容边界、规则或红线的判定，都必须建立在服务于这一根本目的的基础上，绝不能脱离实际使用场景、本末倒置。
@@ -32,24 +33,30 @@ fabric-loader + minecraft + mixin）。
 | `./gradlew build`                 | core + 全部适配器 + universal jar                                          |
 | `./gradlew universal`             | 只打包 universal jar                                                                |
 | `./gradlew universal verifyUniversalJar` | 重新打包再校验 9 个嵌套 JAR、清单及每族 3 个 mixin（单独验包不重建） |
-| `./gradlew checkArchitecture`     | 扫描 core 常量池，禁止 `net/minecraft/`、`com/mojang/` 引用                         |
+| `./gradlew checkArchitecture`     | 扫描 `:core` 常量池，禁止 `net/minecraft/`、`com/mojang/`、`net/fabricmc/` 引用             |
 | `./gradlew validateAdapterMatrix` | `adapters.toml` ↔ 磁盘一致性 + 模拟 Loader 选适配器                                 |
-| `./gradlew test`                 | core 单元测试 |
+| `./gradlew test`                 | 根项目（Fabric 整合）与 `:core` 全部单元测试 |
 
-产物：`build/libs/ViaResourcePack-<version>.jar`（交付物，core + 9 个嵌套 jar）与
-`build/libs/ViaResourcePack-core-<version>.jar`（core 本体，调试用）。
+产物：`build/libs/ViaResourcePack-<version>.jar`（交付物，core + 模组整合 + 9 个嵌套 jar）、
+`core/build/libs/ViaResourcePack-core-<version>.jar`（纯转换核心，不依赖 Fabric/Minecraft）与
+`build/libs/ViaResourcePack-mod-<version>.jar`（根项目的中间产物，打包 universal 时并入 core）。
 
 ## 仓库结构
 
 ```
-src/main/java/top/syshub/viarp/   core：跨 9 个版本族共用的 Java 8 字节码（不引 net.minecraft）
-  cache/   内容缓存（ConversionCache、CacheEntryMeta）
-  convert/ 调度（ConversionService）、PackFormatHistory 与公共底座（UpgradeWorkspace/UpgradePng/MigrationTables）
-           及 PackPlaceholder 占位包、ServerPackShortcut 服务器包去重；子包 legacy/、classic/、intermediate/、modern/ 存放各代迁移规则
+core/src/main/java/top/syshub/viarp/  独立纯 Java 转换核心（Java 8 字节码，不引 Fabric/Minecraft）
+  ViaRpLog.java  反射日志门面（slf4j → log4j → 控制台）
+  convert/ ResourcePackUpgrader、PackInput、PackFormatHistory、UpgradeWorkspace、UpgradePng、MigrationTables
+           以及各代迁移规则子包 legacy/、classic/、intermediate/、modern/
   io/      PathIo、ZipTool（可复现 zip：条目排序 + 时间戳 0）
   json/    自带 JSON 读写（core 不用 gson，避免 2.8.0–2.14.0 的 API 差异）
-  pack/    pack.mcmeta 解析（PackMetadata）、当前版本探测（GameVersion）、
-           已启用的本地包（PackSelection）
+  pack/    PackFormat、PackFormatRange、pack.mcmeta 解析（PackMetadata）
+core/src/main/resources/viarp/migrations/  纯转换核心读取的迁移映射表（TSV/TXT）
+src/main/java/top/syshub/viarp/  Fabric 模组外壳与运行期整合
+  ViaRpClient.java  ClientModInitializer 入口；ViaRpPaths/ViaRpConfig/ViaRpVersion 为运行期环境
+  cache/   内容缓存（ConversionCache、CacheEntryMeta、CacheKey）
+  convert/ 游戏内调度（ConversionService、ConversionBatch）、PackPlaceholder 占位包、ServerPackShortcut 服务器包去重
+  pack/    当前版本探测（GameVersion）、已启用的本地包（PackSelection）
 adapters/
   mc/<版本>/       每个版本族的适配器子项目：一个 build.gradle.kts（apply loom + viarp.mc.adapter）
                    + 一张 fabric.mod.json/mixin 配置（由插件生成，不入库）
@@ -67,9 +74,10 @@ refer/             gitignore 的参考资料（原版资源包加载调用链）
 
 ## 不可破坏的约束（红线）
 
-1. **core 不引用 `net.minecraft` / `com.mojang`**（`checkArchitecture` 扫描常量池强制）。
-   core 可用的 Fabric 面只有 `net.fabricmc.api.ClientModInitializer` 与
-   `net.fabricmc.loader.api.FabricLoader`（`getGameDir()` / `getConfigDir()`）。
+1. **`core/`（`:core`）保持纯 Java，不引用 Fabric 或 Minecraft**：禁止 `net/minecraft/`、
+   `com/mojang/`、`net/fabricmc/`（`checkArchitecture` 扫描 `:core` 常量池强制）。根项目
+   `src/main/java/` 才是 Fabric 模组外壳，目前只有 `ViaRpClient`（`ClientModInitializer`）与
+   `ViaRpPaths`（`FabricLoader.getGameDir()`）等运行期整合类接触 Fabric；纯转换逻辑只能放进 `:core`。
 2. **core 必须产出 Java 8 字节码**：用 `-source 8 -target 8`，**不是** `--release 8`
    （后者限制平台 API，引用 MC 里的 record 时会报「找不到 java.lang.Record」）。
    写法上也保持 Java 8：不用 `var`、文本块、switch 表达式等新语法。
@@ -94,7 +102,7 @@ refer/             gitignore 的参考资料（原版资源包加载调用链）
 10. **缓存与临时目录**：默认 `cache/`、`work/`、`stubs/` 都在 `resourcepacks/.viaresourcepack/`，
     不写根 `pack.mcmeta`；`config/viaresourcepack/` 只写配置。临时目录只在 `ViaRpPaths.prepare()` 清理一次，
     运行期不清，保护原版仍持有的占位包。
-11. **不引入新依赖**：core 只用 JDK；适配器编译期可见 core，运行期只依赖
+11. **不引入新依赖**：`:core` 只用 JDK（主代码无任何外部依赖）；适配器编译期可见根项目与 `:core`，运行期只依赖
     fabric-loader / minecraft / mixin / mixinextras。不要给 core 加 slf4j 等硬依赖
     （1.14.4–1.16.5 运行时没有 slf4j-api，`ViaRpLog` 是反射门面）。
 12. **只迁移旧包既有内容的定义变更，不管新版本新加内容**：迁移的职责严格限定为「旧资源包中已存在的内容，在新版本中的定义方式（路径、字段、Schema、贴图组织）发生变化时的等价适配」；新版本新增的特性、方块、物品、实体贴图、GUI 槽位或分段效果一律不猜测、不补齐、不伪造，交由游戏原版默认资源兜底。**判定基准始终以源版本的合法设计为准**：若某项内容在源版本规范中合法存在，新版本改变了其组织形式或尺寸规范（例如从大图切片、从旧版粗切 Sprite 到新版精切/自适应 Sprite），必须予以完整迁移适配，确保旧包在新版正常呈现。
@@ -122,6 +130,7 @@ refer/             gitignore 的参考资料（原版资源包加载调用链）
 
 从 [docs/DESIGN.md](docs/DESIGN.md#3-内置单向迁移) 的格式与证据入口核对首个改变结构的发行格式。
 迁移只修改工作副本；在双端素材上核实路径、字段或图像变换，并**严格遵循红线 12–15**：
+迁移规则写在 `core/src/main/java/top/syshub/viarp/convert/`，映射表放在 `core/src/main/resources/viarp/migrations/`。
 - 只针对原版命名空间处理旧包既有内容的定义变更，绝不为新版本新增的机制/槽位/实体凭空合成或伪造新素材（必要时使用默认值）；其他自定义命名空间一般不用改。
 - 无消费者的资源、挪动时目标处已存在的原文件，以及无法迁移的原版资源（如贴图直接变化、无法迁移的着色器）直接删除（无消费者或无法迁移而被删时记录告警/原因），以免导致加载失败。
 - 每个节点只面向当前迁移版本完成适配（如 `30 → 31` 只管 `30 → 31`），不为 `35`、`36` 等未来版本做任何超前处理。
@@ -132,15 +141,16 @@ refer/             gitignore 的参考资料（原版资源包加载调用链）
 `remapJar` 会重写成 intermediary 名，可用 `javap` 反编译适配器产物验证 `method_*` 值。
 
 ### 加单元测试
-- core 测试在 `src/test/java/top/syshub/viarp/`（JUnit Jupiter + AssertJ），针对 `PackMetadata` /
-  `PackSelection` / 缓存键这类不依赖 MC 的逻辑。
+- 纯转换核心测试在 `core/src/test/java/top/syshub/viarp/`（JUnit Jupiter + AssertJ），覆盖
+  `PackMetadata`、各代迁移规则与 `UpgradeWorkspace` 等，不依赖 Fabric/Minecraft。
+- Fabric 整合测试在 `src/test/java/top/syshub/viarp/`（配置、版本、缓存、选包、服务器包去重）。
 - 注意 `ViaRpPaths.get()` 会调 `FabricLoader.getInstance()`，单测里不要触发它；
-  设计上与路径有关的逻辑尽量做成可注入（如把 Path 传进构造函数）。
+   设计上与路径有关的逻辑尽量做成可注入（如把 Path 传进构造函数）。
 
 ## 编码规范
 - `.editorconfig` 强制：UTF-8、LF 行尾、Java/Kotlin 4 空格缩进、JSON 2 空格。
   Windows 上不要写成 CRLF；`.md` 保留行尾空白（表格对齐）。
-- core 保持 Java 8 风格：显式类型、匿名类、单一抽象，与现有代码（`PathIo`、`ConversionCache`）
+- core 保持 Java 8 风格：显式类型、匿名类、单一抽象，与现有代码（`PathIo`、`UpgradeWorkspace`）
   一致；Java 8 允许的 lambda/Stream 可用，但别为「更现代」引入新语法。
 - 日志用 `ViaRpLog`（占位符 `{}`），不直接 `System.out`/`System.err`。
 - 注释以中文为主（与 README/DESIGN 一致），公共 API 的 Javadoc 写清「为什么」。

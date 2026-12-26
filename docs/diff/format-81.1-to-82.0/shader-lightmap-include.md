@@ -101,4 +101,4 @@ vec4 sample_lightmap(sampler2D lightMap, ivec2 uv) {
   - 函数名用词边界正则替换，`mysample_lightmap`、`minecraft_sample_lightmap_extra` 不受影响。
 - `migratePackInclude`：目标不存在 → `moveFiles`；目标已存在 → `deleteFile` + 告警。
 - `stripUnmatchedTexCoord2`：有配对 `out vec2 texCoord2` 的 `.vsh` 时跳过；正文使用 `texCoord2` 时告警；否则删除声明行。
-- 单测 [ModernFormat82UpgradeTest](../../../src/test/java/top/syshub/viarp/convert/ModernFormat82UpgradeTest.java) 11 用例：两种 import 写法、词边界、自带 include 改名、共存删旧、`texCoord2` 删除/保留/告警、自定义命名空间改写、作者自有 include 不动、无覆写保持安静。
+- 单测 [ModernFormat82UpgradeTest](../../../core/src/test/java/top/syshub/viarp/convert/ModernFormat82UpgradeTest.java) 11 用例：两种 import 写法、词边界、自带 include 改名、共存删旧、`texCoord2` 删除/保留/告警、自定义命名空间改写、作者自有 include 不动、无覆写保持安静。

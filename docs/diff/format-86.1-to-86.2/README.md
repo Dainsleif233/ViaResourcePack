@@ -71,7 +71,7 @@
 
 | 项目 | 现状 |
 |------|------|
-| `PackFormatHistory` | [PackFormatHistory.java:23](../../../src/main/java/top/syshub/viarp/convert/PackFormatHistory.java) 的 FORMATS 已含 `86.2` |
+| `PackFormatHistory` | [PackFormatHistory.java:23](../../../core/src/main/java/top/syshub/viarp/convert/PackFormatHistory.java) 的 FORMATS 已含 `86.2` |
 | `ModernPackUpgrades` | 86 分派是 `(major == 86 && minor <= 1) \|\| (major == 87 && minor == 0)` → `EntitySheetUpgrades.apply(entered, workspace)`；86.2 不进入任何分支 |
 | 86.0 / 86.1 的既有迁移 | 86.0 床贴图切片、86.1/87.0 删除 beds/signs 图集，均在各自节点（[migration-gaps.md:134-135](../../research/migration-gaps.md)） |
 | 86.2 单测 | 无（也没有需要测的迁移） |

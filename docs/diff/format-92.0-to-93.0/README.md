@@ -73,7 +73,7 @@
 | 命名空间范围 | 纯语法改名对所有命名空间执行；位置只补 `assets/minecraft` 的原版阶段 | 与红线 13 一致 |
 | 单元测试 | `ModernFormat93UpgradeTest`（8 个用例） | |
 
-实现位于 `src/main/java/top/syshub/viarp/convert/modern/Shader93Upgrades.java`，由 `ModernPackUpgrades.java` 的 93.0 分支调用；`ShaderBoundaryDiagnostics` 不再处理 93.0（只保留 85.0 与 96.0 的死阶段清理）。
+实现位于 `core/src/main/java/top/syshub/viarp/convert/modern/Shader93Upgrades.java`，由 `ModernPackUpgrades.java` 的 93.0 分支调用；`ShaderBoundaryDiagnostics` 不再处理 93.0（只保留 85.0 与 96.0 的死阶段清理）。
 
 ### 4.2 迁移规则
 

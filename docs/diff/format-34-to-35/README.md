@@ -14,7 +14,7 @@
 6. **`lightmap` 是纯新增**（`core/lightmap.json` + `core/lightmap.fsh`）：光照贴图从 CPU 逐像素生成改为 GPU 着色器。旧包不可能有同名文件，属新特性，按红线 12 不补齐、不伪造。
 7. **bundle 与附魔光效有两处 B 类死文件**：`models/item/bundle_filled.json`、`textures/item/bundle_filled.png`、`textures/gui/sprites/container/bundle/{background,blocked_slot,slot}.png` 与 `background.png.mcmeta` 在 24w33a 全部失去消费者（字符串级 0 命中）；`textures/misc/enchanted_item_glint.png.mcmeta` 是**孤儿边车**（主图早在 1.20.x 就改名，24w33a 删掉它、给两张真图补边车）。
 8. **语言层零迁移**：新增 `lang/deprecated.json` 由**客户端 classpath 硬编码加载**（`DeprecatedTranslationsInfo.loadFromDefaultResource()`），不从资源包读取，旧包 lang 里的死键不阻断加载，`*.new` 后缀重命名也由客户端自己消化。
-9. **迁移实现对比：5 项缺口已全部补齐**。节点 `35` 收录在 [PackFormatHistory.FORMATS](../../../src/main/java/top/syshub/viarp/convert/PackFormatHistory.java#L19-L24)，[IntermediatePackUpgrades](../../../src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java#L108-L112) 的 `case 35` 调用 [Shader35Upgrades](../../../src/main/java/top/syshub/viarp/convert/intermediate/Shader35Upgrades.java)（post 链删除 + program/core 改名 + 云程序删除）与 `removeRetiredBundleAndGlint35`（bundle 与光效死文件），11 个用例见 [IntermediateFormat35UpgradeTest](../../../src/test/java/top/syshub/viarp/convert/IntermediateFormat35UpgradeTest.java)。逐项对照见 §4。
+9. **迁移实现对比：5 项缺口已全部补齐**。节点 `35` 收录在 [PackFormatHistory.FORMATS](../../../core/src/main/java/top/syshub/viarp/convert/PackFormatHistory.java#L19-L24)，[IntermediatePackUpgrades](../../../core/src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java#L108-L112) 的 `case 35` 调用 [Shader35Upgrades](../../../core/src/main/java/top/syshub/viarp/convert/intermediate/Shader35Upgrades.java)（post 链删除 + program/core 改名 + 云程序删除）与 `removeRetiredBundleAndGlint35`（bundle 与光效死文件），11 个用例见 [IntermediateFormat35UpgradeTest](../../../core/src/test/java/top/syshub/viarp/convert/IntermediateFormat35UpgradeTest.java)。逐项对照见 §4。
 
 ---
 
@@ -162,7 +162,7 @@
 | `lang/deprecated.json` | 否（classpath 加载） | — | pass-through 正确 |
 | 其余约 620 文件 / 64 个非着色器资产变更 | 否 | — | pass-through 正确 |
 
-当前实现入口：[IntermediatePackUpgrades](../../../src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java#L108-L112) 的 `case 35`，依次调用 [Shader35Upgrades](../../../src/main/java/top/syshub/viarp/convert/intermediate/Shader35Upgrades.java) 与 `removeRetiredBundleAndGlint35`。测试见 [IntermediateFormat35UpgradeTest](../../../src/test/java/top/syshub/viarp/convert/IntermediateFormat35UpgradeTest.java)（11 用例）。
+当前实现入口：[IntermediatePackUpgrades](../../../core/src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java#L108-L112) 的 `case 35`，依次调用 [Shader35Upgrades](../../../core/src/main/java/top/syshub/viarp/convert/intermediate/Shader35Upgrades.java) 与 `removeRetiredBundleAndGlint35`。测试见 [IntermediateFormat35UpgradeTest](../../../core/src/test/java/top/syshub/viarp/convert/IntermediateFormat35UpgradeTest.java)（11 用例）。
 
 全部处置只碰 `assets/minecraft/`：原版着色器入口一律走 `ResourceLocation.withDefaultNamespace(...)`，`assets/<其它命名空间>/shaders/**` 本来就没有装载入口，既不该被改、也不该被误报。
 

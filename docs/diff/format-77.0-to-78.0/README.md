@@ -67,9 +67,9 @@
 
 | 项 | 位置 | 现状 |
 | --- | --- | --- |
-| 格式节点声明 | `src/main/java/top/syshub/viarp/convert/PackFormatHistory.java:22` | `78` 已在 `FORMATS` 中，可解析 |
-| 迁移分派 | `src/main/java/top/syshub/viarp/convert/modern/ModernPackUpgrades.java:59` | `apply` 的 if 链有 73.0/74.0/75.0 等分支，**没有 76.0/77.0/78.0 分支**，78.0 直通 |
-| 单元测试 | `src/test/java/top/syshub/viarp/convert/` | 没有 78 的测试（也没有需要测的迁移） |
+| 格式节点声明 | `core/src/main/java/top/syshub/viarp/convert/PackFormatHistory.java:22` | `78` 已在 `FORMATS` 中，可解析 |
+| 迁移分派 | `core/src/main/java/top/syshub/viarp/convert/modern/ModernPackUpgrades.java:59` | `apply` 的 if 链有 73.0/74.0/75.0 等分支，**没有 76.0/77.0/78.0 分支**，78.0 直通 |
+| 单元测试 | `core/src/test/java/top/syshub/viarp/convert/` | 没有 78 的测试（也没有需要测的迁移） |
 | 缺口记录 | `docs/research/migration-gaps.md` | 78.0 行状态为「不可做」 |
 | 差异文档 | `docs/diff/` | 本目录（新增） |
 

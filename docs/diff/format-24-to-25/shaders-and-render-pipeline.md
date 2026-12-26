@@ -1,6 +1,6 @@
 # Format 24 → 25：核心着色器 ABI 与渲染矩阵管线重构
 
-本文档详细记录 [`refer/diff/24-25.patch`](../../../refer/diff/24-25.patch) 中涉及核心着色器（Core Shaders）、光照与雾计算坐标系以及 `Matrix4fStack` / `PoseStack.Pose` 矩阵管线重构的 **27 个客户端类文件**（5 个着色器与管线核心类 + 22 个矩阵栈/顶点调用重构类），并结合本地 `1.20.3` 与 `1.20.5` JAR 中的 GLSL / JSON 源码对照剖析 [`IntermediatePackUpgrades`](../../../src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java#L78-L82) 的 `case 25` 实现。
+本文档详细记录 [`refer/diff/24-25.patch`](../../../refer/diff/24-25.patch) 中涉及核心着色器（Core Shaders）、光照与雾计算坐标系以及 `Matrix4fStack` / `PoseStack.Pose` 矩阵管线重构的 **27 个客户端类文件**（5 个着色器与管线核心类 + 22 个矩阵栈/顶点调用重构类），并结合本地 `1.20.3` 与 `1.20.5` JAR 中的 GLSL / JSON 源码对照剖析 [`IntermediatePackUpgrades`](../../../core/src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java#L78-L82) 的 `case 25` 实现。
 
 ---
 
@@ -49,11 +49,11 @@
 
 ## 3. `ViaResourcePack` 格式 25 的迁移边界
 
-[格式 25 分支](../../../src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java#L79-L82)只负责按格式 `24 → 25` 语义调用 [`Shader25Upgrades.apply(workspace)`](../../../src/main/java/top/syshub/viarp/convert/intermediate/Shader25Upgrades.java#L127-L154)（不检查或越权代管后续版本）：
+[格式 25 分支](../../../core/src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java#L79-L82)只负责按格式 `24 → 25` 语义调用 [`Shader25Upgrades.apply(workspace)`](../../../core/src/main/java/top/syshub/viarp/convert/intermediate/Shader25Upgrades.java#L127-L154)（不检查或越权代管后续版本）：
 
 1. **自动迁移与安全清理**：
-   - **独立旧云 `.fsh`**：[`handleCloudFragment`](../../../src/main/java/top/syshub/viarp/convert/intermediate/Shader25Upgrades.java#L412-L461) 验证 `position_tex_color_normal.fsh` 的指令与接口并确认 `normal` 未被实际读取、无配套文件/过滤器/引用冲突后，移除未使用的 `in vec4 normal;`，不覆盖写入 `rendertype_clouds.fsh`，同时保留旧文件与作者主体代码。
-   - **20 套活跃核心 `.fsh`**：[`handleActiveCoreFragments`](../../../src/main/java/top/syshub/viarp/convert/intermediate/Shader25Upgrades.java#L306-L363) 针对新版顶点着色器删去 `out vec4 normal;` 的 `FSH_DROP_NORMAL_STEMS`，在无 `filter`、无同包配对自定义 `.vsh`、无自定义/覆写 include、无宏且仅存在孤立 `in vec4 normal;` 声明时，精确移除该声明，使仅调整色彩/贴图逻辑的片元继续在格式 `25` 上干净编译链接。
+   - **独立旧云 `.fsh`**：[`handleCloudFragment`](../../../core/src/main/java/top/syshub/viarp/convert/intermediate/Shader25Upgrades.java#L412-L461) 验证 `position_tex_color_normal.fsh` 的指令与接口并确认 `normal` 未被实际读取、无配套文件/过滤器/引用冲突后，移除未使用的 `in vec4 normal;`，不覆盖写入 `rendertype_clouds.fsh`，同时保留旧文件与作者主体代码。
+   - **20 套活跃核心 `.fsh`**：[`handleActiveCoreFragments`](../../../core/src/main/java/top/syshub/viarp/convert/intermediate/Shader25Upgrades.java#L306-L363) 针对新版顶点着色器删去 `out vec4 normal;` 的 `FSH_DROP_NORMAL_STEMS`，在无 `filter`、无同包配对自定义 `.vsh`、无自定义/覆写 include、无宏且仅存在孤立 `in vec4 normal;` 声明时，精确移除该声明，使仅调整色彩/贴图逻辑的片元继续在格式 `25` 上干净编译链接。
 2. **删除（并告警）会导致格式 25 资源包加载失败的阻断文件**：
    - 删除缺少 2 参数 `fog_distance(vec3, int)` 签名的 `include/fog.glsl`；
    - 删除引用已退场无源码阶段（`position_color_normal` / `position_tex_color_normal` / `position_tex_lightmap_color`）的活跃核心 `.json`；

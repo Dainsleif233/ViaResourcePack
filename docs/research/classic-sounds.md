@@ -4,9 +4,9 @@
 
 | 边 | 证据支持的首批规则 |
 | --- | --- |
-| 1 → 2 | [10 个逻辑事件](../../src/main/resources/viarp/migrations/classic/format-2-sound-events.tsv)；[506 条早期物理别名](../../src/main/resources/viarp/migrations/classic/format-2-sound-files.tsv)。不合成 sounds.json。 |
+| 1 → 2 | [10 个逻辑事件](../../core/src/main/resources/viarp/migrations/classic/format-2-sound-events.tsv)；[506 条早期物理别名](../../core/src/main/resources/viarp/migrations/classic/format-2-sound-files.tsv)。不合成 sounds.json。 |
 | 2 → 3 | 原有小写适配覆盖两条确定物理变化；无事件更名。 |
-| 3 → 4 | [17 个逻辑事件](../../src/main/resources/viarp/migrations/classic/format-4-sound-events.tsv)；1.13 和 1.14.4 目标一致。不移 OGG。 |
+| 3 → 4 | [17 个逻辑事件](../../core/src/main/resources/viarp/migrations/classic/format-4-sound-events.tsv)；1.13 和 1.14.4 目标一致。不移 OGG。 |
 
 ### 证据来源
 

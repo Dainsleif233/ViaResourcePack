@@ -47,7 +47,7 @@
 
 ## 6 项目落地（已实现）
 
-- 新增 `Shader51Upgrades`（`src/main/java/top/syshub/viarp/convert/intermediate/Shader51Upgrades.java`），扫描**所有命名空间**的 `shaders/post/*.vsh`：
+- 新增 `Shader51Upgrades`（`core/src/main/java/top/syshub/viarp/convert/intermediate/Shader51Upgrades.java`），扫描**所有命名空间**的 `shaders/post/*.vsh`：
   - 两条旧表达式（正则容忍空白：`ProjMat\s*\*\s*vec4\(\s*Position\.xy\s*,` 与 `Position\.xy\s*/\s*OutSize`）**同时存在**时，改写为 `ProjMat * vec4(Position.xy * OutSize,` 与 `Position.xy`，并逐文件告警。
   - 只出现其中一条时告警并保留原文件（无法证明作者意图）。
   - 都没有时不读不改不告警（已迁移或本来就不用像素空间）。

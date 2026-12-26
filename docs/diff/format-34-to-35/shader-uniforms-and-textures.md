@@ -147,7 +147,7 @@
 
 ## 9. 项目落地（已实现）
 
-五处处置全部落在 [IntermediatePackUpgrades](../../../src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java#L108-L112) 的 `case 35`：
+五处处置全部落在 [IntermediatePackUpgrades](../../../core/src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java#L108-L112) 的 `case 35`：
 
 | 处置项 | 实现位置 | 做法 |
 | :--- | :--- | :--- |

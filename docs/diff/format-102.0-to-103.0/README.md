@@ -84,8 +84,8 @@
 |----|------|
 | 节点处置 | 只按 102.0 → 103.0 判定 |
 | `ModernPackUpgrades` 103.0 分支 | 已存在：`} else if (major == 103 && minor == 0) { Shader103Upgrades.apply(workspace); }` |
-| 103.0 专属迁移类 | `src/main/java/top/syshub/viarp/convert/modern/Shader103Upgrades.java` |
-| 103.0 单测 | `src/test/java/top/syshub/viarp/convert/ModernFormat103UpgradeTest.java`（17 用例） |
+| 103.0 专属迁移类 | `core/src/main/java/top/syshub/viarp/convert/modern/Shader103Upgrades.java` |
+| 103.0 单测 | `core/src/test/java/top/syshub/viarp/convert/ModernFormat103UpgradeTest.java`（17 用例） |
 | 全量校验 | `./gradlew test checkArchitecture` 通过 |
 | 结论 | 完善：terrain、OIT、水遮罩与死文件四类都按本节点完成迁移 |
 

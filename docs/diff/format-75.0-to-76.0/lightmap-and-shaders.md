@@ -100,4 +100,4 @@ Java 侧 `Lightmap` 在 `update(LightmapRenderState)` 里按新顺序写：`skyF
 
 只有 `lightmap.fsh` 需要迁移。可行的最小做法是「结构与原版一致才整份替换」：只对 75.0 原版的 9 成员块 + 原版正文生效，替换为 76.0 原版内容；作者改动过的一律告警保留。这样既修复了静默错位，又不会把作者的定制改坏或猜错。
 
-已实现于 `src/main/java/top/syshub/viarp/convert/modern/Lightmap76Upgrades.java`（`ModernPackUpgrades` 的 `76.0` 分支）：比较时去掉行注释、空行并压缩空白，因此只改注释或缩进的旧文件也会被正确替换；成功时不告警（红线 15）。
+已实现于 `core/src/main/java/top/syshub/viarp/convert/modern/Lightmap76Upgrades.java`（`ModernPackUpgrades` 的 `76.0` 分支）：比较时去掉行注释、空行并压缩空白，因此只改注释或缩进的旧文件也会被正确替换；成功时不告警（红线 15）。

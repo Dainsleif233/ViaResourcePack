@@ -62,12 +62,12 @@
 
 | 项 | 位置 | 现状 |
 | --- | --- | --- |
-| 格式节点声明 | src/main/java/top/syshub/viarp/convert/PackFormatHistory.java:22 | 85 已在 FORMATS 中，可解析 |
-| 迁移分派 | src/main/java/top/syshub/viarp/convert/modern/ModernPackUpgrades.java:106-107、:131-132 | 85 分支调用 Shader85Upgrades.apply；minor == 0 且 major == 85/93/96 时另由 ShaderBoundaryDiagnostics.inspect 处理文本变体 |
-| 文本变体删除 | src/main/java/top/syshub/viarp/convert/modern/ShaderBoundaryDiagnostics.java:52-73 | 已实现：assets/minecraft/shaders/core 下六个变体的 .vsh/.fsh 存在即删除并告警；自定义命名空间不动 |
-| item 跨阶段接口 | src/main/java/top/syshub/viarp/convert/modern/Shader85Upgrades.java:57 | 已实现：读取生效的一对，一侧旧一侧新时机械迁移旧的一侧；顶点侧结构不匹配则删除，片元侧结构不匹配则告警保留 |
-| transparency 排序 | src/main/java/top/syshub/viarp/convert/modern/Shader85Upgrades.java:143 | 已实现：旧比较 `depth_layers[jj] > depth_layers[ii]` 翻转为 `<` |
-| 单元测试 | src/test/java/top/syshub/viarp/convert/ModernFormat85UpgradeTest.java | 已实现：8 个用例 |
+| 格式节点声明 | core/src/main/java/top/syshub/viarp/convert/PackFormatHistory.java:22 | 85 已在 FORMATS 中，可解析 |
+| 迁移分派 | core/src/main/java/top/syshub/viarp/convert/modern/ModernPackUpgrades.java:106-107、:131-132 | 85 分支调用 Shader85Upgrades.apply；minor == 0 且 major == 85/93/96 时另由 ShaderBoundaryDiagnostics.inspect 处理文本变体 |
+| 文本变体删除 | core/src/main/java/top/syshub/viarp/convert/modern/ShaderBoundaryDiagnostics.java:52-73 | 已实现：assets/minecraft/shaders/core 下六个变体的 .vsh/.fsh 存在即删除并告警；自定义命名空间不动 |
+| item 跨阶段接口 | core/src/main/java/top/syshub/viarp/convert/modern/Shader85Upgrades.java:57 | 已实现：读取生效的一对，一侧旧一侧新时机械迁移旧的一侧；顶点侧结构不匹配则删除，片元侧结构不匹配则告警保留 |
+| transparency 排序 | core/src/main/java/top/syshub/viarp/convert/modern/Shader85Upgrades.java:143 | 已实现：旧比较 `depth_layers[jj] > depth_layers[ii]` 翻转为 `<` |
+| 单元测试 | core/src/test/java/top/syshub/viarp/convert/ModernFormat85UpgradeTest.java | 已实现：8 个用例 |
 | 缺口记录 | docs/research/migration-gaps.md 85 行 | 已更新为已实现 |
 
 ### 6.1 结论

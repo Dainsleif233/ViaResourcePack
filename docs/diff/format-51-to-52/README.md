@@ -83,16 +83,16 @@
 
 | 变更项 | 52 原版资产 | 当前实现 | 判定 |
 |---|---|---|---|
-| `post_effect` pass `program` → `vertex_shader` + `fragment_shader` | 6 个原版后处理全部改写 | `PostEffectUpgrades.migrate52`（[PostEffectUpgrades.java:136-213](../../../src/main/java/top/syshub/viarp/convert/intermediate/PostEffectUpgrades.java#L136-L213)）按 9 个原版程序的内置表逐 pass 映射；目标图必须闭合、输入必须已写入 | **已实现** |
-| uniform 元素补 `type` | 所有 pass | `rewrite52Uniforms`（[同文件:215-288](../../../src/main/java/top/syshub/viarp/convert/intermediate/PostEffectUpgrades.java#L215-L288)）：类型来自程序表，缺失值按旧 program 默认值补；`box_blur` 的 `RadiusMultiplier` 折算进 `Radius`；原文件已带 `type` 的混合 schema 仍拒绝 | **已实现** |
-| `shaders/core/*.json`（57 个） | 删除 | `removeDeadPrograms`（[同文件:84-95](../../../src/main/java/top/syshub/viarp/convert/intermediate/PostEffectUpgrades.java#L84-L95)）删除 `assets/minecraft/shaders/core/*.json` 并逐条告警 | **已实现**（只限原版命名空间） |
+| `post_effect` pass `program` → `vertex_shader` + `fragment_shader` | 6 个原版后处理全部改写 | `PostEffectUpgrades.migrate52`（[PostEffectUpgrades.java:136-213](../../../core/src/main/java/top/syshub/viarp/convert/intermediate/PostEffectUpgrades.java#L136-L213)）按 9 个原版程序的内置表逐 pass 映射；目标图必须闭合、输入必须已写入 | **已实现** |
+| uniform 元素补 `type` | 所有 pass | `rewrite52Uniforms`（[同文件:215-288](../../../core/src/main/java/top/syshub/viarp/convert/intermediate/PostEffectUpgrades.java#L215-L288)）：类型来自程序表，缺失值按旧 program 默认值补；`box_blur` 的 `RadiusMultiplier` 折算进 `Radius`；原文件已带 `type` 的混合 schema 仍拒绝 | **已实现** |
+| `shaders/core/*.json`（57 个） | 删除 | `removeDeadPrograms`（[同文件:84-95](../../../core/src/main/java/top/syshub/viarp/convert/intermediate/PostEffectUpgrades.java#L84-L95)）删除 `assets/minecraft/shaders/core/*.json` 并逐条告警 | **已实现**（只限原版命名空间） |
 | `shaders/post/*.json`（9 个） | 删除 | 同上，删除 `assets/minecraft/shaders/post/*.json` | **已实现**（只限原版命名空间） |
 | 19 个 blockstate 冗余默认值 | 无行为变化 | 不处理 | 正确 |
 | mooshroom 纹理重绘 | 尺寸/布局不变 | 不处理 | 正确 |
 | 5 个 shader 源与管线 Java 重构 | 内部重构 | 不涉及包内资源格式 | 正确 |
-| `case 52` 单元测试 | — | `IntermediateFormat52UpgradeTest`（[文件](../../../src/test/java/top/syshub/viarp/convert/IntermediateFormat52UpgradeTest.java)）12 个用例 | **已实现** |
+| `case 52` 单元测试 | — | `IntermediateFormat52UpgradeTest`（[文件](../../../core/src/test/java/top/syshub/viarp/convert/IntermediateFormat52UpgradeTest.java)）12 个用例 | **已实现** |
 
-结论：`case 52`（[IntermediatePackUpgrades.java:226-231](../../../src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java#L226-L231)）现在覆盖 52 的全部已知资源变化：后处理逐 pass 迁移、旧 shader 程序 JSON 清理。无法核对的部分（未知程序、包内覆盖 shader、开放目标图）保守保留；保留的后处理在 52 解析失败后由原版效果兜底，不会导致游戏崩溃。
+结论：`case 52`（[IntermediatePackUpgrades.java:226-231](../../../core/src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java#L226-L231)）现在覆盖 52 的全部已知资源变化：后处理逐 pass 迁移、旧 shader 程序 JSON 清理。无法核对的部分（未知程序、包内覆盖 shader、开放目标图）保守保留；保留的后处理在 52 解析失败后由原版效果兜底，不会导致游戏崩溃。
 
 ## 5. 观察项
 

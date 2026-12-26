@@ -172,7 +172,7 @@ public static void applyTransformSide(ItemTransformVec3f transform, boolean isLe
 
 ## 六、 ViaResourcePack `case 2` 的工程实现
 
-在 [ClassicPackUpgrades.java](../../../src/main/java/top/syshub/viarp/convert/classic/ClassicPackUpgrades.java#L125-L165) 中，模组针对模型系统实施了全套自动化修复：
+在 [ClassicPackUpgrades.java](../../../core/src/main/java/top/syshub/viarp/convert/classic/ClassicPackUpgrades.java#L125-L165) 中，模组针对模型系统实施了全套自动化修复：
 1. **显示标签改名**：
    扫描所有 `models/**/*.json`，检测到 `firstperson` 或 `thirdperson` 时，自动将其值安全迁移至对应的 `*_righthand`；
 2. **左手缺省安全诊断**：

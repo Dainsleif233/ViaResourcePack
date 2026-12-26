@@ -115,7 +115,7 @@
 
 ### 4.1 已实现：天体迁移
 
-- `src/main/java/top/syshub/viarp/convert/modern/ModernPackUpgrades.java:70-77` 的 70.0 分支：
+- `core/src/main/java/top/syshub/viarp/convert/modern/ModernPackUpgrades.java:70-77` 的 70.0 分支：
   `AliasFiles aliases = new AliasFiles(workspace); aliases.texture("environment/sun", "environment/celestial/sun"); aliases.texture("environment/end_flash", "environment/celestial/end_flash"); CelestialMoonUpgrade.apply(workspace); Gui70Upgrades.apply(workspace); Shader70Upgrades.apply(workspace);`
 - `AliasFiles`（同文件 :562 的私有嵌套类）只复制、保留来源（注释：保留来源供不受管理的 shader/CIT 等引用使用；PNG 与侧车作为一个冲突单元），目标被占用时告警不改。
 - `CelestialMoonUpgrade`：源 `assets/minecraft/textures/environment/moon_phases.png`；边车含 `animation` 时只警告不切，否则照常拆分（成功时静默，红线 15），并把去掉 `animation` 后的边车内容写到每张相位图旁；`UpgradePng.scaledSheet(128,64)`；8 张写 `environment/celestial/moon/<phase>.png`，目标图或边车已存在则跳过；不删源图。
@@ -123,7 +123,7 @@
 
 ### 4.2 已实现：GUI 效果背景
 
-- [Gui70Upgrades](../../../src/main/java/top/syshub/viarp/convert/modern/Gui70Upgrades.java) 在 70.0 分支中处理原版命名空间的 `container/inventory/`：
+- [Gui70Upgrades](../../../core/src/main/java/top/syshub/viarp/convert/modern/Gui70Upgrades.java) 在 70.0 分支中处理原版命名空间的 `container/inventory/`：
   1. 作者覆写 `effect_background_small.png` 且新 `effect_background.png` 不存在 → 复制 PNG 到新路径（两者逐字节相同）；缺少边车且尺寸为 32×32 时写入 `{"gui":{"scaling":{"type":"nine_slice","width":32,"height":32,"border":4}}}`，并告警；尺寸不是 32×32 时只复制图片并告警。
   2. 新 `effect_background.png` 已存在 → 不覆盖，只告警（作者已提前适配）。
   3. 作者覆写 `effect_background_large.png` → 无等价目标，告警并保留（贴图不删口径），说明宽布局现在由 nine_slice 拉伸单图。
@@ -132,7 +132,7 @@
 
 ### 4.3 已实现：LineWidth
 
-- [Shader70Upgrades](../../../src/main/java/top/syshub/viarp/convert/modern/Shader70Upgrades.java)：
+- [Shader70Upgrades](../../../core/src/main/java/top/syshub/viarp/convert/modern/Shader70Upgrades.java)：
   1. `assets/minecraft/shaders/include/dynamictransforms.glsl` 的 `DynamicTransforms` 块内含 `float LineWidth;` → 删除该行，保留其余成员，告警。
   2. `assets/minecraft/shaders/core/rendertype_lines.vsh` 引用 `LineWidth` 且既无 `in float LineWidth;` 也无任何 `float LineWidth;` 声明 → 在 `void main` 前插入 `in float LineWidth;`，告警。
   3. 已在自有块内声明 → 不插入，告警「引擎不再设置，线宽恒 0」。

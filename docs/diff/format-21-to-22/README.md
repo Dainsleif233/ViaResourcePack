@@ -8,7 +8,7 @@
 1. 本边界唯一的**旧资源包内容定义变更**是 **`minecraft:grass` → `minecraft:short_grass`**：`BlockColors`、`ItemColors` 与 `ItemBlockRenderTypes` 中的 `Blocks.GRASS` 全部更名为 `Blocks.SHORT_GRASS`，对应方块状态、模型、贴图由 `grass` 迁至 `short_grass`；`1.20.3` 新增语言键 `block.minecraft.short_grass`，同时仍保留 `block.minecraft.grass`（至 `26.1` 依然并存）。
 2. 本补丁体量最大（超过 1100 行）的架构重构是 **服务器资源包与世界捆绑包系统重写**：删除旧 `client.resources.DownloadedPackSource`，新建 `client.resources.server.*` 多包下载/队列/哈希缓存体系；它不改变旧资源包内容格式，但构成了 `ViaResourcePack` 自身 **1.20.3+ 服务端适配层（`loadRequestedPacks`）与 1.14.4–1.20.2 旧链路（`ServerPackShortcut`）的源码分水岭**。
 3. 其余改动为 `SystemToast.SystemToastId` 类重构、`EditBox` 文本与代理对边界修复、`EnergySwirlLayer` 回退 20→21 签名变更、`Minecraft` 断连与暂停帧清理等纯客户端内部演进，无资源包资产影响。
-4. **迁移实现对比**：`PackFormatHistory` 已包含 `22` 节点，[`IntermediatePackUpgrades`](../../../src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java#L65-L69) `case 22` 通过 `renameVanillaResource(workspace, 22, "grass", "short_grass", true)` 覆盖主干路径与引用搬迁；初版文档审出的 3 项待完善点（语言键迁移、双兼容包冲突中止、测试空白）**均已实现闭环**，实现口径见 §4。
+4. **迁移实现对比**：`PackFormatHistory` 已包含 `22` 节点，[`IntermediatePackUpgrades`](../../../core/src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java#L65-L69) `case 22` 通过 `renameVanillaResource(workspace, 22, "grass", "short_grass", true)` 覆盖主干路径与引用搬迁；初版文档审出的 3 项待完善点（语言键迁移、双兼容包冲突中止、测试空白）**均已实现闭环**，实现口径见 §4。
 
 ---
 
@@ -72,11 +72,11 @@
 ### 初版审出的 3 项待完善点（已全部闭环）
 
 1. **缺口 ① — 语言键迁移**（已实现，口径修正为死键迁值删除）：
-   - `case 22` 新增 [`migrateShortGrassLanguageKey22`](../../../src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java#L690-L694)，经共享 [`migrateVanillaDeadLanguageKey`](../../../src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java#L696-L716) 在原版命名空间（`assets/minecraft/lang/*.json`，大小写折叠比对前缀）内做死键迁值删除：`block.minecraft.grass` 存在则迁值到 `block.minecraft.short_grass`（新键已存在则只删旧键）；自定义命名空间语言文件保留原样，含旧键时警告留痕。与初版建议的「保留旧键 + 派生」不同——原版保留旧键只是 `en_us.json` 残留，格式 22 起无任何消费方，迁值删除与保留派生对显示效果等价，且不会在包内堆积死键。
+   - `case 22` 新增 [`migrateShortGrassLanguageKey22`](../../../core/src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java#L690-L694)，经共享 [`migrateVanillaDeadLanguageKey`](../../../core/src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java#L696-L716) 在原版命名空间（`assets/minecraft/lang/*.json`，大小写折叠比对前缀）内做死键迁值删除：`block.minecraft.grass` 存在则迁值到 `block.minecraft.short_grass`（新键已存在则只删旧键）；自定义命名空间语言文件保留原样，含旧键时警告留痕。与初版建议的「保留旧键 + 派生」不同——原版保留旧键只是 `en_us.json` 残留，格式 22 起无任何消费方，迁值删除与保留派生对显示效果等价，且不会在包内堆积死键。
 2. **缺陷 ② — 双兼容包冲突中止整包转换**（已修复，保新删旧）：
-   - [`renameVanillaResource`](../../../src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java#L151-L174) 重写为 `planFile` / `planTexturePair` 规划：目标空闲才进入 `moveFiles`；目标被包内同名现代资源占用（含大小写折叠）时删除无用旧文件并记录 warning，不再抛 `IOException` 中止升级；
+   - [`renameVanillaResource`](../../../core/src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java#L151-L174) 重写为 `planFile` / `planTexturePair` 规划：目标空闲才进入 `moveFiles`；目标被包内同名现代资源占用（含大小写折叠）时删除无用旧文件并记录 warning，不再抛 `IOException` 中止升级；
    - 贴图 PNG 与 `.mcmeta` sidecar **成对同命运**：任一目标被占用则成对删除，不把旧 sidecar 移植到占位目标 PNG 上（动画/滤波规格无法确认一致）；引用改写不受删除影响，统一指向新资源 ID（命中包内现代文件或原版默认资源兜底）；
-   - 共用 [`renameVanillaResource`](../../../src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java#L151-L174) 的 `case 24` `scute → turtle_scute` 同步受益。
+   - 共用 [`renameVanillaResource`](../../../core/src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java#L151-L174) 的 `case 24` `scute → turtle_scute` 同步受益。
 3. **空白 ③ — 单元测试**（已补齐）：
-   - [`IntermediateFormat22UpgradeTest`](../../../src/test/java/top/syshub/viarp/convert/IntermediateFormat22UpgradeTest.java)：3 用例覆盖「全量改名 + 引用改写 + 死键迁移」「双兼容包保新删旧 + 陈旧引用改写」「自定义命名空间资产不触碰但跨命名空间引用改写生效（语言键迁移仅原版命名空间，自定义语言文件保留旧键并警告）」；
-   - [`IntermediateFormat24UpgradeTest`](../../../src/test/java/top/syshub/viarp/convert/IntermediateFormat24UpgradeTest.java)：2 用例锁定共享路径——`scute` 双并存不冲突删旧保新、目标空闲正常改名。
+   - [`IntermediateFormat22UpgradeTest`](../../../core/src/test/java/top/syshub/viarp/convert/IntermediateFormat22UpgradeTest.java)：3 用例覆盖「全量改名 + 引用改写 + 死键迁移」「双兼容包保新删旧 + 陈旧引用改写」「自定义命名空间资产不触碰但跨命名空间引用改写生效（语言键迁移仅原版命名空间，自定义语言文件保留旧键并警告）」；
+   - [`IntermediateFormat24UpgradeTest`](../../../core/src/test/java/top/syshub/viarp/convert/IntermediateFormat24UpgradeTest.java)：2 用例锁定共享路径——`scute` 双并存不冲突删旧保新、目标空闲正常改名。

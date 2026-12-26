@@ -132,7 +132,7 @@
 
 ## 4. ViaResourcePack 迁移设计与实现对照
 
-在 [ClassicLogoUpgrade.java](file:///D:/Code/jsucraft/Mods/ViaResourcePack/src/main/java/top/syshub/viarp/convert/classic/ClassicLogoUpgrade.java) 中，针对上述破坏性定义变更实现了完备的自动化迁移逻辑：
+在 [ClassicLogoUpgrade.java](file:///D:/Code/jsucraft/Mods/ViaResourcePack/core/src/main/java/top/syshub/viarp/convert/classic/ClassicLogoUpgrade.java) 中，针对上述破坏性定义变更实现了完备的自动化迁移逻辑：
 
 | 变更项 | 迁移实现算法与策略 | 边界防护与红线 12 合规性 |
 | :--- | :--- | :--- |

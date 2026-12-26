@@ -51,7 +51,7 @@ layout(std140) uniform DynamicTransforms {
 
 风险：作者把 `LineWidth` 写进自有 uniform 块时，插入属性会重复声明；规则必须先检测。更保守的备选是删除旧 `rendertype_lines.vsh` 覆写并按红线 13 告警。
 
-- 实现：[Shader70Upgrades](../../../src/main/java/top/syshub/viarp/convert/modern/Shader70Upgrades.java)；只处理原版命名空间，已声明不插入，注释不算引用；测试见 [ModernFormat70UpgradeTest](../../../src/test/java/top/syshub/viarp/convert/ModernFormat70UpgradeTest.java) 的 8 个着色器用例。
+- 实现：[Shader70Upgrades](../../../core/src/main/java/top/syshub/viarp/convert/modern/Shader70Upgrades.java)；只处理原版命名空间，已声明不插入，注释不算引用；测试见 [ModernFormat70UpgradeTest](../../../core/src/test/java/top/syshub/viarp/convert/ModernFormat70UpgradeTest.java) 的 8 个着色器用例。
 
 ## 2. 云片元 alpha
 

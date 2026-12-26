@@ -133,4 +133,4 @@
 | `rendertype_crumbling.{vsh,fsh}` | 无雾 | 有雾 | 无雾（视觉差异） | 有条件能 |
 | `rendertype_translucent_moving_block.{vsh,fsh}` | 无雾 | 有雾 | 无雾（视觉差异） | 有条件能 |
 
-这 6 个阶段的迁移已实现于 [Shader61Upgrades](../../../src/main/java/top/syshub/viarp/convert/intermediate/Shader61Upgrades.java)（`case 61`），由 [IntermediateFormat61UpgradeTest](../../../src/test/java/top/syshub/viarp/convert/IntermediateFormat61UpgradeTest.java) 覆盖；结构不可证明时只告警保留。
+这 6 个阶段的迁移已实现于 [Shader61Upgrades](../../../core/src/main/java/top/syshub/viarp/convert/intermediate/Shader61Upgrades.java)（`case 61`），由 [IntermediateFormat61UpgradeTest](../../../core/src/test/java/top/syshub/viarp/convert/IntermediateFormat61UpgradeTest.java) 覆盖；结构不可证明时只告警保留。

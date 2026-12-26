@@ -48,9 +48,11 @@ dependencies {
         add("mappings", Loom.officialMojangMappings(project))
     }
 
-    // core（根项目）编译期可见即可，运行期由 Fabric 的类加载器提供。
-    // 适配器通过共享 ViaRpHooks 调用 core；迁移规则不属于适配器。
+    // 根项目（Fabric 整合）与 :core（纯转换引擎）编译期可见即可，
+    // 运行期由 Fabric 的类加载器提供。适配器通过共享 ViaRpHooks 调用它们；
+    // 迁移规则不属于适配器。
     add("compileOnly", project(":"))
+    add("compileOnly", project(":core"))
 
     if (adapter.obfuscated) {
         // ── 混淆路径（1.14.4 – 1.21.11）：Loom 通过 mod* 配置做重映射 ──

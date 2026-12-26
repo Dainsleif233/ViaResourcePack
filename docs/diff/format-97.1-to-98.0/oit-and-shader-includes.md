@@ -101,7 +101,7 @@ return mix(sampleA, sampleB, lerpAlpha);
 
 判断前先去掉 `//` 行注释与块注释，避免注释里的 `OIT_COEFF_COUNT` 造成误删。
 
-以上判定由 `Shader98Upgrades`（`src/main/java/top/syshub/viarp/convert/modern/`，挂在 `ModernPackUpgrades` 的 98.0 分支）实现：删声明时保留其它行与行尾风格，删完只剩空白的覆写也整份删除（空 include 会遮住原版函数）；单测在 `src/test/java/top/syshub/viarp/convert/ModernFormat98UpgradeTest.java`。
+以上判定由 `Shader98Upgrades`（`core/src/main/java/top/syshub/viarp/convert/modern/`，挂在 `ModernPackUpgrades` 的 98.0 分支）实现：删声明时保留其它行与行尾风格，删完只剩空白的覆写也整份删除（空 include 会遮住原版函数）；单测在 `core/src/test/java/top/syshub/viarp/convert/ModernFormat98UpgradeTest.java`。
 
 ## 5. include 守卫与其它资产
 

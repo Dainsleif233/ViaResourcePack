@@ -56,9 +56,9 @@
 
 | 项 | 位置 | 现状 |
 | --- | --- | --- |
-| 格式节点声明 | `src/main/java/top/syshub/viarp/convert/PackFormatHistory.java:22` | `82` 已在 `FORMATS` 中，可解析 |
-| 迁移分派 | `src/main/java/top/syshub/viarp/convert/modern/ModernPackUpgrades.java` | `case 82.0` → `Shader82Upgrades.apply(workspace)`（80.0 分支之后） |
-| 单元测试 | `src/test/java/top/syshub/viarp/convert/ModernFormat82UpgradeTest.java` | 11 个用例 |
+| 格式节点声明 | `core/src/main/java/top/syshub/viarp/convert/PackFormatHistory.java:22` | `82` 已在 `FORMATS` 中，可解析 |
+| 迁移分派 | `core/src/main/java/top/syshub/viarp/convert/modern/ModernPackUpgrades.java` | `case 82.0` → `Shader82Upgrades.apply(workspace)`（80.0 分支之后） |
+| 单元测试 | `core/src/test/java/top/syshub/viarp/convert/ModernFormat82UpgradeTest.java` | 11 个用例 |
 | 缺口记录 | `docs/research/migration-gaps.md` | 82.0 行已补，状态「已实现」 |
 | 差异文档 | `docs/diff/` | 本目录（新增） |
 
@@ -74,7 +74,7 @@
 2. `migratePackInclude`：包自带 `include/smooth_lighting.glsl` 时，目标不存在则 `moveFiles` 改名；目标已存在则删除旧文件并告警（作者已提前适配）。
 3. `stripUnmatchedTexCoord2`：覆写的 `rendertype_crumbling.fsh` 声明 `in vec2 texCoord2;`、包没有含 `out vec2 texCoord2` 的配对 `.vsh`、且正文不再使用它时删除声明；正文使用时告警保留。
 
-单测 [ModernFormat82UpgradeTest](../../../src/test/java/top/syshub/viarp/convert/ModernFormat82UpgradeTest.java) 11 用例；`./gradlew test checkArchitecture validateAdapterMatrix` 全绿（76 个测试类 / 558 用例 / 0 失败）。
+单测 [ModernFormat82UpgradeTest](../../../core/src/test/java/top/syshub/viarp/convert/ModernFormat82UpgradeTest.java) 11 用例；`./gradlew test checkArchitecture validateAdapterMatrix` 全绿（76 个测试类 / 558 用例 / 0 失败）。
 
 **不做（有证据的排除）**：
 

@@ -76,7 +76,7 @@
 
 ## 4 迁移实现对比
 
-项目在 `src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java:176-186` 的 `case 44` 依次调用 `moveEquipmentDefinitions`、`renameDarkerTrimModels`、`renameVanillaResource(... "broken_elytra", "elytra_broken" ...)`、`stripBuiltinEntityParents`、`ItemEntrypointUpgrade.apply` 与 OptiFine/CIT 告警。
+项目在 `core/src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java:176-186` 的 `case 44` 依次调用 `moveEquipmentDefinitions`、`renameDarkerTrimModels`、`renameVanillaResource(... "broken_elytra", "elytra_broken" ...)`、`stripBuiltinEntityParents`、`ItemEntrypointUpgrade.apply` 与 OptiFine/CIT 告警。
 
 | 变更 | 项目实现 | 状态 |
 |---|---|---|

@@ -16,7 +16,7 @@
   若旧资源包中的自定义方块或物品模型（JSON 模型）引用了非上述默认目录的纹理（例如 `example:custom/stone` 或自定义路径贴图），在 Format 12+ 将因未被纳入 `blocks` 图集而无法渲染，直接呈现为紫黑丢失材质！
 
 ### 1.2 ViaResourcePack 自动化升包实现（upgradeAtlas）
-ViaResourcePack 在 [ClassicPackUpgrades.java](../../../src/main/java/top/syshub/viarp/convert/classic/ClassicPackUpgrades.java) 中设计了精密的安全图集升包算法：
+ViaResourcePack 在 [ClassicPackUpgrades.java](../../../core/src/main/java/top/syshub/viarp/convert/classic/ClassicPackUpgrades.java) 中设计了精密的安全图集升包算法：
 
 ```java
 private static void upgradeAtlas(UpgradeWorkspace workspace) throws IOException {

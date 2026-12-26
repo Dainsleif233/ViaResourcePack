@@ -90,7 +90,7 @@
 
 ## 3 迁移实现对比与结论
 
-项目侧现状：`PackFormatHistory.FORMATS`（`src/main/java/top/syshub/viarp/convert/PackFormatHistory.java`）已含 49；`ResourcePackUpgrader.upgrade` 对 entered=49 走 `entered.major() < 65` 分支 → `IntermediatePackUpgrades.apply(49, pack)`（`src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java`），其 `case 49` 调用 `TestBlock49Upgrades.apply(pack)`（`src/main/java/top/syshub/viarp/convert/intermediate/TestBlock49Upgrades.java`），其余保持 pass-through。
+项目侧现状：`PackFormatHistory.FORMATS`（`core/src/main/java/top/syshub/viarp/convert/PackFormatHistory.java`）已含 49；`ResourcePackUpgrader.upgrade` 对 entered=49 走 `entered.major() < 65` 分支 → `IntermediatePackUpgrades.apply(49, pack)`（`core/src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java`），其 `case 49` 调用 `TestBlock49Upgrades.apply(pack)`（`core/src/main/java/top/syshub/viarp/convert/intermediate/TestBlock49Upgrades.java`），其余保持 pass-through。
 
 | 变更 | 类别 | 判定 | 项目实现 |
 |---|---|---|---|

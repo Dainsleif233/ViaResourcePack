@@ -76,7 +76,7 @@ codec 校验：
 
 ## 4. 当前实现（工作区未提交）
 
-[ModernPackUpgrades.java](../../../src/main/java/top/syshub/viarp/convert/modern/ModernPackUpgrades.java)：
+[ModernPackUpgrades.java](../../../core/src/main/java/top/syshub/viarp/convert/modern/ModernPackUpgrades.java)：
 
 - `:153-154`：`else if (major == 94 && minor == 0) { migrateEquipmentTrimOverrides(workspace); }`；
 - `:28-29`：`TRIM_MATERIALS` = amethyst、copper、diamond、emerald、gold、iron、lapis、netherite、quartz、redstone、resin；

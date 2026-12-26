@@ -77,7 +77,7 @@ IME 预编辑、帧计时拆分、声音设备跟踪、内存调试条目、Mess
 | 幼年实体纹理 | 新增 13 张 | 不迁移（红线 12） | 保持 |
 | 盾牌模型、马纹理、语言 | 原版素材微调 | 不迁移 | 保持 |
 
-`ModernPackUpgrades.apply` 的分派（[ModernPackUpgrades.java](../../../src/main/java/top/syshub/viarp/convert/modern/ModernPackUpgrades.java)）在 80.0 之后直接进入 83.0，没有 81/81.1 分支；[PackFormatHistory.java](../../../src/main/java/top/syshub/viarp/convert/PackFormatHistory.java) 的发行节点串包含 `81 81.1`，所以 81.0 → 81.1 的升级会走路由但不做任何转换，这正是完整行为。
+`ModernPackUpgrades.apply` 的分派（[ModernPackUpgrades.java](../../../core/src/main/java/top/syshub/viarp/convert/modern/ModernPackUpgrades.java)）在 80.0 之后直接进入 83.0，没有 81/81.1 分支；[PackFormatHistory.java](../../../core/src/main/java/top/syshub/viarp/convert/PackFormatHistory.java) 的发行节点串包含 `81 81.1`，所以 81.0 → 81.1 的升级会走路由但不做任何转换，这正是完整行为。
 
 ### 4.1 完善方案
 

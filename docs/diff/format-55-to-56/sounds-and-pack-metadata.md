@@ -6,7 +6,7 @@
 
 - **资源包侧的含义**：`sounds.json` 以事件 ID 为键。覆盖了 `assets/minecraft/sounds.json` 的包如果还写旧键，该条目在 56 之后不再被请求（死条目），而新事件回退原版声音。OGG 文件本身不需要改名。
 - **补丁无法核对**：55-56 补丁只含 `net/minecraft/client/`，`SoundEvents`（`net/minecraft/sounds/SoundEvents.java`）不在其中 ⇒ 事件改名需在双端 JAR 核实。
-- **迁移路径**：仓库已有 `ClassicSoundUpgrades.migrateEvents(workspace, edge, soundFiles)`（`src/main/java/top/syshub/viarp/convert/classic/ClassicSoundUpgrades.java:77-102`），按 `/viarp/migrations/classic/format-<edge>-sound-events.tsv` 对 `minecraft` 命名空间的事件键改名（目标已存在则删旧键），格式 33 已用过（`IntermediatePackUpgrades.java:262-284`）。56 只需 `case 56` 调用 + 一张 `format-56-sound-events.tsv`：
+- **迁移路径**：仓库已有 `ClassicSoundUpgrades.migrateEvents(workspace, edge, soundFiles)`（`core/src/main/java/top/syshub/viarp/convert/classic/ClassicSoundUpgrades.java:77-102`），按 `/viarp/migrations/classic/format-<edge>-sound-events.tsv` 对 `minecraft` 命名空间的事件键改名（目标已存在则删旧键），格式 33 已用过（`IntermediatePackUpgrades.java:262-284`）。56 只需 `case 56` 调用 + 一张 `format-56-sound-events.tsv`：
   ```tsv
   block.sand.wind	block.dry_grass.ambient
   ```

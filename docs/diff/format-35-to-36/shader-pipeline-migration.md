@@ -210,14 +210,14 @@
 
 | # | 变更 | 判定 | 项目实现 | 落点 |
 | :--- | :--- | :--- | :--- | :--- |
-| ① | `core/*.json` 的 `vertex`/`fragment` 加命名空间 | **已实现（会崩重载）** | 裸名 ⇒ `minecraft:core/<stem>`；已是资源位置则保持 | [rewriteCoreProgramIds:84](../../../src/main/java/top/syshub/viarp/convert/intermediate/Shader36Upgrades.java#L84) |
+| ① | `core/*.json` 的 `vertex`/`fragment` 加命名空间 | **已实现（会崩重载）** | 裸名 ⇒ `minecraft:core/<stem>`；已是资源位置则保持 | [rewriteCoreProgramIds:84](../../../core/src/main/java/top/syshub/viarp/convert/intermediate/Shader36Upgrades.java#L84) |
 | ② | 25 个 stem 合并进 4 个共享程序 + 14 个 JSON 的 `defines` | **已实现** | stem 命中合并表 ⇒ 重定向到 `minecraft:core/<family>` 并由 `mergeDefines` 补 `ALPHA_CUTOUT`/`flags`（作者已声明的不覆盖） | 同 ①，`mergeDefines` |
-| ③ | 六条链 `shaders/post/*.json` → `post_effect/*.json` + `name`→`program` | **已实现** | 六条全覆盖；pass 的 `name` 原位换成 `program: "<ns>:post/<stem>"`，其余字段不动 | [migratePostChains:135](../../../src/main/java/top/syshub/viarp/convert/intermediate/Shader36Upgrades.java#L135) |
+| ③ | 六条链 `shaders/post/*.json` → `post_effect/*.json` + `name`→`program` | **已实现** | 六条全覆盖；pass 的 `name` 原位换成 `program: "<ns>:post/<stem>"`，其余字段不动 | [migratePostChains:135](../../../core/src/main/java/top/syshub/viarp/convert/intermediate/Shader36Upgrades.java#L135) |
 | ④ | `entity_outline`/`spider`/`transparency` 等同名冲突 | **已实现** | 目标空闲 ⇒ `moveFiles` 搬走；目标被占 ⇒ 删旧文件 + 具名告警点名被抢的 `minecraft:post/<stem>` | 同 ③ |
-| ⑤ | `shaders/program/**` 失去消费者、路径被原版重新占用 | **已实现** | 整体搬到 `shaders/post/`（14 个字节相同），冲突则删 + 告警 | [moveProgramDirectory:184](../../../src/main/java/top/syshub/viarp/convert/intermediate/Shader36Upgrades.java#L184) |
-| ⑥ | `shaders/post/*.json` 的 stage 配置换形态 | **已实现** | `vertex`/`fragment` 加 `minecraft:post/` 前缀、删 `attributes`、删 `blend`（`entity_outline_box_blur` 例外） | [rewriteStageProgramIds:221](../../../src/main/java/top/syshub/viarp/convert/intermediate/Shader36Upgrades.java#L221) |
-| ⑦ | 两个 core 定义整体消失 | **已实现** | `rendertype_entity_glint_direct`、`rendertype_entity_translucent_cull` 的 `.json`/`.vsh`/`.fsh` 全删 + 告警 | [deleteRetiredCoreDefinitions:415](../../../src/main/java/top/syshub/viarp/convert/intermediate/Shader36Upgrades.java#L415) |
-| ⑧ | 27 个 stem 的阶段文件被删 | **已实现** | 按引用闭包反推：全包 `shaders/**/*.json` 引用到的阶段文件才留，其余删；命中合并表的点名 `core/<family>` | [deleteDeadCoreStages:432](../../../src/main/java/top/syshub/viarp/convert/intermediate/Shader36Upgrades.java#L432) |
+| ⑤ | `shaders/program/**` 失去消费者、路径被原版重新占用 | **已实现** | 整体搬到 `shaders/post/`（14 个字节相同），冲突则删 + 告警 | [moveProgramDirectory:184](../../../core/src/main/java/top/syshub/viarp/convert/intermediate/Shader36Upgrades.java#L184) |
+| ⑥ | `shaders/post/*.json` 的 stage 配置换形态 | **已实现** | `vertex`/`fragment` 加 `minecraft:post/` 前缀、删 `attributes`、删 `blend`（`entity_outline_box_blur` 例外） | [rewriteStageProgramIds:221](../../../core/src/main/java/top/syshub/viarp/convert/intermediate/Shader36Upgrades.java#L221) |
+| ⑦ | 两个 core 定义整体消失 | **已实现** | `rendertype_entity_glint_direct`、`rendertype_entity_translucent_cull` 的 `.json`/`.vsh`/`.fsh` 全删 + 告警 | [deleteRetiredCoreDefinitions:415](../../../core/src/main/java/top/syshub/viarp/convert/intermediate/Shader36Upgrades.java#L415) |
+| ⑧ | 27 个 stem 的阶段文件被删 | **已实现** | 按引用闭包反推：全包 `shaders/**/*.json` 引用到的阶段文件才留，其余删；命中合并表的点名 `core/<family>` | [deleteDeadCoreStages:432](../../../core/src/main/java/top/syshub/viarp/convert/intermediate/Shader36Upgrades.java#L432) |
 | ⑨ | `#moj_import` 加命名空间 | **pass-through 正确** | 不改（裸名等价），且不再为此发任何告警 | 不改 |
 
 ### 8.1 为什么「只补前缀」不够，必须重定向到共享程序
@@ -242,7 +242,7 @@
 
 ### 8.2 为什么 ③④ 必须「搬走」而不是「复制」
 
-`migratePostChains` 用 `workspace.moveFiles(OLD → NEW)` 再写回（[Shader36Upgrades.java:135](../../../src/main/java/top/syshub/viarp/convert/intermediate/Shader36Upgrades.java#L135)）。若改成复制，旧路径仍在 ⇒ 按 §7 仍然遮蔽原版 stage 配置 ⇒ 等于没修。同理 `spider`/`transparency` 也必须搬或删，不能只写新文件。
+`migratePostChains` 用 `workspace.moveFiles(OLD → NEW)` 再写回（[Shader36Upgrades.java:135](../../../core/src/main/java/top/syshub/viarp/convert/intermediate/Shader36Upgrades.java#L135)）。若改成复制，旧路径仍在 ⇒ 按 §7 仍然遮蔽原版 stage 配置 ⇒ 等于没修。同理 `spider`/`transparency` 也必须搬或删，不能只写新文件。
 
 这条口径取代了 34→35 遗留的 `OldPostEffectUpgrades`（219 行，只处理 `invert`，其余六条靠一条覆盖 `/shaders/` 的泛化告警）。旧实现有七个「宁可保留」的拒绝条件（`pack.mcmeta` 带 `filter`、目标被占、依赖被覆写、结构不等于原版……），任一命中就退化成「保留原文件 + warn」，而这七种情形里的每一种都必然导致遮蔽。**结构本就不需要校验**：六条链的 `targets`/`inputs`/`output`/`uniforms` 在 35 与 36 逐字段相等，唯一变化是 pass 的键名。
 

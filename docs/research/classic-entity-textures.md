@@ -16,7 +16,7 @@
 | `banner/<图案>.png`、`shield/<图案>.png` | `fixPattern` 需要同包配套的 `banner_base.png` 或 `shield_base.png`，且尺寸相同，均为 `64s×64s`。旗帜处理矩形 `[0,42)×[0,41)`、盾牌 `[2,12)×[2,22)`，以 `s` 缩放；输出 RGB 取同坐标 base 的 RGB，alpha 取**旧图案的红通道**，不是旧图案的 alpha 或 base alpha；矩形外为全透明黑。底图本身不迁移。只匹配 40+40 个原版名称和可确证的旧图像素（或严格整倍复制）；自定义图案的新旧可完全同尺寸，原版兼容器根据整个包的格式直接处理，但离线规则不假设混合包每张都旧。不从低优先级包猜底图。 |
 | `conduit/{open_eye,closed_eye}.png` | 旧 `8s×8s` 原像素放到 `16s×16s` 左上 `(0,0)`，余下画布全透明黑；不是裁剪，也**不是**图像放大。旧奇数倍率无法当作新布局的整数倍率，允许；若尺寸能同时解释成旧 HD 或新图，只迁移官方旧样本的严格整倍复制。右侧/底部透明仅用于抑制歧义告警，不用于转换。 |
 
-像素输入经 [UpgradePng](../../src/main/java/top/syshub/viarp/convert/UpgradePng.java) 检查 PNG 签名与块结构、长度 ≤32 MiB、边长 ≤4096、像素数 ≤4096²、严格整倍比例；潮涌眼输出再限制边长 ≤4096。最近邻指纹比较验证每个整倍像素块内所有颜色（包括透明 RGB）一致，不用随机或单点抽样。缩放是全部矩形坐标、宽高乘 `s`，逐实际像素拷贝/镜像，不重采样。
+像素输入经 [UpgradePng](../../core/src/main/java/top/syshub/viarp/convert/UpgradePng.java) 检查 PNG 签名与块结构、长度 ≤32 MiB、边长 ≤4096、像素数 ≤4096²、严格整倍比例；潮涌眼输出再限制边长 ≤4096。最近邻指纹比较验证每个整倍像素块内所有颜色（包括透明 RGB）一致，不用随机或单点抽样。缩放是全部矩形坐标、宽高乘 `s`，逐实际像素拷贝/镜像，不重采样。
 
 ### 侧车与未处理部分
 
@@ -25,7 +25,7 @@
 
 ## 集成验证坐标与散列
 
-坐标原点左上，排他边界；`Y` 表示在矩形内翻 Y，`XY` 表示同时翻 X/Y。完整 15+15+18 表见 [ClassicEntityTextures](../../src/main/java/top/syshub/viarp/convert/classic/ClassicEntityTextures.java)。以下坐标用于放不对称值，不能只验证对称方块：
+坐标原点左上，排他边界；`Y` 表示在矩形内翻 Y，`XY` 表示同时翻 X/Y。完整 15+15+18 表见 [ClassicEntityTextures](../../core/src/main/java/top/syshub/viarp/convert/classic/ClassicEntityTextures.java)。以下坐标用于放不对称值，不能只验证对称方块：
 
 | 目标 | 旧像素 → 新像素 |
 | --- | --- |
@@ -37,7 +37,7 @@
 | 2× 潮涌核心 | 原 16×16 的 `(15,15)→(15,15)`；输出 `(16,0)`、`(0,16)` 为 `(0,0,0,0)`。 |
 | 原版遮罩 | `banner/stripe_left` 在 `(7,7)`：旧图案 `(191,191,191,255)`，输出 `(241,241,241,191)`；`shield/stripe_left` 对应旧 `(0,0,0,255)` → 新 `(242,242,242,0)`。 |
 
-比较哈希使用从左至右、从上到下、非预乘 `R,G,B,A` 每通道 8 位，不是 ImageIO 重编码的 PNG 文件哈希。所有同路径候选的已知旧、新像素散列在 [rgba-sha256.tsv](../../src/main/resources/viarp/migrations/classic-entity/rgba-sha256.tsv)。常用夹具：
+比较哈希使用从左至右、从上到下、非预乘 `R,G,B,A` 每通道 8 位，不是 ImageIO 重编码的 PNG 文件哈希。所有同路径候选的已知旧、新像素散列在 [rgba-sha256.tsv](../../core/src/main/resources/viarp/migrations/classic-entity/rgba-sha256.tsv)。常用夹具：
 
 | 样本 | PNG SHA-256 | RGBA SHA-256 |
 | --- | --- | --- |

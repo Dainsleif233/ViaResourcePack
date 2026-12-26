@@ -69,7 +69,7 @@ uniform sampler2D Sampler2;
 
 ## 6. 迁移规则（已实现）
 
-实现在 `Shader100Upgrades`（`src/main/java/top/syshub/viarp/convert/modern/Shader100Upgrades.java`）。
+实现在 `Shader100Upgrades`（`core/src/main/java/top/syshub/viarp/convert/modern/Shader100Upgrades.java`）。
 
 1. **文本着色器**（仅 `assets/minecraft/shaders/core/text.vsh`、`text.fsh`）：按 §3 的四个精确模式替换；单独宏条件保留并告警。
 2. **粒子着色器**（仅 `assets/minecraft/shaders/core/particle.vsh`）：若 `uniform sampler2D Sampler2;` 未被 `#ifndef OIT_ALPHA_ONLY` 包裹，则包裹；若 `vertexColor = Color * sample_lightmap(Sampler2, UV2);` 未被 guard，则替换为带 `#else vertexColor = Color;` 的形式。已含 guard 的文件不动。
@@ -85,7 +85,7 @@ uniform sampler2D Sampler2;
 
 ## 8. 测试清单（已覆盖）
 
-以下用例位于 `src/test/java/top/syshub/viarp/convert/ModernFormat100MinorUpgradeTest.java` 并已通过：
+以下用例位于 `core/src/test/java/top/syshub/viarp/convert/ModernFormat100MinorUpgradeTest.java` 并已通过：
 
 - `rewritesLegacyTextConditions`：四个精确模式逐一断言。
 - `keepsSingleMacroConditionsWithWarning`：`#ifdef IS_GUI` 原样保留并告警。

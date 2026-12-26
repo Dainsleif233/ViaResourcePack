@@ -160,4 +160,4 @@ gl_FragDepth = gl_FragCoord.z;
 
 ## 7. 实现
 
-[Shader94Upgrades.java](../../../src/main/java/top/syshub/viarp/convert/modern/Shader94Upgrades.java) 挂在 94.0 分支：`DynamicTransforms`/`Globals` 按新顺序重排（include 与内联块同一套成员解析，保留注释、缩进与行尾）、`ChunkSection` 改成两个成员、terrain 补 `terrainglobals` 并把 chunksection include 包进 `#ifndef MULTIDRAW_TERRAIN`（同时补实例属性与 `ChunkVisibility` 传递）、OIT 两个 include 插入显式深度守卫。已是新形式静默跳过；成员集合或正文结构不认识时告警保留（红线 15）。测试见 [ModernFormat94UpgradeTest.java](../../../src/test/java/top/syshub/viarp/convert/ModernFormat94UpgradeTest.java)。
+[Shader94Upgrades.java](../../../core/src/main/java/top/syshub/viarp/convert/modern/Shader94Upgrades.java) 挂在 94.0 分支：`DynamicTransforms`/`Globals` 按新顺序重排（include 与内联块同一套成员解析，保留注释、缩进与行尾）、`ChunkSection` 改成两个成员、terrain 补 `terrainglobals` 并把 chunksection include 包进 `#ifndef MULTIDRAW_TERRAIN`（同时补实例属性与 `ChunkVisibility` 传递）、OIT 两个 include 插入显式深度守卫。已是新形式静默跳过；成员集合或正文结构不认识时告警保留（红线 15）。测试见 [ModernFormat94UpgradeTest.java](../../../core/src/test/java/top/syshub/viarp/convert/ModernFormat94UpgradeTest.java)。

@@ -110,9 +110,9 @@
 
 代码位置：
 
-- `src/main/java/top/syshub/viarp/convert/modern/ModernPackUpgrades.java:215`：`major == 104 && minor == 0` 分支调用 `Lang104Upgrades` 与 `Shader104Upgrades`。
-- `src/main/java/top/syshub/viarp/convert/PackFormatHistory.java:22`：`FORMATS` 已登记 `104`，节点可被路由（运行时上限另由 `LAST_CLIENT_TARGET` 决定）。
-- `src/test/java/top/syshub/viarp/convert/ModernFormat104UpgradeTest.java`：10 例覆盖着色器与语言键。
+- `core/src/main/java/top/syshub/viarp/convert/modern/ModernPackUpgrades.java:215`：`major == 104 && minor == 0` 分支调用 `Lang104Upgrades` 与 `Shader104Upgrades`。
+- `core/src/main/java/top/syshub/viarp/convert/PackFormatHistory.java:22`：`FORMATS` 已登记 `104`，节点可被路由（运行时上限另由 `LAST_CLIENT_TARGET` 决定）。
+- `core/src/test/java/top/syshub/viarp/convert/ModernFormat104UpgradeTest.java`：10 例覆盖着色器与语言键。
 
 ### 4.1 结论
 
@@ -122,7 +122,7 @@
 
 ### 5.1 `Shader104Upgrades`
 
-`src/main/java/top/syshub/viarp/convert/modern/Shader104Upgrades.java:45`，只处理精确路径的 `assets/minecraft/shaders/core/terrain.vsh` 与 `terrain.fsh`（原版按精确路径加载，大小写不同不迁移）。
+`core/src/main/java/top/syshub/viarp/convert/modern/Shader104Upgrades.java:45`，只处理精确路径的 `assets/minecraft/shaders/core/terrain.vsh` 与 `terrain.fsh`（原版按精确路径加载，大小写不同不迁移）。
 
 - **vsh**：按行匹配 103.0 的三行（`packedData1` 声明、旧 `bakedQuadIndex` 位切片、`lightCoord23` 的 `texelFetch`）。全部命中才从后往前改写：光照坐标改 `packedData2.r`、索引改 `int(packedData2.y)`、声明后插入 `packedData2` 并保留一个空行。已出现 `packedData2` 的文件静默跳过；仍残留旧解码行或只命中一部分时告警保留。
 - **fsh**：云雾的两行 sampler 声明（必须相邻）与 `sampleBackgroundColor` 的四行采样体（含 `return mix(...)`，必须连续）都命中时，才在声明前与采样体前插入 `#ifdef CLOUDS_IN_FOG`，并在采样 `return` 后补 `#else` / `return skyColor;` / `#endif`。已同时含 `CLOUDS_IN_FOG` 与 `return skyColor;` 视为已适配；提到宏但结构不完整时告警保留。
@@ -130,7 +130,7 @@
 
 ### 5.2 `Lang104Upgrades`
 
-`src/main/java/top/syshub/viarp/convert/modern/Lang104Upgrades.java:26`：扫描 `assets/minecraft/lang/*.json`，删除以 `menu.custom_options` 或 `menu.custom_screen_info` 开头的键（与客户端一致的 `startsWith` 语义），按文件汇总告警说明：这些键只接受原版包的值，资源包覆写会被客户端拒绝，删除是为了不留下永不生效的条目。没有命中时静默且不改写文件；其他命名空间不处理（红线 13）；JSON 无法安全解析时保留原文件（`UpgradeWorkspace.readObject` 已告警）。
+`core/src/main/java/top/syshub/viarp/convert/modern/Lang104Upgrades.java:26`：扫描 `assets/minecraft/lang/*.json`，删除以 `menu.custom_options` 或 `menu.custom_screen_info` 开头的键（与客户端一致的 `startsWith` 语义），按文件汇总告警说明：这些键只接受原版包的值，资源包覆写会被客户端拒绝，删除是为了不留下永不生效的条目。没有命中时静默且不改写文件；其他命名空间不处理（红线 13）；JSON 无法安全解析时保留原文件（`UpgradeWorkspace.readObject` 已告警）。
 
 ### 5.3 分派与测试
 

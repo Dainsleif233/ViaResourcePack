@@ -1,6 +1,6 @@
 # Format 22 → 24：FreeType 字体迁移与 `scute → turtle_scute` 资产对比
 
-本文档记录 [`refer/diff/22-24.patch`](../../../refer/diff/22-24.patch) 中与资源包直接相关的两项实质变化：客户端字体栈从 `STB` 迁移至 `FreeType`（6 个客户端类 + `com.mojang.blaze3d.font` 配对验证），以及跨包配对的 `scute → turtle_scute` 物品改名与语言键取证，并对照剖析 [`IntermediatePackUpgrades`](../../../src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java#L70-L74) 的 `case 24` 实现现状。
+本文档记录 [`refer/diff/22-24.patch`](../../../refer/diff/22-24.patch) 中与资源包直接相关的两项实质变化：客户端字体栈从 `STB` 迁移至 `FreeType`（6 个客户端类 + `com.mojang.blaze3d.font` 配对验证），以及跨包配对的 `scute → turtle_scute` 物品改名与语言键取证，并对照剖析 [`IntermediatePackUpgrades`](../../../core/src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java#L70-L74) 的 `case 24` 实现现状。
 
 ---
 
@@ -56,11 +56,11 @@
 ### 2.2 `ViaResourcePack` `case 24` 实现对比与缺口
 
 1. **已完备部分（资产文件与模型引用）**：
-   - `case 24` 调用 `renameVanillaResource(workspace, 24, "scute", "turtle_scute", false)`（[`IntermediatePackUpgrades.java#L70-L74`](../../../src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java#L70-L74) 与 [`L151-L214`](../../../src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java#L151-L214)）：
+   - `case 24` 调用 `renameVanillaResource(workspace, 24, "scute", "turtle_scute", false)`（[`IntermediatePackUpgrades.java#L70-L74`](../../../core/src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java#L70-L74) 与 [`L151-L214`](../../../core/src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java#L151-L214)）：
      - 迁移 `assets/minecraft/textures/item/scute.png`（含成对 `.mcmeta`）→ `turtle_scute.png[.mcmeta]`；
      - 迁移 `assets/minecraft/models/item/scute.json` → `turtle_scute.json`；
      - 全命名空间扫描 `models/*.json`（不含 `models/equipment/`）与 `blockstates/*.json`，改写 `parent`、`textures[*]`、`overrides[*].model`、`elements[*].faces.*.texture` 等字段中的 `item/scute` / `minecraft:item/scute` 引用；
-     - 双兼容包（目标 `turtle_scute.*` 已存在）时保护现代目标、成对删除旧文件并输出 warning，已由 [`IntermediateFormat24UpgradeTest`](../../../src/test/java/top/syshub/viarp/convert/IntermediateFormat24UpgradeTest.java) 的 2 个用例锁定。
+     - 双兼容包（目标 `turtle_scute.*` 已存在）时保护现代目标、成对删除旧文件并输出 warning，已由 [`IntermediateFormat24UpgradeTest`](../../../core/src/test/java/top/syshub/viarp/convert/IntermediateFormat24UpgradeTest.java) 的 2 个用例锁定。
 2. **缺失部分（C 类静默失效）**：
    - **未迁移语言键 `item.minecraft.scute` → `item.minecraft.turtle_scute`**：对比相邻的 `case 22`（`renameVanillaResource(workspace, 22, "grass", "short_grass", true); migrateShortGrassLanguageKey22(workspace);`），`case 24` 漏掉了对应的语言键迁移；
    - **影响**：格式 `<= 22` 的资源包若在 `lang/*.json` 中自定义了 `"item.minecraft.scute"`（如自定义汉化、材质包专属命名），升到 `24+` 后游戏读取 `item.minecraft.turtle_scute`，作者翻译将静默失效并回退原版默认值；

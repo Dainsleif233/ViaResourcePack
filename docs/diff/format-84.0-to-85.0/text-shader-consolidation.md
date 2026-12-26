@@ -55,9 +55,9 @@ text_background.vsh / .fsh：
 
 ## 5. 项目现状
 
-- src/main/java/top/syshub/viarp/convert/modern/ShaderBoundaryDiagnostics.java:52-73 的 removeDeadCoreStages：85 节点对 OLD_TEXT 六个名字逐个删 .vsh/.fsh（存在才删），每个文件一条告警「vanilla replaced the text shader variants with core/text (IS_GUI / IS_SEE_THROUGH / IS_GRAYSCALE); removed unreachable legacy stage so the vanilla program applies」。
+- core/src/main/java/top/syshub/viarp/convert/modern/ShaderBoundaryDiagnostics.java:52-73 的 removeDeadCoreStages：85 节点对 OLD_TEXT 六个名字逐个删 .vsh/.fsh（存在才删），每个文件一条告警「vanilla replaced the text shader variants with core/text (IS_GUI / IS_SEE_THROUGH / IS_GRAYSCALE); removed unreachable legacy stage so the vanilla program applies」。
 - 路径是精确的 assets/minecraft/shaders/core/<名字><后缀>；自定义命名空间不动。
-- 调用点：src/main/java/top/syshub/viarp/convert/modern/ModernPackUpgrades.java:131-132（minor == 0 且 major == 85/93/96）。
+- 调用点：core/src/main/java/top/syshub/viarp/convert/modern/ModernPackUpgrades.java:131-132（minor == 0 且 major == 85/93/96）。
 
 ## 6. .json 与惰性文件
 
@@ -67,7 +67,7 @@ text_background.vsh / .fsh：
 
 ## 7. 测试（已实现）
 
-src/test/java/top/syshub/viarp/convert/ModernFormat85UpgradeTest.java：
+core/src/test/java/top/syshub/viarp/convert/ModernFormat85UpgradeTest.java：
 
 - deletesLegacyTextVariantsInVanillaNamespace：minecraft 命名空间下六个变体的 .vsh/.fsh 全部删除并告警。
 - keepsCustomNamespaceTextStages：assets/mypack/shaders/core/rendertype_text.vsh 原样保留、不告警。

@@ -81,7 +81,7 @@
 - `holder_type`：`property` 的 `minecraft:holder_type`（含裸名）改为 `minecraft:context_entity_type`，`cases` 内容不动。
 - `time`：`natural_only=false` → 补 `source: daytime`（精确等价）；缺省或 `true` → 把该 `range_dispatch` 节点复制两份并包一层 `select/context_dimension`（overworld → `daytime`，fallback → `random`），与原版 `clock.json` 同构；已有 `source` 时只删掉被忽略的 `natural_only`。
 - `local_time`：用 `SimpleDateFormat`（与游戏同一实现）试格式化一次，失败则逐文件告警，文件保持原样（pattern 无法自动修复）。
-- 测试：[IntermediateFormat46UpgradeTest](../../../src/test/java/top/syshub/viarp/convert/IntermediateFormat46UpgradeTest.java)（10 用例：改名含裸名、`natural_only=false`、默认包装、已有 `source`、非法/合法 pattern、自定义命名空间、嵌套节点、普通模型不动）。
+- 测试：[IntermediateFormat46UpgradeTest](../../../core/src/test/java/top/syshub/viarp/convert/IntermediateFormat46UpgradeTest.java)（10 用例：改名含裸名、`natural_only=false`、默认包装、已有 `source`、非法/合法 pattern、自定义命名空间、嵌套节点、普通模型不动）。
 
 ## 5. 观察项
 

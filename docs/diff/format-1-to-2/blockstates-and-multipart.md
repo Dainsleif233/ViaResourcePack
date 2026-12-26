@@ -111,7 +111,7 @@ for (ModelBlockDefinition modelBlockDefinition2 : list) {
 
 ## 五、 ViaResourcePack `case 2` 的工程实现
 
-针对上述方块状态变动，模组在 [ClassicFireBlockUpgrade.java](../../../src/main/java/top/syshub/viarp/convert/classic/ClassicFireBlockUpgrade.java) 中实现了全自动的方块状态清洗：
+针对上述方块状态变动，模组在 [ClassicFireBlockUpgrade.java](../../../core/src/main/java/top/syshub/viarp/convert/classic/ClassicFireBlockUpgrade.java) 中实现了全自动的方块状态清洗：
 ```java
 // 自动清洗旧版 fire.json 的变体键
 for (String key : variants.keySet()) {

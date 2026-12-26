@@ -23,7 +23,7 @@
 | **语言翻译键（Language Key）**| `block.minecraft.grass_path` | `block.minecraft.dirt_path` | 若不迁移，游戏内鼠标指向方块时显示未翻译的原始翻译键 |
 
 ### 3. ViaResourcePack 迁移实现
-在 [ClassicPackUpgrades.java](file:///D:/Code/jsucraft/Mods/ViaResourcePack/src/main/java/top/syshub/viarp/convert/classic/ClassicPackUpgrades.java) 中通过 `renameDirtPath` 执行完整迁移：
+在 [ClassicPackUpgrades.java](file:///D:/Code/jsucraft/Mods/ViaResourcePack/core/src/main/java/top/syshub/viarp/convert/classic/ClassicPackUpgrades.java) 中通过 `renameDirtPath` 执行完整迁移：
 - 移动贴图并重命名（`PATH_TEXTURES` 映射表）；
 - 移动模型 JSON 并递归替换其中的引用；
 - 移动方块状态 JSON（`grass_path.json` $ightarrow$ `dirt_path.json`）；

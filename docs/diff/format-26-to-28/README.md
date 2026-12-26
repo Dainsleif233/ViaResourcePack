@@ -9,7 +9,7 @@
 2. **物品模型属性全面 DataComponents 化（零资源包文件格式变化）**：[`ItemProperties`](../../../refer/diff/26-28.patch#L7677-L7809) 中 `custom_model_data` / `trim_type`（`ItemModelGenerators.TRIM_TYPE_PREDICATE_ID`） / `compass`（`angle`） / `crossbow`（`firework`） / `light`（`level`）五项判定全部从 ItemStack NBT 改读 `DataComponents`（`CUSTOM_MODEL_DATA` / `TRIM` / `LODESTONE_TARGET` / `CHARGED_PROJECTILES` / `BLOCK_STATE`）——**资源包模型 overrides/predicates 键名与数值语义不变**，变化位于存档/物品栈内部编码，旧包 `assets/*/models/**` 无需修改。
 3. **实体模型、染色组件化与渲染层（零既有资产路径破坏）**：`ItemColors` / `BlockColors` 改读数据组件并统一 `FastColor.ARGB32` 打包（颜色计算逐值等价）；`ItemRenderer` / `ModelBlockRenderer` 的 `putBulkData` 传递 alpha 通道；`FireworkParticles`、`BannerRenderer`、`DecoratedPotRenderer`、`CustomHeadLayer`、`HorseArmorLayer`、`HumanoidArmorLayer`、`Hotbar`、`BookEditScreen` / `BookViewScreen` 等全部迁往组件 API；`WolfArmorLayer`（染色 overlay + `wolf_armor_crackiness_{low,medium,high}.png`）与 `BoggedModel`（`MUSHROOMS` 部件）属 1.20.5 新增实体内容，遵从红线 12 不补齐。详见 [data-components-entities-and-loading.md](data-components-entities-and-loading.md)。
 4. **`WorldOpenFlows` 与 `PackSelectionScreen` 重构（拦截点契约不变）**：`WorldOpenFlows` 将 `checkForBackupAndLoad` 拆分为 `openWorld*` 流程并增加低磁盘检查，但 [`loadBundledResourcePack`](../../../refer/diff/26-28.patch#L5955-L5965)（地图包加载）逻辑未变；`PackSelectionScreen` 迁往 `HeaderAndFooterLayout` 且 `PackSelectionModel` 未改动——本模组本地包/服务器包/重载确认三个注入点不受影响。
-5. **迁移实现对比**：格式节点 `26`、`28` 已按序收录进 [`PackFormatHistory.FORMATS`](../../../src/main/java/top/syshub/viarp/convert/PackFormatHistory.java#L19-L20)（`... 25 26 28 29 ...`），[`IntermediatePackUpgrades`](../../../src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java#L78-L85) 无 `case 26` / `case 28`。经本 patch 全量核对，26 → 28 **不存在可机械安全迁移的资源包定义变更**，保持 pass-through 即完整实现。
+5. **迁移实现对比**：格式节点 `26`、`28` 已按序收录进 [`PackFormatHistory.FORMATS`](../../../core/src/main/java/top/syshub/viarp/convert/PackFormatHistory.java#L19-L20)（`... 25 26 28 29 ...`），[`IntermediatePackUpgrades`](../../../core/src/main/java/top/syshub/viarp/convert/intermediate/IntermediatePackUpgrades.java#L78-L85) 无 `case 26` / `case 28`。经本 patch 全量核对，26 → 28 **不存在可机械安全迁移的资源包定义变更**，保持 pass-through 即完整实现。
 
 ---
 
@@ -84,8 +84,8 @@
 
 | 差异项 | 格式 26 (`24w07a`) | 格式 28 (`24w09a`) | ViaResourcePack 当前实现 | 评估 |
 | :--- | :--- | :--- | :--- | :--- |
-| **格式路由节点** | 节点 `26` | 节点 `28`（`27` 未发行） | [`PackFormatHistory.FORMATS`](../../../src/main/java/top/syshub/viarp/convert/PackFormatHistory.java#L19-L20) 已收录 `26`、`28`；无 `case 26` / `case 28` | **已覆盖（pass-through）**：经全量核对无可机械执行规则，保持直通即完整 |
-| **`options_background.png` / `light_dirt_background.png`** | `16×16` 不透明贴图，多屏消费 | 消费者清零（死文件） | 无处理（[`texture-paths.tsv:290`](../../../src/main/resources/viarp/migrations/legacy/texture-paths.tsv#L290) 仅属格式 1→3 的路径迁移） | **不迁移（判定留痕）**：死文件不报错；强制映射到半透明新叠层属伪造内容（§2.1） |
+| **格式路由节点** | 节点 `26` | 节点 `28`（`27` 未发行） | [`PackFormatHistory.FORMATS`](../../../core/src/main/java/top/syshub/viarp/convert/PackFormatHistory.java#L19-L20) 已收录 `26`、`28`；无 `case 26` / `case 28` | **已覆盖（pass-through）**：经全量核对无可机械执行规则，保持直通即完整 |
+| **`options_background.png` / `light_dirt_background.png`** | `16×16` 不透明贴图，多屏消费 | 消费者清零（死文件） | 无处理（[`texture-paths.tsv:290`](../../../core/src/main/resources/viarp/migrations/legacy/texture-paths.tsv#L290) 仅属格式 1→3 的路径迁移） | **不迁移（判定留痕）**：死文件不报错；强制映射到半透明新叠层属伪造内容（§2.1） |
 | **`menu_background.png` / `menu_list_background.png` / `widget/scroller_background`** | 不存在 | 新增 `rgba(0,0,0,64)` / `rgba(0,0,0,112)` 叠层与 `6×32` 滚动条底槽 | 无处理 | **完整（遵从红线 12）**：新版本新增内容，交由原版默认资源兜底 |
 | **`header_separator` / `footer_separator` / `widget/tab*`** | `32×2`（`alpha=255`）/ `130×24` | 路径不变，改为半透明像素并配合 `enableBlend` | 无处理 | **完整（无需迁移）**：旧包覆写继续生效 |
 | **`shaders/post/blur.json`** | 仅 `EFFECTS`（视频菜单循环） | 新增 `GameRenderer.blurEffect` 菜单模糊实例 | 无处理 | **完整（无需迁移）**：路径与 JSON 解析不变（`box_blur` 改名在格式 29） |

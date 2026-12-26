@@ -1,6 +1,6 @@
 # 旧 atlas 共享裁切规则：扩展证据
 
-基线 `359960c`。本报告只扩展 ViaResourcePack 2.0 的**输入侧** `LegacyAtlas → LegacyTiles`，不新增旧客户端适配器，也不变更格式 1 后面通往 26.4-s10 的节点。结果在 [atlas-shared.tsv](../../src/main/resources/viarp/migrations/legacy/atlas-shared.tsv)：**135 行（terrain 65、items 70）**，原 19 格不变，新增 terrain 54、items 62。表使用零基左上角坐标，`i = x + 16*y`，末列是 **区分大小写的 1.5.2 stem**，不是格式 1 或现代名。
+基线 `359960c`。本报告只扩展 ViaResourcePack 2.0 的**输入侧** `LegacyAtlas → LegacyTiles`，不新增旧客户端适配器，也不变更格式 1 后面通往 26.4-s10 的节点。结果在 [atlas-shared.tsv](../../core/src/main/resources/viarp/migrations/legacy/atlas-shared.tsv)：**135 行（terrain 65、items 70）**，原 19 格不变，新增 terrain 54、items 62。表使用零基左上角坐标，`i = x + 16*y`，末列是 **区分大小写的 1.5.2 stem**，不是格式 1 或现代名。
 
 ## 取证与筛选
 
@@ -20,7 +20,7 @@
 
 1. 各源图集（`terrain.png`、`gui/items.png`）都是 256×256；逐版裁成 256 个 16×16 格。用从上到下、从左到右的每像素 RGBA 8 位原始字节计数；透明像素的 RGB **不作归零**。候选必须不全透明，而且六版**同域、同坐标、同字节、各自图集中唯一**。
 2. 只在 1.5.2 同域的所有直接子级 16×16 PNG 中找唯一的 RGBA 精确对端（`textures/blocks/` 或 `textures/items/`）。由此复现旧报告的 **65 terrain + 70 items**。这一步不认定运行时使用或名称语义。
-3. 用同一 RGBA 在 13w24a 和 1.6.1 的命名空间同域中均找唯一对端，并要求两版名字一致，且由现有 [texture-paths.tsv](../../src/main/resources/viarp/migrations/legacy/texture-paths.tsv) 的原始大小写路径精确映射（或 `=`）；匹配端没有同 stem 的动画 TXT 或 PNG.mcmeta。多目标、禁用与无对应均不添加共享裁切。
+3. 用同一 RGBA 在 13w24a 和 1.6.1 的命名空间同域中均找唯一对端，并要求两版名字一致，且由现有 [texture-paths.tsv](../../core/src/main/resources/viarp/migrations/legacy/texture-paths.tsv) 的原始大小写路径精确映射（或 `=`）；匹配端没有同 stem 的动画 TXT 或 PNG.mcmeta。多目标、禁用与无对应均不添加共享裁切。
 4. RGBA 和路径对端独立之外，用原版注册或分面判定易混淆的名字、状态和占位。**69 个入选物品**的六份图集客户端注册均用同一内部物品 ID 选择同一索引；1.4.7 注册名精确等于 1.5.2 散图 stem。解析器按 `<clinit>()V` 的构造和图标 setter 切分；Alpha 用直接索引，后续样本可用坐标 setter。注册类（按版本顺序）为 `dx` / `gm` / `sv` / `acy` / `yr` / `up`。这是对具体注册调用的观察，不是凭纹理名假定物品存在。terrain 对端的变体/分面边界见下节。
 
 | 集合 | terrain | items |

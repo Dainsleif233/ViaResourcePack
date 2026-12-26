@@ -98,7 +98,7 @@ sy' ≈ 2*sy + A*S/(A-D) - 10
 
 还有非度量的限制：旧 STB 不先要求 FreeType 报告字体类型；新端必须通过面索引 0、`TrueType` 格式和 Unicode charmap 检查。旧 `getSupportedGlyphs` 报 `[0,65535)` 扣除 skip，新遍历实际 Unicode charmap 再扣 skip；两端实际单字形查询都排除 index 0（`b0080f518:client/com/mojang/blaze3d/font/TrueTypeGlyphProvider.java:69–96,116–119`；`07a9fef3a` 同路径 `69–90,111–126`）。引用、包叠加以及 overlay 可能让实际使用的字体不在这一个包内；即使内部存在同名文件也不等于它最终生效。
 
-**项目决策：** 只有向上路径经过格式 24 才需要考虑诊断（[PackFormatHistory.java:34–41](<../../src/main/java/top/syshub/viarp/convert/PackFormatHistory.java#L34-L41>) 含相邻 `22 24`）。对存在的 `ttf` provider 报明字体 JSON、provider 序号、原 `file/size/oversample/shift` 与风险；引用资源是否可离线解析另列未知，不把 warning 描述成证实显示变化。保留 JSON、二进制、skip 与 provider 顺序，不触碰其他 provider，不引入 native 或 Minecraft 依赖。非 TTF 或未跨边界不做此项诊断。
+**项目决策：** 只有向上路径经过格式 24 才需要考虑诊断（[PackFormatHistory.java:34–41](<../../core/src/main/java/top/syshub/viarp/convert/PackFormatHistory.java#L34-L41>) 含相邻 `22 24`）。对存在的 `ttf` provider 报明字体 JSON、provider 序号、原 `file/size/oversample/shift` 与风险；引用资源是否可离线解析另列未知，不把 warning 描述成证实显示变化。保留 JSON、二进制、skip 与 provider 顺序，不触碰其他 provider，不引入 native 或 Minecraft 依赖。非 TTF 或未跨边界不做此项诊断。
 
 ## 复验
 

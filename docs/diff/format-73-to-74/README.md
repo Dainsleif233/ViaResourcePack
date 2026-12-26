@@ -110,7 +110,7 @@
 
 ### 4.1 结论
 
-`src/main/java/top/syshub/viarp/convert/PackFormatHistory.java` 的 `FORMATS` 已含 74；`src/main/java/top/syshub/viarp/convert/modern/ModernPackUpgrades.java` 的 74 分支调用 `BlockModelAtlasUpgrade`，其余项 pass-through。按红线 12（只迁移既有内容的定义变更）、红线 13（增不处理、无法改就删）与红线 14（只考虑当前节点），74.0 没有必须改写的旧资源：Schema 只放宽、没有路径删除、没有可映射的改名；§4.2 的 P1 只服务于本来就在 73.0 及更早版本渲染错误的模型（item 图集精灵在方块渲染里 UV 错位），不属于「能正常运行」的等价迁移。**当前实现对 74.0 是完整的。**
+`core/src/main/java/top/syshub/viarp/convert/PackFormatHistory.java` 的 `FORMATS` 已含 74；`core/src/main/java/top/syshub/viarp/convert/modern/ModernPackUpgrades.java` 的 74 分支调用 `BlockModelAtlasUpgrade`，其余项 pass-through。按红线 12（只迁移既有内容的定义变更）、红线 13（增不处理、无法改就删）与红线 14（只考虑当前节点），74.0 没有必须改写的旧资源：Schema 只放宽、没有路径删除、没有可映射的改名；§4.2 的 P1 只服务于本来就在 73.0 及更早版本渲染错误的模型（item 图集精灵在方块渲染里 UV 错位），不属于「能正常运行」的等价迁移。**当前实现对 74.0 是完整的。**
 
 ### 4.2 完善方案（可选，不改变 pass-through 结论）
 
