@@ -28,6 +28,35 @@ class ConversionServiceOutputTest {
     Path temp;
 
     @Test
+    void directoryCopyKeepsTheContentCacheKeyAndInvalidatesItOnEdit() throws Exception {
+        Path game = temp.resolve("game");
+        Path packs = game.resolve("resourcepacks");
+        Path source = packs.resolve("old");
+        Files.createDirectories(source);
+        Files.writeString(source.resolve("pack.mcmeta"),
+                "{\"pack\":{\"pack_format\":33,\"description\":\"old pack\"}}");
+        Path asset = source.resolve("assets/example/custom.txt");
+        Files.createDirectories(asset.getParent());
+        Files.writeString(asset, "first");
+        Files.writeString(game.resolve("options.txt"), "resourcePacks:[\"file/old\"]\n", StandardCharsets.UTF_8);
+
+        ViaRpPaths paths = paths(game, packs, game.resolve("config/viaresourcepack"));
+        ViaRpConfig config = loadConfig(paths.root().resolve("config.json"));
+        ConversionService service = new ConversionService(paths, config,
+                new ConversionCache(paths.cacheDir()), new PackSelection(paths.optionsFile()), "test");
+
+        Path first = service.resolveLocal(source);
+        assertThat(first).isNotEqualTo(source);
+        assertThat(Files.readString(first.resolve("assets/example/custom.txt"))).isEqualTo("first");
+        assertThat(service.resolveLocal(source)).isEqualTo(first);
+
+        Files.writeString(asset, "other");
+        Path second = service.resolveLocal(source);
+        assertThat(second).isNotEqualTo(source).isNotEqualTo(first);
+        assertThat(Files.readString(second.resolve("assets/example/custom.txt"))).isEqualTo("other");
+    }
+
+    @Test
     void localZipOutputsADirectoryWhileServerZipStaysAZip() throws Exception {
         Path game = temp.resolve("game");
         Path packs = game.resolve("resourcepacks");

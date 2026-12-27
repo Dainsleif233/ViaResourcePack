@@ -83,6 +83,39 @@ class ModernFormat86UpgradeTest {
         assertThat(temp.resolve(MODELS + "block/bed.json")).exists();
     }
 
+    @Test
+    void doesNotCountCandidateSelfReference() throws IOException {
+        writeModernMcmeta(85, 0);
+        writeText(MODELS + "item/red_bed.json", "{\"parent\":\"minecraft:item/red_bed\"}");
+        upgrade(86, 0);
+        assertThat(temp.resolve(MODELS + "item/red_bed.json")).doesNotExist();
+    }
+
+    @Test
+    void doesNotCountAnUnreadableCandidateAsItsOwnConsumer() throws IOException {
+        writeModernMcmeta(85, 0);
+        Path first = temp.resolve(MODELS + "item/white_bed.json");
+        Files.createDirectories(first.getParent());
+        Files.write(first, new byte[] {(byte) 0xc3, (byte) 0x28});
+        writeText(MODELS + "item/red_bed.json", "{}");
+
+        upgrade(86, 0);
+
+        assertThat(first).doesNotExist();
+        assertThat(temp.resolve(MODELS + "item/red_bed.json")).doesNotExist();
+    }
+
+    @Test
+    void keepsModelsWhenReferenceScanHitsInvalidUtf8() throws IOException {
+        writeModernMcmeta(85, 0);
+        writeText(MODELS + "block/bed.json", "{\"textures\":{\"particle\":\"minecraft:block/oak_planks\"}}");
+        Path invalid = temp.resolve(BLOCKSTATES + "custom.json");
+        Files.createDirectories(invalid.getParent());
+        Files.write(invalid, new byte[] {(byte) 0xc3, (byte) 0x28});
+        upgrade(86, 0);
+        assertThat(temp.resolve(MODELS + "block/bed.json")).exists();
+    }
+
     private void writeModernMcmeta(int major, int minor) throws IOException {
         writeText("pack.mcmeta", "{\"pack\":{\"pack_format\":" + major + ",\"min_format\":[" + major + "," + minor
                 + "],\"max_format\":[" + major + "," + minor + "],\"description\":\"test\"}}");

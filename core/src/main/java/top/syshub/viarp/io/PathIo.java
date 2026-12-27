@@ -1,5 +1,8 @@
 package top.syshub.viarp.io;
 
+import static java.nio.file.StandardOpenOption.CREATE_NEW;
+import static java.nio.file.StandardOpenOption.WRITE;
+
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -16,6 +19,8 @@ import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
 
 /** 文件操作小工具。全部只用 Java 7 NIO，以便编译成 Java 8 字节码。 */
 public final class PathIo {
@@ -78,16 +83,39 @@ public final class PathIo {
 
     /** 把 [from] 目录树复制到 [to]。 */
     public static void copyDirectory(final Path from, final Path to) throws IOException {
+        copyDirectory(from, to, null);
+    }
+
+    /** 复制目录，并按 {@link #sha1(Path)} 的口径计算写入副本的内容摘要，不回读副本。 */
+    public static String copyDirectoryAndSha1(Path from, Path to) throws IOException {
+        Map<String, byte[]> entries = new TreeMap<String, byte[]>();
+        copyDirectory(from, to, entries);
+        MessageDigest digest = newSha1();
+        for (Map.Entry<String, byte[]> entry : entries.entrySet()) {
+            updateDirectoryEntry(digest, entry.getKey(), entry.getValue());
+        }
+        return hex(digest.digest());
+    }
+
+    private static void copyDirectory(final Path from, final Path to, final Map<String, byte[]> entries)
+            throws IOException {
         if (!Files.isDirectory(from, LinkOption.NOFOLLOW_LINKS)
                 || to.toAbsolutePath().normalize().startsWith(from.toAbsolutePath().normalize())) {
             throw new IOException("Invalid pack directory copy: " + from + " -> " + to);
         }
         Files.createDirectory(to);
         Files.walkFileTree(from, new SimpleFileVisitor<Path>() {
+            private final MessageDigest perFile = entries == null ? null : newSha1();
+            private final byte[] buffer = entries == null ? null : new byte[65536];
+
             @Override
             public FileVisitResult preVisitDirectory(Path dir, BasicFileAttributes attrs) throws IOException {
                 if (!dir.equals(from)) {
-                    Files.createDirectory(to.resolve(relativeName(from, dir)));
+                    String name = relativeName(from, dir);
+                    Files.createDirectory(to.resolve(name));
+                    if (entries != null) {
+                        entries.put(name + "/", null);
+                    }
                 }
                 return FileVisitResult.CONTINUE;
             }
@@ -95,10 +123,23 @@ public final class PathIo {
             @Override
             public FileVisitResult visitFile(Path file, BasicFileAttributes attrs) throws IOException {
                 requireRegularFile(file, attrs);
-                Path target = to.resolve(relativeName(from, file));
-                Files.copy(file, target, LinkOption.NOFOLLOW_LINKS);
-                requireRegularFile(target, Files.readAttributes(target, BasicFileAttributes.class,
-                        LinkOption.NOFOLLOW_LINKS));
+                String name = relativeName(from, file);
+                Path target = to.resolve(name);
+                if (entries == null) {
+                    Files.copy(file, target, LinkOption.NOFOLLOW_LINKS);
+                    requireRegularFile(target, Files.readAttributes(target, BasicFileAttributes.class,
+                            LinkOption.NOFOLLOW_LINKS));
+                } else {
+                    try (InputStream input = Files.newInputStream(file, LinkOption.NOFOLLOW_LINKS);
+                         OutputStream output = Files.newOutputStream(target, CREATE_NEW, WRITE)) {
+                        int count;
+                        while ((count = input.read(buffer)) != -1) {
+                            output.write(buffer, 0, count);
+                            perFile.update(buffer, 0, count);
+                        }
+                    }
+                    entries.put(name, perFile.digest());
+                }
                 return FileVisitResult.CONTINUE;
             }
         });
@@ -140,11 +181,12 @@ public final class PathIo {
     /** 文件用原始字节 SHA-1；目录用排序后的类型、路径与定长内容摘要。 */
     public static String sha1(final Path path) throws IOException {
         final MessageDigest digest = newSha1();
+        byte[] buffer = new byte[65536];
         BasicFileAttributes attributes = Files.readAttributes(path, BasicFileAttributes.class,
                 LinkOption.NOFOLLOW_LINKS);
         if (!attributes.isDirectory()) {
             requireRegularFile(path, attributes);
-            updateWithFile(digest, path);
+            updateWithFile(digest, path, buffer);
             return hex(digest.digest());
         }
         final List<String> entries = new ArrayList<String>();
@@ -167,16 +209,23 @@ public final class PathIo {
         Collections.sort(entries);
         MessageDigest perFile = newSha1();
         for (String entry : entries) {
-            boolean directory = entry.endsWith("/");
-            digest.update((byte) (directory ? 'D' : 'F'));
-            digest.update(entry.getBytes(UTF_8));
-            digest.update((byte) 0);
-            if (!directory) {
-                updateWithFile(perFile, path.resolve(entry));
-                digest.update(perFile.digest());
+            byte[] content = null;
+            if (!entry.endsWith("/")) {
+                updateWithFile(perFile, path.resolve(entry), buffer);
+                content = perFile.digest();
             }
+            updateDirectoryEntry(digest, entry, content);
         }
         return hex(digest.digest());
+    }
+
+    private static void updateDirectoryEntry(MessageDigest digest, String name, byte[] content) {
+        digest.update((byte) (content == null ? 'D' : 'F'));
+        digest.update(name.getBytes(UTF_8));
+        digest.update((byte) 0);
+        if (content != null) {
+            digest.update(content);
+        }
     }
 
     private static String relativeName(Path root, Path entry) throws IOException {
@@ -200,10 +249,9 @@ public final class PathIo {
         }
     }
 
-    private static void updateWithFile(MessageDigest digest, Path file) throws IOException {
+    private static void updateWithFile(MessageDigest digest, Path file, byte[] buffer) throws IOException {
         InputStream in = Files.newInputStream(file, LinkOption.NOFOLLOW_LINKS);
         try {
-            byte[] buffer = new byte[65536];
             int read;
             while ((read = in.read(buffer)) > 0) {
                 digest.update(buffer, 0, read);

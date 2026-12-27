@@ -499,11 +499,12 @@ public final class ConversionService {
         try {
             if (zip) {
                 ZipTool.extract(source, unpacked);
-            } else {
-                PathIo.copyDirectory(source, unpacked);
-                if (!sha1.equals(PathIo.sha1(unpacked))) {
-                    throw new IOException("Resource pack changed during the directory copy");
+                // 缓存按归档原始字节寻址，解压条目的 CRC 不能替代源 ZIP 校验。
+                if (!sha1.equals(PathIo.sha1(source))) {
+                    throw new IOException("Resource pack changed during ZIP extraction");
                 }
+            } else if (!sha1.equals(PathIo.copyDirectoryAndSha1(source, unpacked))) {
+                throw new IOException("Resource pack changed during the directory copy");
             }
             PackInput snapshot = PackInput.inspect(unpacked, false);
             if (!from.equals(snapshot.format()) || !snapshot.canUpgradeTo(target)) {
@@ -515,9 +516,6 @@ public final class ConversionService {
             List<String> warnings = ResourcePackUpgrader.upgrade(unpacked, snapshot, target, config.verbose());
             if (progress != null) {
                 progress.stage(ConversionBatch.Stage.SAVING);
-            }
-            if (zip && !sha1.equals(PathIo.sha1(source))) {
-                throw new IOException("Resource pack changed during ZIP extraction");
             }
             Path destination = cache.payloadPath(key, outputZip);
             if (outputZip) {

@@ -136,6 +136,10 @@ final class EntitySheetUpgrades {
         private final Set<String> originals;
         // 同时索引父目录拼写；不能向 Windows 下碰巧与规范拼写同名的目录输出。
         private final Map<String, String> spelling = new HashMap<String, String>();
+        private final Map<String, Integer> modelCandidateBits = new HashMap<String, Integer>();
+        private final Map<String, Integer> modelSourceMasks = new HashMap<String, Integer>();
+        private final Set<String> unreadableModelSources = new HashSet<String>();
+        private int[] modelReferenceCounts;
 
         Migration(UpgradeWorkspace workspace, String edge) throws IOException {
             this.workspace = workspace;
@@ -240,22 +244,9 @@ final class EntitySheetUpgrades {
             if (!originals.contains(path)) {
                 return;
             }
-            String reference = path.substring(MODELS.length(), path.length() - ".json".length());
-            for (String file : workspace.files()) {
-                if (file.equals(path) || !file.endsWith(".json")) {
-                    continue;
-                }
-                String text;
-                try {
-                    text = workspace.readText(file, "bed model cleanup");
-                } catch (IOException ex) {
-                    return;
-                }
-                if (text == null || text.contains(reference)) {
-                    return;
-                }
+            if (!hasModelConsumer(path, true, "bed model cleanup")) {
+                remove(path, "no remaining file references this model; 86.0 renders beds from block models");
             }
-            remove(path, "no remaining file references this model; 86.0 renders beds from block models");
         }
 
         private static boolean usesRemovedBedType(Object node) {
@@ -286,6 +277,7 @@ final class EntitySheetUpgrades {
 
         private void remove(String path, String reason) throws IOException {
             workspace.deleteFile(path);
+            removeModelSource(path);
             warn("removed " + path + "; " + reason);
         }
 
@@ -367,22 +359,9 @@ final class EntitySheetUpgrades {
             if (!originals.contains(path)) {
                 return;
             }
-            String reference = path.substring(MODELS.length(), path.length() - ".json".length());
-            for (String file : workspace.files()) {
-                if (file.equals(path) || !file.endsWith(".json")) {
-                    continue;
-                }
-                String text;
-                try {
-                    text = workspace.readText(file, "sign model cleanup");
-                } catch (IOException ex) {
-                    return;
-                }
-                if (text == null || text.contains(reference)) {
-                    return;
-                }
+            if (!hasModelConsumer(path, false, "sign model cleanup")) {
+                remove(path, "no remaining file references this model; 87.0 renders signs from block models");
             }
-            remove(path, "no remaining file references this model; 87.0 renders signs from block models");
         }
 
         /** 特殊类型已注销，客户端按未知类型解码失败；原版物品定义两版相同，恢复原版即可。 */
@@ -465,6 +444,81 @@ final class EntitySheetUpgrades {
                 for (Object value : (List<?>) node) {
                     collectModelReferences(value, out);
                 }
+            }
+        }
+
+        private boolean hasModelConsumer(String path, boolean beds, String context) throws IOException {
+            if (modelReferenceCounts == null) {
+                scanModelReferences(beds, context);
+            }
+            Integer bit = modelCandidateBits.get(path);
+            // 无法确认其他 JSON 的引用时保留候选；候选自身不算消费者。
+            int unknown = unreadableModelSources.size() - (unreadableModelSources.contains(path) ? 1 : 0);
+            return unknown > 0 || bit == null || modelReferenceCounts[bit.intValue()] > 0;
+        }
+
+        /** 只扫当前节点一次；不缓存原文，删除引用方时沿用原迁移顺序扣除命中。 */
+        private void scanModelReferences(boolean beds, String context) throws IOException {
+            List<String> candidates = new ArrayList<String>();
+            if (beds) {
+                for (String color : COLORS) {
+                    candidates.add(MODELS + "item/" + color + "_bed.json");
+                }
+                candidates.add(MODELS + "item/template_bed.json");
+                candidates.add(MODELS + "block/bed.json");
+            } else {
+                for (String wood : WOODS) {
+                    candidates.add(MODELS + "block/" + wood + "_sign.json");
+                    candidates.add(MODELS + "block/" + wood + "_hanging_sign.json");
+                }
+            }
+            modelReferenceCounts = new int[candidates.size()];
+            String[] references = new String[candidates.size()];
+            for (int i = 0; i < candidates.size(); i++) {
+                String candidate = candidates.get(i);
+                modelCandidateBits.put(candidate, Integer.valueOf(i));
+                references[i] = candidate.substring(MODELS.length(), candidate.length() - ".json".length());
+            }
+            for (String file : workspace.files()) {
+                if (!file.endsWith(".json")) {
+                    continue;
+                }
+                String text;
+                try {
+                    text = workspace.readText(file, context);
+                } catch (IOException ex) {
+                    unreadableModelSources.add(file);
+                    continue;
+                }
+                if (text == null) {
+                    unreadableModelSources.add(file);
+                    continue;
+                }
+                int mask = 0;
+                for (int i = 0; i < references.length; i++) {
+                    if (!file.equals(candidates.get(i)) && text.contains(references[i])) {
+                        mask |= 1 << i;
+                    }
+                }
+                if (mask != 0) {
+                    modelSourceMasks.put(file, Integer.valueOf(mask));
+                    addModelReferenceCounts(mask, 1);
+                }
+            }
+        }
+
+        private void removeModelSource(String file) {
+            unreadableModelSources.remove(file);
+            Integer mask = modelSourceMasks.remove(file);
+            if (mask != null) {
+                addModelReferenceCounts(mask.intValue(), -1);
+            }
+        }
+
+        private void addModelReferenceCounts(int mask, int delta) {
+            while (mask != 0) {
+                modelReferenceCounts[Integer.numberOfTrailingZeros(mask)] += delta;
+                mask &= mask - 1;
             }
         }
 

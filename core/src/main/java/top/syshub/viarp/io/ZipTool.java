@@ -17,9 +17,11 @@ import java.util.Collections;
 import java.util.Comparator;
 import java.util.Enumeration;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.zip.CRC32;
 import java.util.zip.Deflater;
 import java.util.zip.ZipEntry;
@@ -72,44 +74,94 @@ public final class ZipTool {
             }
             long total = 0;
             byte[] buffer = new byte[65536];
+            CRC32 crc = new CRC32();
+            Set<Path> directories = new HashSet<Path>();
+            directories.add(root);
             Enumeration<? extends ZipEntry> entries = file.entries();
             while (entries.hasMoreElements()) {
                 ZipEntry entry = entries.nextElement();
                 String name = entry.getName();
                 Path out = root.resolve(relative(entry));
                 if (entry.isDirectory()) {
-                    Files.createDirectories(out);
+                    createOnce(out, directories);
                     continue;
                 }
                 long limit = Math.min(MAX_ENTRY_BYTES, MAX_TOTAL_BYTES - total);
                 if (entry.getSize() > limit) {
                     throw new IOException("ZIP data exceeds extraction budget: " + name);
                 }
-                Files.createDirectories(out.getParent());
-                long written = 0;
-                CRC32 crc = new CRC32();
-                try (InputStream input = file.getInputStream(entry);
-                     OutputStream output = new BufferedOutputStream(
-                             Files.newOutputStream(out, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE))) {
-                    int count;
-                    while ((count = input.read(buffer)) != -1) {
-                        written += count;
-                        if (written > limit) {
-                            throw new IOException("ZIP data exceeds extraction budget: " + name);
+                createOnce(out.getParent(), directories);
+                crc.reset();
+                long written;
+                try (InputStream input = file.getInputStream(entry)) {
+                    long size = entry.getSize();
+                    if (size >= 0 && size <= buffer.length) {
+                        // 小条目复用同一个缓冲区；校验后只写一次，不为每个文件新建缓冲流。
+                        int count = 0;
+                        while (count < size) {
+                            int read = input.read(buffer, count, (int) size - count);
+                            if (read == -1) {
+                                break;
+                            }
+                            count += read;
+                        }
+                        if (count != size || input.read() != -1) {
+                            throw badEntry(entry);
                         }
                         crc.update(buffer, 0, count);
-                        output.write(buffer, 0, count);
+                        verifyEntry(entry, count, crc);
+                        try (OutputStream output = newEntryOutput(out)) {
+                            output.write(buffer, 0, count);
+                        }
+                        written = count;
+                    } else {
+                        written = extractLargeEntry(input, out, entry, buffer, crc, limit);
                     }
                 } catch (ZipException e) {
                     String label = name.replaceAll("\\p{Cntrl}", "?");
                     throw new IOException("Cannot read ZIP entry " + label + ": " + e.getMessage(), e);
                 }
-                if (entry.getSize() != written || entry.getCrc() != crc.getValue()) {
-                    throw new IOException("ZIP entry size or checksum does not match its contents: " + name);
-                }
                 total += written;
             }
         }
+    }
+
+    private static void createOnce(Path directory, Set<Path> directories) throws IOException {
+        if (directories.add(directory)) {
+            Files.createDirectories(directory);
+        }
+    }
+
+    private static OutputStream newEntryOutput(Path path) throws IOException {
+        return Files.newOutputStream(path, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE);
+    }
+
+    private static long extractLargeEntry(InputStream input, Path path, ZipEntry entry, byte[] buffer,
+                                          CRC32 crc, long limit) throws IOException {
+        long written = 0;
+        try (OutputStream output = new BufferedOutputStream(newEntryOutput(path))) {
+            int count;
+            while ((count = input.read(buffer)) != -1) {
+                written += count;
+                if (written > limit) {
+                    throw new IOException("ZIP data exceeds extraction budget: " + entry.getName());
+                }
+                crc.update(buffer, 0, count);
+                output.write(buffer, 0, count);
+            }
+        }
+        verifyEntry(entry, written, crc);
+        return written;
+    }
+
+    private static void verifyEntry(ZipEntry entry, long size, CRC32 crc) throws IOException {
+        if (entry.getSize() != size || entry.getCrc() != crc.getValue()) {
+            throw badEntry(entry);
+        }
+    }
+
+    private static IOException badEntry(ZipEntry entry) {
+        return new IOException("ZIP entry size or checksum does not match its contents: " + entry.getName());
     }
 
     private static String relative(ZipEntry entry) {

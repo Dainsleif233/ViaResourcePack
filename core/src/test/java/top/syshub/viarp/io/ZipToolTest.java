@@ -5,6 +5,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.io.IOException;
 import java.io.OutputStream;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -65,6 +67,47 @@ class ZipToolTest {
             assertThat(new String(archive.getInputStream(metadata).readAllBytes(), StandardCharsets.UTF_8))
                     .isEqualTo(Files.readString(tree.resolve("pack.mcmeta")));
         }
+    }
+
+    @Test
+    void extractsSmallLargeAndEmptyFilesWithSharedAndExplicitDirectories() throws IOException {
+        Path zip = temp.resolve("mixed.zip");
+        byte[] large = new byte[65537];
+        large[65536] = 15;
+        try (ZipOutputStream out = new ZipOutputStream(Files.newOutputStream(zip))) {
+            putDeflated(out, "assets/nested/small.txt", new byte[] {1, 2, 3});
+            putDeflated(out, "assets/nested/empty.txt", new byte[0]);
+            putDeflated(out, "assets/nested/large.bin", large);
+            putDeflated(out, "assets/nested/", new byte[0]);
+            putDeflated(out, "assets/empty/", new byte[0]);
+        }
+
+        Path target = temp.resolve("mixed");
+        ZipTool.extract(zip, target);
+
+        assertThat(Files.readAllBytes(target.resolve("assets/nested/small.txt"))).containsExactly(1, 2, 3);
+        assertThat(target.resolve("assets/nested/empty.txt")).isEmptyFile();
+        assertThat(Files.readAllBytes(target.resolve("assets/nested/large.bin"))).isEqualTo(large);
+        assertThat(target.resolve("assets/empty")).isDirectory();
+    }
+
+    @Test
+    void rejectsSmallStoredEntryWithWrongChecksumBeforeWritingIt() throws IOException {
+        Path source = temp.resolve("valid");
+        writeFile(source.resolve("small.txt"), "contents");
+        Path zip = temp.resolve("bad-crc.zip");
+        ZipTool.pack(source, zip, ZipTool.NO_COMPRESSION);
+        byte[] bytes = Files.readAllBytes(zip);
+        ByteBuffer header = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN);
+        int dataOffset = 30 + Short.toUnsignedInt(header.getShort(26)) + Short.toUnsignedInt(header.getShort(28));
+        bytes[dataOffset] ^= 1;
+        Files.write(zip, bytes);
+
+        Path target = temp.resolve("bad-crc");
+        assertThatThrownBy(() -> ZipTool.extract(zip, target))
+                .isInstanceOf(IOException.class)
+                .hasMessageContaining("size or checksum");
+        assertThat(target.resolve("small.txt")).doesNotExist();
     }
 
     @Test
@@ -177,6 +220,12 @@ class ZipToolTest {
         assertThatThrownBy(() -> ZipTool.extract(dirCollision, temp.resolve("out-dir")))
                 .isInstanceOf(IOException.class)
                 .hasMessageContaining("Conflicting ZIP entry path");
+    }
+
+    private static void putDeflated(ZipOutputStream out, String name, byte[] contents) throws IOException {
+        out.putNextEntry(new ZipEntry(name));
+        out.write(contents);
+        out.closeEntry();
     }
 
     private static void writeFile(Path file, String text) throws IOException {
