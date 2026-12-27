@@ -66,7 +66,8 @@ public final class UpgradeWorkspace {
     }
 
     public List<String> files() throws IOException {
-        return resourceIndex.files();
+        // 尚有迁移规则绕过 workspace 直接改磁盘；通用列表暂不复用缓存快照。
+        return entries(false);
     }
 
     /** 返回只保存路径的候选索引；工作区写入方法会自动使其失效。 */
