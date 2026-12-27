@@ -34,7 +34,7 @@ class ConversionCacheTest {
         ConversionCache cache = new ConversionCache(temp.resolve("cache"));
         assertThatThrownBy(() -> cache.entryDir("not-a-valid-key"))
                 .isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> cache.payloadPath(key, false))
+        assertThatThrownBy(() -> cache.payloadPath("not-a-valid-key", false))
                 .isInstanceOf(IllegalArgumentException.class);
         assertThat(cache.lookup("invalid-sha1", true, TARGET, MOD_VERSION)).isNull();
     }
@@ -72,6 +72,35 @@ class ConversionCacheTest {
         cache.writeMeta(dirKey, new CacheEntryMeta("dir-pack", SHA1_B, 0L,
                 5, 0, TARGET.major(), TARGET.minor(), 2000L, 0L, false, MOD_VERSION));
         assertThat(cache.lookup(SHA1_B, false, TARGET, MOD_VERSION)).isEqualTo(dirPayload);
+    }
+
+    @Test
+    void zipSourceKeyCanServeADirectoryPayloadForLocalPacksAndAZipPayloadForServers() throws IOException {
+        ConversionCache cache = new ConversionCache(temp.resolve("cache"));
+        String key = ConversionCache.cacheKey(SHA1_A, true, TARGET, MOD_VERSION);
+
+        Path dirPayload = cache.payloadPath(key, false);
+        Files.createDirectories(dirPayload);
+        Files.writeString(dirPayload.resolve("pack.mcmeta"), PackMetadata.minimal(TARGET, "local dir payload"));
+        cache.writeMeta(key, new CacheEntryMeta("local.zip", SHA1_A, 123L,
+                4, 0, TARGET.major(), TARGET.minor(), 1000L, -1L, true, MOD_VERSION));
+
+        assertThat(cache.lookup(SHA1_A, true, false, TARGET, MOD_VERSION)).isEqualTo(dirPayload);
+        assertThat(cache.lookup(key, false)).isEqualTo(dirPayload);
+        assertThat(cache.lookup(key, true)).isNull();
+        assertThat(cache.hasCandidate(true, 123L, TARGET, MOD_VERSION)).isTrue();
+
+        Path zipPayload = cache.payloadPath(key, true);
+        Path stagingZip = temp.resolve("staging-zip");
+        Files.createDirectories(stagingZip);
+        Files.writeString(stagingZip.resolve("pack.mcmeta"), PackMetadata.minimal(TARGET, "server zip payload"));
+        ZipTool.pack(stagingZip, zipPayload);
+        long zipBytes = Files.size(zipPayload);
+        cache.writeMeta(key, new CacheEntryMeta("server.zip", SHA1_A, 123L,
+                4, 0, TARGET.major(), TARGET.minor(), 2000L, zipBytes, true, MOD_VERSION));
+
+        assertThat(cache.lookup(key, true)).isEqualTo(zipPayload);
+        assertThat(cache.lookup(key, false)).isEqualTo(dirPayload);
     }
 
     @Test

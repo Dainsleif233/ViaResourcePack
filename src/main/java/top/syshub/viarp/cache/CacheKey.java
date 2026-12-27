@@ -20,6 +20,7 @@ final class CacheKey {
             "v2-" + SHA1 + "-((zip|dir)-(" + FORMAT_NUMBER + ")-(" + FORMAT_NUMBER + ")-[0-9a-f]{64})");
     private static final Pattern LEGACY = Pattern.compile(SHA1 + "-(" + FORMAT_NUMBER + ")");
 
+    /** 源包是否为 ZIP；只标识输入形态，不决定缓存产物形态。 */
     final boolean zip;
     final String namespace;
 

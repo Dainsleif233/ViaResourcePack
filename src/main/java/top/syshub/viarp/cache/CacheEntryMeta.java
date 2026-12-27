@@ -31,7 +31,9 @@ public final class CacheEntryMeta {
     public final int toMajor;
     public final int toMinor;
     public final long createdAt;
+    /** ZIP 产物大小；目录产物为 -1。 */
     public final long payloadSize;
+    /** 源包是否为 ZIP（{@code inputKind}）；不代表缓存产物一定是 ZIP。 */
     public final boolean zip;
     public final String modVersion;
 

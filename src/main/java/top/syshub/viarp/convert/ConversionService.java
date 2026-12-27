@@ -303,7 +303,8 @@ public final class ConversionService {
             return null;
         }
         prepareOnce();
-        return cache.lookup(PathIo.sha1(source), zip, target, modVersion);
+        // 本地包统一使用目录产物，避免迁移完成后重新压缩 ZIP。
+        return cache.lookup(PathIo.sha1(source), zip, false, target, modVersion);
     }
 
     /**
@@ -424,7 +425,7 @@ public final class ConversionService {
         }
         try {
             prepareOnce();
-            return cache.lookup(sourceSha1, true, target, modVersion);
+            return cache.lookup(sourceSha1, true, true, target, modVersion);
         } catch (IOException e) {
             ViaRpLog.debug("Unable to prepare the resource pack cache", e);
             return null;
@@ -437,12 +438,16 @@ public final class ConversionService {
         // 即使路径、大小和 mtime 相同，内容也可能被启动器或同步工具覆盖。
         String sha1 = PathIo.sha1(source);
         String key = ConversionCache.cacheKey(sha1, zip, target, modVersion);
-        Path payload = cache.lookup(key, zip);
+        // 本地包（无论源是 ZIP 还是目录）一律输出目录，省去迁移完成后的重新打包；
+        // 服务器包由原版 FilePackResources 按 ZIP 读取，必须保持 pack.zip。
+        boolean outputZip = kind == PackKind.SERVER;
+        Path payload = cache.lookup(key, outputZip);
         if (payload != null) {
             return finish(progress, payload, ConversionBatch.Stage.CACHED);
         }
         CompletableFuture<Path> pending = new CompletableFuture<Path>();
-        CompletableFuture<Path> other = inFlight.putIfAbsent(key, pending);
+        String flightKey = key + (outputZip ? "|zip" : "|dir");
+        CompletableFuture<Path> other = inFlight.putIfAbsent(flightKey, pending);
         if (other != null) {
             try {
                 return finish(progress, other.join(), ConversionBatch.Stage.CACHED);
@@ -456,19 +461,20 @@ public final class ConversionService {
         }
         try {
             // 上次发布可能恰好在首次查缓存与取得写权限之间完成。
-            payload = cache.lookup(key, zip);
+            payload = cache.lookup(key, outputZip);
             if (payload != null) {
                 pending.complete(payload);
                 return finish(progress, payload, ConversionBatch.Stage.CACHED);
             }
-            payload = convert(source, zip, pack, target, key, sha1, PathIo.sizeOrMinusOne(source), kind, progress);
+            payload = convert(source, zip, outputZip, pack, target, key, sha1,
+                    PathIo.sizeOrMinusOne(source), kind, progress);
             pending.complete(payload);
             return finish(progress, payload, ConversionBatch.Stage.CONVERTED);
         } catch (IOException | RuntimeException | Error failure) {
             pending.completeExceptionally(failure);
             throw failure;
         } finally {
-            inFlight.remove(key, pending);
+            inFlight.remove(flightKey, pending);
         }
     }
 
@@ -479,7 +485,7 @@ public final class ConversionService {
         return result;
     }
 
-    private Path convert(Path source, boolean zip, PackInput pack, PackFormat target, String key,
+    private Path convert(Path source, boolean zip, boolean outputZip, PackInput pack, PackFormat target, String key,
                          String sha1, long size, PackKind kind, ConversionBatch.Entry progress) throws IOException {
         if (progress != null) {
             progress.stage(ConversionBatch.Stage.READING);
@@ -510,13 +516,13 @@ public final class ConversionService {
             if (progress != null) {
                 progress.stage(ConversionBatch.Stage.SAVING);
             }
-            Path destination = cache.payloadPath(key, zip);
-            if (zip) {
+            if (zip && !sha1.equals(PathIo.sha1(source))) {
+                throw new IOException("Resource pack changed during ZIP extraction");
+            }
+            Path destination = cache.payloadPath(key, outputZip);
+            if (outputZip) {
                 Path packed = work.resolve("packed.zip");
                 ZipTool.pack(unpacked, packed);
-                if (!sha1.equals(PathIo.sha1(source))) {
-                    throw new IOException("Resource pack changed during ZIP extraction");
-                }
                 PathIo.move(packed, destination);
             } else {
                 PathIo.move(unpacked, destination);
@@ -530,7 +536,7 @@ public final class ConversionService {
             cache.writeMeta(key, new CacheEntryMeta(
                     source.toAbsolutePath().normalize().toString(), sha1, size,
                     from.major(), from.minor(), target.major(), target.minor(),
-                    System.currentTimeMillis(), zip ? PathIo.sizeOrMinusOne(destination) : -1L,
+                    System.currentTimeMillis(), outputZip ? PathIo.sizeOrMinusOne(destination) : -1L,
                     zip, modVersion));
 
             if (!warnings.isEmpty()) {

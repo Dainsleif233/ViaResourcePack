@@ -28,12 +28,15 @@ import top.syshub.viarp.pack.PackMetadata;
  * <p>布局：
  * <pre>
  *   cache/v2-&lt;sourceSha1&gt;-&lt;zip|dir&gt;-&lt;targetMajor&gt;-&lt;targetMinor&gt;-&lt;versionFingerprint&gt;/
- *       pack.zip | pack/        转换产物（源是 zip 则为 zip，源是目录则为目录）
+ *       pack/                   本地包转换产物（无论源是 ZIP 还是目录，始终是目录）
+ *       pack.zip               服务器包转换产物（原版 DownloadedPackSource 只接受 ZIP）
  *       meta.json              见 {@link CacheEntryMeta}
  *       warnings.txt           有诊断时写入；不属于资源包内容
  * </pre>
  *
- * <p>源文件继续使用 SHA-1，以支持旧版服务器包下载去重；目标格式和规则版本隔离不同转换产物。
+ * <p>键里的 {@code zip|dir} 表示源包的输入形态，不是产物形态。本地包统一使用目录产物，
+ * 避免迁移完成后重新压缩；服务器包必须保持 ZIP。源文件继续使用 SHA-1，以支持旧版服务器包下载去重；
+ * 目标格式和规则版本隔离不同转换产物。
  */
 public final class ConversionCache {
 
@@ -61,15 +64,20 @@ public final class ConversionCache {
         return cacheDir.resolve(cacheKey);
     }
 
-    /** 用外部提供的源 SHA-1 查完整缓存键；非法哈希视为未命中。 */
+    /** 用外部提供的源 SHA-1 查完整缓存键；产物形态默认跟随源包形态。 */
     public Path lookup(String sourceSha1, boolean zip, PackFormat target, String modVersion) {
+        return lookup(sourceSha1, zip, zip, target, modVersion);
+    }
+
+    /** 用外部提供的源 SHA-1 查完整缓存键，并按指定形态查找产物；非法哈希视为未命中。 */
+    public Path lookup(String sourceSha1, boolean sourceZip, boolean payloadZip, PackFormat target, String modVersion) {
         String cacheKey;
         try {
-            cacheKey = cacheKey(sourceSha1, zip, target, modVersion);
+            cacheKey = cacheKey(sourceSha1, sourceZip, target, modVersion);
         } catch (IllegalArgumentException e) {
             return null;
         }
-        return lookup(cacheKey, zip);
+        return lookup(cacheKey, payloadZip);
     }
 
     /** 浏览时先排除不可能命中的包；这里只过滤，绝不以名称或文件长度确认命中。 */
@@ -103,7 +111,7 @@ public final class ConversionCache {
     /** 缓存里可用的产物路径；键、元数据或产物形态不匹配则返回 {@code null}。 */
     public Path lookup(String cacheKey, boolean wantZip) {
         CacheKey parsed = CacheKey.parse(cacheKey);
-        if (parsed == null || parsed.zip != wantZip) {
+        if (parsed == null) {
             return null;
         }
         Path dir = cacheDir.resolve(cacheKey);
@@ -121,7 +129,7 @@ public final class ConversionCache {
             Path payload = dir.resolve(wantZip ? ZIP_PAYLOAD : DIR_PAYLOAD);
             boolean rightShape = wantZip ? Files.isRegularFile(payload, LinkOption.NOFOLLOW_LINKS)
                     : Files.isDirectory(payload, LinkOption.NOFOLLOW_LINKS);
-            if (rightShape && isDirectChild(dir, payload) && hasPackMetadata(payload, meta)) {
+            if (rightShape && isDirectChild(dir, payload) && hasPackMetadata(payload, meta, wantZip)) {
                 return payload;
             }
         } catch (IOException e) {
@@ -132,9 +140,9 @@ public final class ConversionCache {
     }
 
     /** 确认原版会看到正确目标声明；不在浏览期间重新计算产物所有资源的摘要。 */
-    private static boolean hasPackMetadata(Path payload, CacheEntryMeta meta) throws IOException {
+    private static boolean hasPackMetadata(Path payload, CacheEntryMeta meta, boolean zip) throws IOException {
         PackFormat target = PackFormat.of(meta.toMajor, meta.toMinor);
-        if (!meta.zip) {
+        if (!zip) {
             Path metadata = payload.resolve("pack.mcmeta");
             if (!Files.isRegularFile(metadata, LinkOption.NOFOLLOW_LINKS) || !metadataSizeValid(Files.size(metadata))) {
                 return false;
@@ -143,7 +151,7 @@ public final class ConversionCache {
                 return declaresTarget(in, target);
             }
         }
-        if (meta.payloadSize <= 0 || Files.size(payload) != meta.payloadSize) {
+        if (meta.payloadSize >= 0 && Files.size(payload) != meta.payloadSize) {
             return false;
         }
         try (ZipFile archive = new ZipFile(payload.toFile())) {
@@ -176,11 +184,11 @@ public final class ConversionCache {
         return target.equals(range.min()) && target.equals(range.max()) && metadata.supports(target);
     }
 
-    /** 目标产物应该写到的位置（zip 或目录）。 */
+    /** 目标产物应该写到的位置（zip 或目录）；与键中记录的源包输入形态无关。 */
     public Path payloadPath(String cacheKey, boolean zip) throws IOException {
         CacheKey parsed = CacheKey.parse(cacheKey);
-        if (parsed == null || parsed.zip != zip) {
-            throw new IllegalArgumentException("Invalid conversion cache key or payload kind");
+        if (parsed == null) {
+            throw new IllegalArgumentException("Invalid conversion cache key");
         }
         Path dir = cacheDir.resolve(cacheKey);
         checkEntryDirectory(dir);
