@@ -38,11 +38,28 @@ public final class ResourcePackUpgrader {
 
     /** 完成逐节点迁移但保留有界文本增量，供资源视图发布器直接消费。 */
     public static UpgradeSession prepare(Path workDir, PackInput source, PackFormat target, boolean verbose) throws IOException {
+        return prepare(new UpgradeWorkspace(workDir, true), source, target, verbose);
+    }
+
+    /** 从只读目录源创建按需物化的工作区；未被 Path 读取或修改的资源不复制到工作树。 */
+    public static UpgradeSession prepareDirectory(Path sourceDirectory, Path workDir, PackInput source,
+                                                  PackFormat target, boolean verbose) throws IOException {
+        Path normalizedSource = sourceDirectory.toAbsolutePath().normalize();
+        Path normalizedWork = workDir.toAbsolutePath().normalize();
+        if (normalizedSource.startsWith(normalizedWork) || normalizedWork.startsWith(normalizedSource)) {
+            throw new IOException("Resource source and workspace must not overlap");
+        }
+        java.nio.file.Files.createDirectories(normalizedWork);
+        WorkspaceSource indexedSource = new DirectoryWorkspaceSource(normalizedSource);
+        return prepare(new UpgradeWorkspace(normalizedWork, indexedSource, true), source, target, verbose);
+    }
+
+    private static UpgradeSession prepare(UpgradeWorkspace pack, PackInput source, PackFormat target,
+                                          boolean verbose) throws IOException {
         PackFormat from = source.format();
         if (!source.canUpgradeTo(target) || !canUpgrade(from, target)) {
             throw new IOException("No upward route from " + from + " to " + target);
         }
-        UpgradeWorkspace pack = new UpgradeWorkspace(workDir, true);
         PackMetadata metadata = source.metadata();
         if (metadata != null) {
             projectOverlays(pack, metadata.overlaysFor(from));
@@ -93,6 +110,14 @@ public final class ResourcePackUpgrader {
 
         public void flushPendingWrites() throws IOException {
             workspace.flushPendingWrites();
+        }
+
+        public void materializeAll() throws IOException {
+            workspace.materializeAll();
+        }
+
+        public void close() throws IOException {
+            workspace.closeSource();
         }
     }
 

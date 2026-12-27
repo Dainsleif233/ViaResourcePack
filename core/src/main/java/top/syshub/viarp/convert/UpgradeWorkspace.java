@@ -43,6 +43,9 @@ public final class UpgradeWorkspace implements ResourceFileView {
 
     private final Path root;
     private final ResourceIndex resourceIndex;
+    private final WorkspaceSource source;
+    private final Set<String> tombstones = new HashSet<String>();
+    private List<String> mergedFiles;
     private final boolean bufferTextWrites;
     private final Map<String, CachedText> cachedText = new LinkedHashMap<String, CachedText>(16, 0.75f, true);
     private final Map<String, PendingText> pendingText = new LinkedHashMap<String, PendingText>(16, 0.75f, true);
@@ -52,12 +55,17 @@ public final class UpgradeWorkspace implements ResourceFileView {
     private boolean warningsTruncated;
 
     public UpgradeWorkspace(Path root) {
-        this(root, false);
+        this(root, null, false);
     }
 
     UpgradeWorkspace(Path root, boolean bufferTextWrites) {
+        this(root, null, bufferTextWrites);
+    }
+
+    UpgradeWorkspace(Path root, WorkspaceSource source, boolean bufferTextWrites) {
         this.root = root.toAbsolutePath().normalize();
         this.resourceIndex = new ResourceIndex(this.root);
+        this.source = source;
         this.bufferTextWrites = bufferTextWrites;
     }
 
@@ -81,22 +89,82 @@ public final class UpgradeWorkspace implements ResourceFileView {
         }
         if (flushPending) {
             flushPendingText(name, result);
+            materializeSourcePath(name, result);
         }
         return result;
     }
 
+    private void materializeSourcePath(String relative, Path destination) throws IOException {
+        if (source == null || tombstones.contains(relative) || Files.exists(destination, LinkOption.NOFOLLOW_LINKS)) {
+            return;
+        }
+        if (source.hasFile(relative)) {
+            Files.createDirectories(destination.getParent());
+            try (InputStream input = source.openInputStream(relative)) {
+                Files.copy(input, destination);
+            }
+        } else if (source.hasDirectory(relative)) {
+            Files.createDirectories(destination);
+        }
+    }
+
     public boolean hasFile(String name) throws IOException {
-        return Files.isRegularFile(path(name), LinkOption.NOFOLLOW_LINKS);
+        if (pendingText.containsKey(name)) {
+            return true;
+        }
+        if (tombstones.contains(name)) {
+            return false;
+        }
+        boolean inSource = source != null && source.hasFile(name);
+        if (inSource && !resourceIndex.contains(name)) {
+            return true;
+        }
+        Path file = path(name, false);
+        return Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS) || inSource;
     }
 
     public List<String> files() throws IOException {
-        List<String> result = resourceIndex.files();
-        if (pendingText.isEmpty()) {
-            return result;
+        if (mergedFiles != null) {
+            return mergedFiles;
         }
-        Set<String> paths = new java.util.TreeSet<String>(result);
+        Set<String> paths = new java.util.TreeSet<String>(resourceIndex.files());
+        if (source != null) {
+            paths.addAll(source.files());
+        }
         paths.addAll(pendingText.keySet());
-        return new ArrayList<String>(paths);
+        paths.removeAll(tombstones);
+        mergedFiles = Collections.unmodifiableList(new ArrayList<String>(paths));
+        return mergedFiles;
+    }
+
+    /** 完整物化当前逻辑视图；仅用于要求目录产物的调用方。 */
+    public void materializeAll() throws IOException {
+        if (source != null) {
+            for (String directory : source.directories()) {
+                String relative = directory.substring(0, directory.length() - 1);
+                if (!tombstones.contains(relative)) {
+                    Path target = path(relative, false);
+                    if (!Files.isRegularFile(target, LinkOption.NOFOLLOW_LINKS)) {
+                        Files.createDirectories(target);
+                    }
+                }
+            }
+            for (String file : source.files()) {
+                if (!tombstones.contains(file) && !pendingText.containsKey(file)) {
+                    Path target = path(file, false);
+                    if (!Files.isRegularFile(target, LinkOption.NOFOLLOW_LINKS)) {
+                        materializeSourcePath(file, target);
+                    }
+                }
+            }
+        }
+        flushPendingWrites();
+    }
+
+    void closeSource() throws IOException {
+        if (source != null) {
+            source.close();
+        }
     }
 
     @Override
@@ -105,11 +173,21 @@ public final class UpgradeWorkspace implements ResourceFileView {
         if (pending != null) {
             return pending.text.getBytes(StandardCharsets.UTF_8).length;
         }
-        Path file = path(relative, false);
-        if (!Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)) {
-            throw new IOException("Not a regular pack resource: " + relative);
+        if (tombstones.contains(relative)) {
+            throw new IOException("Resource was deleted: " + relative);
         }
-        return Files.size(file);
+        boolean overlayFile = resourceIndex.contains(relative) || resourceIndex.containsCaseInsensitive(relative);
+        if (overlayFile) {
+            Path file = path(relative, false);
+            if (!Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)) {
+                throw new IOException("Not a regular pack resource: " + relative);
+            }
+            return Files.size(file);
+        }
+        if (source != null && source.hasFile(relative)) {
+            return source.size(relative);
+        }
+        throw new IOException("Not a regular pack resource: " + relative);
     }
 
     @Override
@@ -118,17 +196,40 @@ public final class UpgradeWorkspace implements ResourceFileView {
         if (pending != null) {
             return new ByteArrayInputStream(pending.text.getBytes(StandardCharsets.UTF_8));
         }
-        Path file = path(relative, false);
-        if (!Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)) {
-            throw new IOException("Not a regular pack resource: " + relative);
+        if (tombstones.contains(relative)) {
+            throw new IOException("Resource was deleted: " + relative);
         }
-        return Files.newInputStream(file, LinkOption.NOFOLLOW_LINKS);
+        if (resourceIndex.contains(relative) || resourceIndex.containsCaseInsensitive(relative)) {
+            Path file = path(relative, false);
+            if (!Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)) {
+                throw new IOException("Not a regular pack resource: " + relative);
+            }
+            return Files.newInputStream(file, LinkOption.NOFOLLOW_LINKS);
+        }
+        if (source != null && source.hasFile(relative)) {
+            return source.openInputStream(relative);
+        }
+        throw new IOException("Not a regular pack resource: " + relative);
     }
 
     /** 先冲刷文本增量，再执行必须观察磁盘快照的子树查询。 */
     public List<String> selectFresh(ResourceIndex.Query query) throws IOException {
         flushPendingWrites();
-        return resourceIndex.selectFresh(query);
+        List<String> overlay = resourceIndex.selectFresh(query);
+        Set<String> selected = new java.util.TreeSet<String>();
+        if (source != null) {
+            for (String file : source.files()) {
+                if (query.matches(file) && !tombstones.contains(file)) {
+                    selected.add(file);
+                }
+            }
+        }
+        for (String file : overlay) {
+            if (!tombstones.contains(file)) {
+                selected.add(file);
+            }
+        }
+        return new ArrayList<String>(selected);
     }
 
     /** 返回只保存路径的候选索引；工作区写入方法会自动使其失效。 */
@@ -140,11 +241,18 @@ public final class UpgradeWorkspace implements ResourceFileView {
     public List<String> entries(final boolean includeDirectories) throws IOException {
         flushPendingWrites();
         final List<String> result = new ArrayList<String>();
+        Set<String> all = new java.util.TreeSet<String>();
+        if (source != null) {
+            all.addAll(source.files());
+            if (includeDirectories) {
+                all.addAll(source.directories());
+            }
+        }
         Files.walkFileTree(root, new SimpleFileVisitor<Path>() {
             @Override
             public FileVisitResult preVisitDirectory(Path dir, BasicFileAttributes attributes) {
                 if (includeDirectories && !root.equals(dir)) {
-                    result.add(relative(dir) + '/');
+                    all.add(relative(dir) + '/');
                 }
                 return FileVisitResult.CONTINUE;
             }
@@ -154,10 +262,12 @@ public final class UpgradeWorkspace implements ResourceFileView {
                 if (!attributes.isRegularFile()) {
                     throw new IOException("Not a regular pack resource: " + root.relativize(file));
                 }
-                result.add(relative(file));
+                all.add(relative(file));
                 return FileVisitResult.CONTINUE;
             }
         });
+        all.removeAll(tombstones);
+        result.addAll(all);
         Collections.sort(result);
         return result;
     }
@@ -197,7 +307,12 @@ public final class UpgradeWorkspace implements ResourceFileView {
         for (Map.Entry<String, Path> source : originals.entrySet()) {
             Path file = staging.resolve(Integer.toString(staged.size()));
             Files.move(source.getValue(), file);
-            staged.put(file, path(changes.get(source.getKey())));
+            String destination = changes.get(source.getKey());
+            staged.put(file, path(destination));
+            if (this.source != null && this.source.hasFile(source.getKey())) {
+                tombstones.add(source.getKey());
+            }
+            tombstones.remove(destination);
         }
         for (Path source : originals.values()) {
             Path parent = source.getParent();
@@ -222,6 +337,7 @@ public final class UpgradeWorkspace implements ResourceFileView {
         if (!bufferTextWrites) {
             beforeDirectWrite();
             PathIo.writeString(file, text);
+            tombstones.remove(relative);
             return;
         }
         byte[] bytes = text.getBytes(StandardCharsets.UTF_8);
@@ -233,9 +349,12 @@ public final class UpgradeWorkspace implements ResourceFileView {
             }
             beforeDirectWrite();
             PathIo.writeString(file, text);
+            tombstones.remove(relative);
             return;
         }
         cachedTextBytes -= removeCachedText(relative);
+        tombstones.remove(relative);
+        mergedFiles = null;
         PendingText previous = pendingText.put(relative, new PendingText(text, estimatedBytes));
         if (previous != null) {
             pendingTextBytes -= previous.estimatedBytes;
@@ -256,13 +375,30 @@ public final class UpgradeWorkspace implements ResourceFileView {
         if (cached != null) {
             return cached.text;
         }
-        Path file = path(relative);
-        if (Files.size(file) > MAX_TEXT_BYTES) {
+        if (!hasFile(relative)) {
+            return null;
+        }
+        long length = size(relative);
+        if (length > MAX_TEXT_BYTES) {
             warn(context + " [" + relative + "] Text exceeds migration read limit; retaining original file");
             return null;
         }
         try {
-            byte[] bytes = Files.readAllBytes(file);
+            byte[] bytes;
+            try (InputStream input = openInputStream(relative)) {
+                java.io.ByteArrayOutputStream buffer = new java.io.ByteArrayOutputStream((int) length);
+                byte[] chunk = new byte[8192];
+                int total = 0;
+                for (int count; (count = input.read(chunk)) != -1;) {
+                    total += count;
+                    if (total > MAX_TEXT_BYTES) {
+                        warn(context + " [" + relative + "] Text exceeds migration read limit; retaining original file");
+                        return null;
+                    }
+                    buffer.write(chunk, 0, count);
+                }
+                bytes = buffer.toByteArray();
+            }
             String text = StandardCharsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(bytes)).toString();
             String normalized = text.startsWith("\uFEFF") ? text.substring(1) : text;
             cacheText(relative, new CachedText(normalized, Math.max(256, Math.max(bytes.length, normalized.length() * 2))));
@@ -277,6 +413,15 @@ public final class UpgradeWorkspace implements ResourceFileView {
     public void invalidateReadCache() {
         clearTextCache();
         resourceIndex.invalidate();
+        mergedFiles = null;
+        if (!tombstones.isEmpty()) {
+            java.util.Iterator<String> iterator = tombstones.iterator();
+            while (iterator.hasNext()) {
+                if (Files.isRegularFile(root.resolve(iterator.next()), LinkOption.NOFOLLOW_LINKS)) {
+                    iterator.remove();
+                }
+            }
+        }
     }
 
     private void clearTextCache() {
@@ -436,6 +581,7 @@ public final class UpgradeWorkspace implements ResourceFileView {
         beforeDirectWrite();
         Files.createDirectories(destination.getParent());
         Files.copy(path(from), destination);
+        tombstones.remove(to);
     }
 
     public void copyFileReplacing(String from, String to) throws IOException {
@@ -444,12 +590,14 @@ public final class UpgradeWorkspace implements ResourceFileView {
         beforeDirectWrite();
         Files.createDirectories(destination.getParent());
         Files.copy(source, destination, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+        tombstones.remove(to);
     }
 
     public OutputStream newOutputStream(String relative, java.nio.file.OpenOption... options) throws IOException {
         Path file = path(relative);
         beforeDirectWrite();
         Files.createDirectories(file.getParent());
+        tombstones.remove(relative);
         return Files.newOutputStream(file, options);
     }
 
@@ -458,6 +606,7 @@ public final class UpgradeWorkspace implements ResourceFileView {
         beforeDirectWrite();
         Files.createDirectories(target.getParent());
         Files.move(staged, target, options);
+        tombstones.remove(destination);
     }
 
     void beforeDirectWrite() {
@@ -465,13 +614,22 @@ public final class UpgradeWorkspace implements ResourceFileView {
     }
 
     public void deleteFile(String relative) throws IOException {
-        Path file = path(relative);
-        if (!Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)) {
+        Path file = path(relative, false);
+        boolean inOverlay = Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS);
+        boolean inSource = source != null && source.hasFile(relative) && !tombstones.contains(relative);
+        if (!inOverlay && !pendingText.containsKey(relative) && !inSource) {
             return;
         }
         invalidateReadCache();
         resourceIndex.invalidate();
+        PendingText removed = pendingText.remove(relative);
+        if (removed != null) {
+            pendingTextBytes -= removed.estimatedBytes;
+        }
         Files.deleteIfExists(file);
+        if (inSource) {
+            tombstones.add(relative);
+        }
         Path parent = file.getParent();
         while (parent != null && !parent.equals(root)) {
             try {
@@ -485,7 +643,8 @@ public final class UpgradeWorkspace implements ResourceFileView {
 
     public void writeNewText(String relative, String text) throws IOException {
         Path file = path(relative, false);
-        if (pendingText.containsKey(relative) || Files.exists(file, LinkOption.NOFOLLOW_LINKS)) {
+        if (pendingText.containsKey(relative) || Files.exists(file, LinkOption.NOFOLLOW_LINKS)
+                || (source != null && source.hasFile(relative) && !tombstones.contains(relative))) {
             throw new java.nio.file.FileAlreadyExistsException(file.toString());
         }
         byte[] bytes = text.getBytes(StandardCharsets.UTF_8);
@@ -493,6 +652,7 @@ public final class UpgradeWorkspace implements ResourceFileView {
             beforeDirectWrite();
             Files.createDirectories(file.getParent());
             Files.write(file, bytes, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE);
+            tombstones.remove(relative);
             return;
         }
         int estimatedBytes = estimatePendingBytes(text, bytes.length);
@@ -500,9 +660,12 @@ public final class UpgradeWorkspace implements ResourceFileView {
             beforeDirectWrite();
             Files.createDirectories(file.getParent());
             Files.write(file, bytes, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE);
+            tombstones.remove(relative);
             return;
         }
         cachedTextBytes -= removeCachedText(relative);
+        tombstones.remove(relative);
+        mergedFiles = null;
         PendingText previous = pendingText.put(relative, new PendingText(text, estimatedBytes));
         if (previous != null) {
             pendingTextBytes -= previous.estimatedBytes;

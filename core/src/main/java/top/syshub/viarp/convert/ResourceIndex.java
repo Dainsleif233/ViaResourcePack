@@ -11,6 +11,8 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.HashSet;
+import java.util.Locale;
 import java.util.Set;
 
 /**
@@ -23,6 +25,7 @@ public final class ResourceIndex {
 
     private final Path root;
     private List<String> files;
+    private Set<String> foldedFiles;
 
     public ResourceIndex(Path root) {
         this.root = root.toAbsolutePath().normalize();
@@ -33,15 +36,28 @@ public final class ResourceIndex {
         return new ArrayList<String>(snapshot());
     }
 
+    /** O(log n) exact membership test without copying the indexed list. */
+    public boolean contains(String relative) throws IOException {
+        return Collections.binarySearch(snapshot(), relative) >= 0;
+    }
+
+    /** Filesystem-aware case-folded membership used to preserve Windows lookup behavior. */
+    public boolean containsCaseInsensitive(String relative) throws IOException {
+        snapshot();
+        return foldedFiles.contains(relative.toLowerCase(Locale.ROOT));
+    }
+
     /** 丢弃路径快照；下一次查询时重新扫描。 */
     public void invalidate() {
         files = null;
+        foldedFiles = null;
     }
 
     public void refresh() throws IOException {
         final List<String> result = new ArrayList<String>();
         if (!Files.exists(root, LinkOption.NOFOLLOW_LINKS)) {
             files = result;
+            foldedFiles = Collections.emptySet();
             return;
         }
         Files.walkFileTree(root, new SimpleFileVisitor<Path>() {
@@ -56,6 +72,11 @@ public final class ResourceIndex {
         });
         Collections.sort(result);
         files = result;
+        Set<String> folded = new HashSet<String>();
+        for (String file : result) {
+            folded.add(file.toLowerCase(Locale.ROOT));
+        }
+        foldedFiles = folded;
     }
 
     /** 返回同时满足所有非空条件的候选路径。 */
@@ -98,6 +119,7 @@ public final class ResourceIndex {
         }
         // 外部 Files/UpgradePng 写入可能绕过工作区失效钩子；无论查询成功与否都丢弃旧快照。
         files = null;
+        foldedFiles = null;
         final String prefix = query.indexPrefix();
         if (prefix == null) {
             refresh();
@@ -124,6 +146,7 @@ public final class ResourceIndex {
         });
         Collections.sort(result);
         files = null;
+        foldedFiles = null;
         return result;
     }
 
@@ -176,7 +199,7 @@ public final class ResourceIndex {
             return this;
         }
 
-        private boolean matches(String path) {
+        boolean matches(String path) {
             if (!exact.isEmpty() && !exact.contains(path)) {
                 return false;
             }

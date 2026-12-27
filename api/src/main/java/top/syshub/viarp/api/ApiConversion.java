@@ -82,40 +82,34 @@ final class ApiConversion {
         PackFileKind outputKind = request.outputKind() == null ? inputKind : request.outputKind();
 
         Path workDir = null;
+        ResourcePackUpgrader.UpgradeSession session = null;
         try {
             workDir = Files.createTempDirectory("viarp-api-");
             Path packDir = workDir.resolve("pack");
             String sourceHash = PathIo.sha1(source);
+            PackInput snapshot;
+            Map<String, String> before;
             if (inputKind == PackFileKind.ZIP) {
                 ZipTool.extract(source, packDir);
                 if (!sourceHash.equals(PathIo.sha1(source))) {
                     throw new UpgradeException(ErrorCode.INVALID_SOURCE,
                             "Resource pack changed while being read: " + source);
                 }
+                snapshot = readConversionSnapshot(packDir, source);
+                before = fingerprint(packDir);
             } else {
-                PathIo.copyDirectory(source, packDir);
-                if (!sourceHash.equals(PathIo.sha1(packDir))) {
-                    throw new UpgradeException(ErrorCode.INVALID_SOURCE,
-                            "Resource pack changed while being read: " + source);
-                }
-            }
-
-            PackInput snapshot;
-            try {
-                snapshot = PackInput.inspect(packDir, false);
-            } catch (IOException e) {
-                throw new UpgradeException(ErrorCode.INVALID_SOURCE,
-                        "Cannot read the prepared resource pack snapshot: " + messageOf(e), e);
+                snapshot = readConversionSnapshot(source, source);
+                before = fingerprint(source);
             }
             if (!from.equals(snapshot.format()) || !snapshot.canUpgradeTo(target)) {
                 throw new UpgradeException(ErrorCode.INVALID_SOURCE,
                         "Resource pack changed while being read: " + source);
             }
 
-            Map<String, String> before = fingerprint(packDir);
-            ResourcePackUpgrader.UpgradeSession session;
             try {
-                session = ResourcePackUpgrader.prepare(packDir, snapshot, target, false);
+                session = inputKind == PackFileKind.ZIP
+                        ? ResourcePackUpgrader.prepare(packDir, snapshot, target, false)
+                        : ResourcePackUpgrader.prepareDirectory(source, packDir, snapshot, target, false);
             } catch (IOException | RuntimeException e) {
                 throw new UpgradeException(ErrorCode.CONVERSION_FAILED,
                         "Resource pack conversion failed: " + messageOf(e), e);
@@ -123,7 +117,8 @@ final class ApiConversion {
             Map<String, String> after = fingerprint(session.resources());
             List<String> changed = changedFiles(before, after);
 
-            publish(workDir, packDir, session, output, outputKind, request.overwrite(), request.compressionLevel());
+            publish(workDir, packDir, session, source, sourceHash, output, outputKind, request.overwrite(),
+                    request.compressionLevel());
             return new UpgradeResult(source, output, outputKind, from, target, changed, session.warnings());
         } catch (UpgradeException e) {
             throw e;
@@ -131,6 +126,13 @@ final class ApiConversion {
             throw new UpgradeException(ErrorCode.CONVERSION_FAILED,
                     "Cannot prepare resource pack conversion: " + messageOf(e), e);
         } finally {
+            if (session != null) {
+                try {
+                    session.close();
+                } catch (IOException ignored) {
+                    // Temporary work is removed below; do not mask the primary conversion outcome.
+                }
+            }
             if (workDir != null) {
                 PathIo.deleteQuietly(workDir);
             }
@@ -197,6 +199,15 @@ final class ApiConversion {
         }
     }
 
+    private static PackInput readConversionSnapshot(Path snapshotPath, Path source) throws UpgradeException {
+        try {
+            return PackInput.inspect(snapshotPath, false);
+        } catch (IOException e) {
+            throw new UpgradeException(ErrorCode.INVALID_SOURCE,
+                    "Cannot read the prepared resource pack snapshot from " + source + ": " + messageOf(e), e);
+        }
+    }
+
     private static boolean overlaps(Path source, Path output) {
         return source.equals(output) || output.startsWith(source) || source.startsWith(output);
     }
@@ -252,7 +263,7 @@ final class ApiConversion {
     }
 
     private static void publish(Path workDir, Path packDir, ResourcePackUpgrader.UpgradeSession session,
-                                 Path output, PackFileKind outputKind,
+                                 Path source, String sourceHash, Path output, PackFileKind outputKind,
                                  boolean overwrite, int compressionLevel) throws UpgradeException {
         try {
             Path parent = output.getParent();
@@ -262,10 +273,12 @@ final class ApiConversion {
             if (outputKind == PackFileKind.ZIP) {
                 Path packed = workDir.resolve("packed.zip");
                 ZipTool.pack(session.resources(), packed, compressionLevel);
+                ensureSourceUnchanged(source, sourceHash);
                 ensureOutputAvailable(output, overwrite);
                 PathIo.move(packed, output);
             } else {
-                session.flushPendingWrites();
+                session.materializeAll();
+                ensureSourceUnchanged(source, sourceHash);
                 ensureOutputAvailable(output, overwrite);
                 PathIo.move(packDir, output);
             }
@@ -281,6 +294,18 @@ final class ApiConversion {
         if (!overwrite && Files.exists(output, LinkOption.NOFOLLOW_LINKS)) {
             throw new UpgradeException(ErrorCode.OUTPUT_EXISTS,
                     "Output already exists: " + output + " (enable overwrite to replace it)");
+        }
+    }
+
+    private static void ensureSourceUnchanged(Path source, String expectedHash) throws UpgradeException {
+        try {
+            if (!expectedHash.equals(PathIo.sha1(source))) {
+                throw new UpgradeException(ErrorCode.INVALID_SOURCE,
+                        "Resource pack changed during conversion: " + source);
+            }
+        } catch (IOException e) {
+            throw new UpgradeException(ErrorCode.INVALID_SOURCE,
+                    "Cannot verify resource pack after conversion: " + source + ": " + messageOf(e), e);
         }
     }
 

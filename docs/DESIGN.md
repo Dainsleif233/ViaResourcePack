@@ -203,7 +203,7 @@ mixin 源码不放在各适配器目录下，而是集中在 `adapters/shared/{c
 
 格式范围描述的是识别与可达性，不是素材保真率。只要格式已知，就可以识别是否需要升版；只有符合规则前置条件的素材会被改写。
 
-1. 解包或复制到磁盘上的私有工作树；原包只读，不把整包放进内存。解压在写入前检查全部归档路径，也检查未列出的父目录是否大小写冲突或与文件同名；拒绝校验失败和超过预算的包。解压时复用小条目缓冲区，同一父目录不为每个文件重复创建。
+1. ZIP 源先在写入前校验完整归档路径布局、隐含父目录冲突与解压预算，再解压到磁盘私有工作树；目录源只建立不可变的排序路径索引，不做初始全包复制。目录资源由只读源视图提供，`Path` 首次访问时才复制到工作区 overlay；写入和删除通过 overlay/tombstone 表示。原包始终只读，不把整包内容放进内存。
 2. 源基准取源包声明闭区间内最新的已发行资源包格式。按该格式物化匹配的客户端 overlay 到 `assets/`；声明靠后的 overlay 覆盖先前内容，只匹配更旧格式的层不再参与。投影前检查目标的大小写和文件/目录冲突；无法原样合并就放弃并交还源包。产物移除 overlay 声明。
 3. 逐个经过目标节点：旧纹理、经典、过渡、现代规则分别处理已验证的改名、JSON 或图像变换。93.0 着色器边界只在源为 88.0 至 93.0 之前且最终目标为 97.1 时，迁移满足已核验旧原版 ABI 的 `assets/minecraft/shaders/core/item.vsh`；配套资源、过滤器或语法无法闭合时保留原文件并诊断，不对任意 GLSL 全局替换。没有迁移规则的节点不修改素材。无法确认对应关系的素材尽量保留并报告已检测到的问题。待改写 JSON 必须可严格解码为 UTF-8、键不重复且在读取预算内；保留无关数值的十进制精度，格式号须为确切的非负整数。切图 PNG 统一检查源文件长度、块结构和尺寸预算。不满足时保留原文件。根格式声明有歧义时整包交还原版。
 4. 最后写入目标声明：旧格式用 `pack_format`，现代格式用精确的 `min_format`、`max_format` 数组。工作树失败不发布产物，回退原路径。
@@ -212,7 +212,7 @@ mixin 源码不放在各适配器目录下，而是集中在 `adapters/shared/{c
 
 ### 3.3 纯转换 API
 
-- 独立 Gradle 子项目 `:api`（`api/`，通过 `api(project(":core"))` 依赖 `:core`）的 `top.syshub.viarp.api.ViaResourcePack` 提供不依赖 Fabric/Minecraft 的纯 Java 入口：`inspect(Path[, PackFormat])` 识别源包，`convert(UpgradeRequest)` 在临时工作树中复制、逐节点迁移并把产物写到调用方指定的输出路径。不访问游戏目录、配置或缓存，源包只读。目标格式默认 `latestTarget()`，输出形态默认跟随输入，默认不覆盖已有输出；错误通过 `UpgradeException.code()` 分类。对外产物 `ViaResourcePack-api-<version>.jar` 已内嵌 `:core` 的类与迁移资源，可单独使用。
+- 独立 Gradle 子项目 `:api`（`api/`，通过 `api(project(":core"))` 依赖 `:core`）的 `top.syshub.viarp.api.ViaResourcePack` 提供不依赖 Fabric/Minecraft 的纯 Java 入口：`inspect(Path[, PackFormat])` 识别源包，`convert(UpgradeRequest)` 对目录源建立惰性索引与 overlay、对 ZIP 源解包到临时工作树，再逐节点迁移并把产物写到调用方指定的输出路径。不访问游戏目录、配置或缓存，源包只读。目标格式默认 `latestTarget()`，输出形态默认跟随输入，默认不覆盖已有输出；错误通过 `UpgradeException.code()` 分类。对外产物 `ViaResourcePack-api-<version>.jar` 已内嵌 `:core` 的类与迁移资源，可单独使用。
 - 用法、类型与错误分类见 [API.md](API.md)。
 
 ### 3.4 命令行工具（CLI）
@@ -232,7 +232,7 @@ mixin 源码不放在各适配器目录下，而是集中在 `adapters/shared/{c
 
 通用 JAR 的 `viarp/migrations/` 下有制表符分隔的内置数据表（TSV）：旧图集坐标、纹理与语言键改名、音效事件和文件路径、用于识别原版实体贴图的 RGBA 指纹，以及旧出生蛋染色。Java 规则按对应格式读取这些表；它们不是外置依赖、用户配置或转换缓存。
 
-`UpgradeWorkspace` 仍以隔离磁盘工作树为迁移规则的兼容接口；`files()` 复用只保存路径的 `ResourceIndex` 快照，`selectFresh` 用于必须观察磁盘的子树扫描。`ResourcePackUpgrader.prepare` 启用有界文本 ChangeSet：新写入文本最多暂存 8 MiB；`readText/readObject/files` 可见暂存值，点名 `path()` 访问时冲刷该路径，预算耗尽按最久未访问项冲刷。`UpgradeSession` 暴露只读 `ResourceFileView`；`ZipTool.pack(ResourceFileView, ...)` 可把磁盘资源与暂存文本直接流入 ZIP，避免为了打包先把这些文本增量写回工作树。兼容入口 `ResourcePackUpgrader.upgrade` 与 API 的 DIRECTORY 输出会先全量冲刷；API/CLI ZIP 与模组 ZIP 直接从视图打包。超出文本读取上限的写入直接落盘。受控文本/流写入、复制、暂存发布、移动与删除都在首次磁盘变更前清空文本读取缓存和路径索引；PNG 编码、生成的字体 ZIP、overlay 复制及暂存 PNG 替换均通过失效入口。迁移规则若通过 `path()` 自行写文件，必须先调用 `invalidateReadCache()`。成功文本读取另有最多 8 MiB LRU 缓存，`readObject` 每次仍从文本新解析可变 Map。两个预算分别限定缓存和未冲刷改动；输入仍先复制/解包到磁盘工作树，未实现 source-backed lazy store。整包与 PNG 工作集仍在磁盘/图像临时对象中，这不是全内存资源包。
+`UpgradeWorkspace` 仍以隔离磁盘 overlay 为迁移规则的兼容接口；`files()` 复用只保存路径的 `ResourceIndex` 快照与不可变源路径索引，union 快照在受控变更时失效；`selectFresh` 用于必须观察磁盘的子树扫描。目录输入通过 `ResourcePackUpgrader.prepareDirectory` 建立 source-backed 视图：`readText` 与 `ResourceFileView` 直接读源文件，`Path` 访问时 copy-on-first-access；删除用 tombstone 隐藏源路径，写入优先显示 overlay。ZIP 输入目前仍解压到工作树。`ResourcePackUpgrader.prepare` 启用有界文本 ChangeSet：新写入文本最多暂存 8 MiB；`readText/readObject/files` 可见暂存值，点名 `path()` 访问时冲刷该路径，预算耗尽按最久未访问项冲刷。`UpgradeSession` 暴露只读 `ResourceFileView`；`ZipTool.pack(ResourceFileView, ...)` 可把目录源、磁盘 overlay 与暂存文本直接流入 ZIP。兼容入口 `ResourcePackUpgrader.upgrade` 与 API 的 DIRECTORY 输出会物化完整逻辑视图；API/CLI ZIP 与模组 ZIP 直接从视图打包。超出文本读取上限的写入直接落盘。受控文本/流写入、复制、暂存发布、移动与删除都在首次磁盘变更前清空文本读取缓存和路径索引；PNG 编码、生成的字体 ZIP、overlay 复制及暂存 PNG 替换均通过失效入口。迁移规则若通过 `path()` 自行写文件，必须先调用 `invalidateReadCache()`。成功文本读取另有最多 8 MiB LRU 缓存，`readObject` 每次仍从文本新解析可变 Map。两个预算分别限定缓存和未冲刷改动；源目录保持只读并在发布前复核 SHA-1。整包与 PNG 工作集仍可在磁盘/图像临时对象中，这不是全内存资源包。
 
 ## 4. 缓存
 
@@ -242,7 +242,7 @@ mixin 源码不放在各适配器目录下，而是集中在 `adapters/shared/{c
 
 持久转换缓存采用 **4 GiB 软预算**，不对用户提供容量设置。用各识别到的缓存条目下文件的逻辑长度求和：ZIP 算压缩后文件大小，目录算各文件大小，`meta.json` 和 `warnings.txt` 也计入。不算源包、`work/`、`stubs/`、配置、目录本身或文件系统分配块。
 
-缓存未命中时，目录源在复制过程中计算写入副本的摘要并与查缓存时的摘要比较，不再扫描和回读副本。ZIP 的缓存键仍取原始归档字节，不是解压得到的文件内容；解包结束后、迁移开始前复核原始 ZIP 摘要，发现读取期间源包变化则不发布产物。
+缓存未命中时，目录源不再复制整包；按需从不可变路径索引读取，overlay 只保存被迁移规则物化或改写的资源，并在迁移/打包结束后复核源目录 SHA-1，发现源变化则不发布产物。ZIP 的缓存键仍取原始归档字节，不是解压得到的文件内容；ZIP 输入目前仍在迁移前解包并复核原始归档 SHA-1。
 
 每个游戏进程在首次使用缓存前，按条目创建时间从旧到新尽力清理；不按最后访问时间清理。之后新增的条目可让总大小再次超过预算。退出游戏后删 `cache/` 不影响源包。
 

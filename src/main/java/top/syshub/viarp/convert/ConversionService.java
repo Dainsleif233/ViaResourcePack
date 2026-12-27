@@ -492,28 +492,27 @@ public final class ConversionService {
         Path work = Files.createTempDirectory(paths.workDir(), "job-");
         Path unpacked = work.resolve("pack");
         PackFormat from = pack.format();
+        ResourcePackUpgrader.UpgradeSession session = null;
         long started = System.currentTimeMillis();
         ViaRpLog.info("Upgrading {} pack {} from format {} to {}",
                 kind == PackKind.LOCAL ? "local" : "server", source.getFileName(), from, target);
         try {
             if (zip) {
                 ZipTool.extract(source, unpacked);
-                // 缓存按归档原始字节寻址，解压条目的 CRC 不能替代源 ZIP 校验。
                 if (!sha1.equals(PathIo.sha1(source))) {
                     throw new IOException("Resource pack changed during ZIP extraction");
                 }
-            } else if (!sha1.equals(PathIo.copyDirectoryAndSha1(source, unpacked))) {
-                throw new IOException("Resource pack changed during the directory copy");
             }
-            PackInput snapshot = PackInput.inspect(unpacked, false);
+            PackInput snapshot = PackInput.inspect(zip ? unpacked : source, false);
             if (!from.equals(snapshot.format()) || !snapshot.canUpgradeTo(target)) {
                 throw new IOException("Resource pack changed while preparing the upgrade");
             }
             if (progress != null) {
                 progress.stage(ConversionBatch.Stage.MIGRATING);
             }
-            ResourcePackUpgrader.UpgradeSession session =
-                    ResourcePackUpgrader.prepare(unpacked, snapshot, target, config.verbose());
+            session = zip
+                    ? ResourcePackUpgrader.prepare(unpacked, snapshot, target, config.verbose())
+                    : ResourcePackUpgrader.prepareDirectory(source, unpacked, snapshot, target, config.verbose());
             List<String> warnings = session.warnings();
             if (progress != null) {
                 progress.stage(ConversionBatch.Stage.SAVING);
@@ -523,6 +522,9 @@ public final class ConversionService {
                 Path packed = work.resolve("packed.zip");
                 // 服务器包必须保持 ZIP 供原版 FilePackResources 读取；条目不压缩，省去迁移后的压缩开销。
                 ZipTool.pack(session.resources(), packed, ZipTool.NO_COMPRESSION);
+                if (!sha1.equals(PathIo.sha1(source))) {
+                    throw new IOException("Resource pack changed while publishing the conversion");
+                }
                 PathIo.move(packed, destination);
             } else {
                 PathIo.move(unpacked, destination);
@@ -549,6 +551,13 @@ public final class ConversionService {
                     System.currentTimeMillis() - started, destination);
             return destination;
         } finally {
+            if (session != null) {
+                try {
+                    session.close();
+                } catch (IOException ignored) {
+                    // The temporary work tree is removed below; source cleanup cannot publish partial output.
+                }
+            }
             PathIo.deleteQuietly(work);
         }
     }
