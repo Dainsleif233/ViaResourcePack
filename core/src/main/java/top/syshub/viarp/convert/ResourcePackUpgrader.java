@@ -34,7 +34,7 @@ public final class ResourcePackUpgrader {
         if (!source.canUpgradeTo(target) || !canUpgrade(from, target)) {
             throw new IOException("No upward route from " + from + " to " + target);
         }
-        UpgradeWorkspace pack = new UpgradeWorkspace(workDir);
+        UpgradeWorkspace pack = new UpgradeWorkspace(workDir, true);
         PackMetadata metadata = source.metadata();
         if (metadata != null) {
             projectOverlays(pack, metadata.overlaysFor(from));
@@ -64,6 +64,7 @@ public final class ResourcePackUpgrader {
         }
         PackMetadata migrated = PackMetadata.parse(migratedText);
         pack.writeText("pack.mcmeta", migrated.withProjectedOverlays(target));
+        pack.flushPendingWrites();
         return pack.warnings();
     }
 

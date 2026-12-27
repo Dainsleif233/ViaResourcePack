@@ -63,6 +63,7 @@ class UpgradeWorkspaceTextCacheTest {
         for (int i = 0; i < 5; i++) {
             workspace.writeNewText("assets/minecraft/" + i + ".txt", text);
         }
+        workspace.flushPendingWrites();
         for (int i = 0; i < 5; i++) {
             workspace.readText("assets/minecraft/" + i + ".txt", "test");
         }

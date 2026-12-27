@@ -34,22 +34,35 @@ public final class UpgradeWorkspace {
     public static final String VANILLA = "assets/minecraft/";
     private static final int MAX_TEXT_BYTES = 4 * 1024 * 1024;
     private static final int MAX_CACHED_TEXT_BYTES = 8 * 1024 * 1024;
+    private static final int MAX_PENDING_TEXT_BYTES = 8 * 1024 * 1024;
     private static final int MAX_WARNINGS = 256;
     private static final int MAX_WARNING_LENGTH = 2048;
 
     private final Path root;
     private final ResourceIndex resourceIndex;
+    private final boolean bufferTextWrites;
     private final Map<String, CachedText> cachedText = new LinkedHashMap<String, CachedText>(16, 0.75f, true);
+    private final Map<String, PendingText> pendingText = new LinkedHashMap<String, PendingText>(16, 0.75f, true);
     private int cachedTextBytes;
+    private int pendingTextBytes;
     private final Set<String> warnings = new LinkedHashSet<String>();
     private boolean warningsTruncated;
 
     public UpgradeWorkspace(Path root) {
+        this(root, false);
+    }
+
+    UpgradeWorkspace(Path root, boolean bufferTextWrites) {
         this.root = root.toAbsolutePath().normalize();
         this.resourceIndex = new ResourceIndex(this.root);
+        this.bufferTextWrites = bufferTextWrites;
     }
 
     public Path path(String name) throws IOException {
+        return path(name, true);
+    }
+
+    private Path path(String name, boolean flushPending) throws IOException {
         if (name.isEmpty() || name.indexOf('\\') >= 0 || name.indexOf(':') >= 0) {
             throw new IOException("Invalid pack path: " + name);
         }
@@ -63,6 +76,9 @@ public final class UpgradeWorkspace {
                 throw new IOException("Pack path is a symbolic link: " + name);
             }
         }
+        if (flushPending) {
+            flushPendingText(name, result);
+        }
         return result;
     }
 
@@ -71,7 +87,19 @@ public final class UpgradeWorkspace {
     }
 
     public List<String> files() throws IOException {
-        return resourceIndex.files();
+        List<String> result = resourceIndex.files();
+        if (pendingText.isEmpty()) {
+            return result;
+        }
+        Set<String> paths = new java.util.TreeSet<String>(result);
+        paths.addAll(pendingText.keySet());
+        return new ArrayList<String>(paths);
+    }
+
+    /** 先冲刷文本增量，再执行必须观察磁盘快照的子树查询。 */
+    public List<String> selectFresh(ResourceIndex.Query query) throws IOException {
+        flushPendingWrites();
+        return resourceIndex.selectFresh(query);
     }
 
     /** 返回只保存路径的候选索引；工作区写入方法会自动使其失效。 */
@@ -81,6 +109,7 @@ public final class UpgradeWorkspace {
 
     /** 返回相对路径；需要目录时用末尾的 '/' 区分目录与文件。 */
     public List<String> entries(final boolean includeDirectories) throws IOException {
+        flushPendingWrites();
         final List<String> result = new ArrayList<String>();
         Files.walkFileTree(root, new SimpleFileVisitor<Path>() {
             @Override
@@ -160,11 +189,40 @@ public final class UpgradeWorkspace {
     }
 
     public void writeText(String relative, String text) throws IOException {
-        beforeDirectWrite();
-        PathIo.writeString(path(relative), text);
+        Path file = path(relative, false);
+        if (!bufferTextWrites) {
+            beforeDirectWrite();
+            PathIo.writeString(file, text);
+            return;
+        }
+        byte[] bytes = text.getBytes(StandardCharsets.UTF_8);
+        int estimatedBytes = estimatePendingBytes(text, bytes.length);
+        if (bytes.length > MAX_TEXT_BYTES || estimatedBytes > MAX_PENDING_TEXT_BYTES) {
+            PendingText previous = pendingText.remove(relative);
+            if (previous != null) {
+                pendingTextBytes -= previous.estimatedBytes;
+            }
+            beforeDirectWrite();
+            PathIo.writeString(file, text);
+            return;
+        }
+        cachedTextBytes -= removeCachedText(relative);
+        PendingText previous = pendingText.put(relative, new PendingText(text, estimatedBytes));
+        if (previous != null) {
+            pendingTextBytes -= previous.estimatedBytes;
+        }
+        pendingTextBytes += estimatedBytes;
+        while (pendingTextBytes > MAX_PENDING_TEXT_BYTES) {
+            String oldest = pendingText.keySet().iterator().next();
+            path(oldest);
+        }
     }
 
     public String readText(String relative, String context) throws IOException {
+        PendingText pending = pendingText.get(relative);
+        if (pending != null) {
+            return pending.text;
+        }
         CachedText cached = cachedText.get(relative);
         if (cached != null) {
             return cached.text;
@@ -188,9 +246,35 @@ public final class UpgradeWorkspace {
 
     /** 迁移规则通过已验证 Path 直接修改文件后，显式调用此方法使内容与路径快照一并失效。 */
     public void invalidateReadCache() {
+        clearTextCache();
+        resourceIndex.invalidate();
+    }
+
+    private void clearTextCache() {
         cachedText.clear();
         cachedTextBytes = 0;
-        resourceIndex.invalidate();
+    }
+
+    private static int estimatePendingBytes(String text, int utf8Bytes) {
+        return Math.max(256, Math.max(utf8Bytes, text.length() * 2));
+    }
+
+    private void flushPendingText(String relative, Path file) throws IOException {
+        PendingText pending = pendingText.get(relative);
+        if (pending == null) {
+            return;
+        }
+        beforeDirectWrite();
+        PathIo.writeString(file, pending.text);
+        pendingText.remove(relative);
+        pendingTextBytes -= pending.estimatedBytes;
+    }
+
+    /** 将有界文本增量写入工作树，供转换完成后的校验与 ZIP 发布读取。 */
+    public void flushPendingWrites() throws IOException {
+        for (String relative : new ArrayList<String>(pendingText.keySet())) {
+            path(relative);
+        }
     }
 
     int cachedTextEntries() {
@@ -199,6 +283,14 @@ public final class UpgradeWorkspace {
 
     int cachedTextBytes() {
         return cachedTextBytes;
+    }
+
+    int pendingTextEntries() {
+        return pendingText.size();
+    }
+
+    int pendingTextBytes() {
+        return pendingTextBytes;
     }
 
     private int removeCachedText(String relative) {
@@ -226,6 +318,16 @@ public final class UpgradeWorkspace {
         private final int estimatedBytes;
 
         private CachedText(String text, int estimatedBytes) {
+            this.text = text;
+            this.estimatedBytes = estimatedBytes;
+        }
+    }
+
+    private static final class PendingText {
+        private final String text;
+        private final int estimatedBytes;
+
+        private PendingText(String text, int estimatedBytes) {
             this.text = text;
             this.estimatedBytes = estimatedBytes;
         }
@@ -353,11 +455,34 @@ public final class UpgradeWorkspace {
     }
 
     public void writeNewText(String relative, String text) throws IOException {
-        Path file = path(relative);
-        beforeDirectWrite();
-        Files.createDirectories(file.getParent());
-        Files.write(file, text.getBytes(StandardCharsets.UTF_8),
-                StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE);
+        Path file = path(relative, false);
+        if (pendingText.containsKey(relative) || Files.exists(file, LinkOption.NOFOLLOW_LINKS)) {
+            throw new java.nio.file.FileAlreadyExistsException(file.toString());
+        }
+        byte[] bytes = text.getBytes(StandardCharsets.UTF_8);
+        if (!bufferTextWrites) {
+            beforeDirectWrite();
+            Files.createDirectories(file.getParent());
+            Files.write(file, bytes, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE);
+            return;
+        }
+        int estimatedBytes = estimatePendingBytes(text, bytes.length);
+        if (bytes.length > MAX_TEXT_BYTES || estimatedBytes > MAX_PENDING_TEXT_BYTES) {
+            beforeDirectWrite();
+            Files.createDirectories(file.getParent());
+            Files.write(file, bytes, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE);
+            return;
+        }
+        cachedTextBytes -= removeCachedText(relative);
+        PendingText previous = pendingText.put(relative, new PendingText(text, estimatedBytes));
+        if (previous != null) {
+            pendingTextBytes -= previous.estimatedBytes;
+        }
+        pendingTextBytes += estimatedBytes;
+        while (pendingTextBytes > MAX_PENDING_TEXT_BYTES) {
+            String oldest = pendingText.keySet().iterator().next();
+            path(oldest);
+        }
     }
 
     public void warnFormat(int format, String file, String message) {
