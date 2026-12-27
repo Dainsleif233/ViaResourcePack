@@ -10,7 +10,9 @@ import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.Enumeration;
+import java.util.List;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 import java.util.zip.ZipOutputStream;
@@ -38,6 +40,14 @@ class ZipToolTest {
         ZipTool.pack(treeB, zipB);
 
         assertThat(Files.readAllBytes(zipA)).isEqualTo(Files.readAllBytes(zipB));
+        try (ZipFile archive = new ZipFile(zipA.toFile())) {
+            List<String> names = new ArrayList<String>();
+            Enumeration<? extends ZipEntry> entries = archive.entries();
+            while (entries.hasMoreElements()) {
+                names.add(entries.nextElement().getName());
+            }
+            assertThat(names).containsExactly("assets/minecraft/a.txt", "z.txt");
+        }
 
         Path extracted = temp.resolve("extracted");
         ZipTool.extract(zipA, extracted);

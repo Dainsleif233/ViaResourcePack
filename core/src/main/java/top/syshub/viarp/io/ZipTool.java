@@ -261,21 +261,21 @@ public final class ZipTool {
         if (parent != null) {
             Files.createDirectories(parent);
         }
-        final List<Path> files = new ArrayList<Path>();
+        final List<PackEntry> files = new ArrayList<PackEntry>();
         Files.walkFileTree(source, new SimpleFileVisitor<Path>() {
             @Override
             public FileVisitResult visitFile(Path file, BasicFileAttributes attrs) throws IOException {
                 if (!attrs.isRegularFile() || attrs.isSymbolicLink()) {
                     throw new IOException("Not a regular pack resource: " + file);
                 }
-                files.add(file);
+                files.add(new PackEntry(file, relative(source, file)));
                 return FileVisitResult.CONTINUE;
             }
         });
-        Collections.sort(files, new Comparator<Path>() {
+        Collections.sort(files, new Comparator<PackEntry>() {
             @Override
-            public int compare(Path a, Path b) {
-                return relative(source, a).compareTo(relative(source, b));
+            public int compare(PackEntry a, PackEntry b) {
+                return a.name.compareTo(b.name);
             }
         });
 
@@ -284,8 +284,9 @@ public final class ZipTool {
             out.setLevel(compressionLevel);
         }
         try {
-            for (Path file : files) {
-                ZipEntry entry = new ZipEntry(relative(source, file));
+            for (PackEntry packedFile : files) {
+                Path file = packedFile.path;
+                ZipEntry entry = new ZipEntry(packedFile.name);
                 entry.setTime(0L);
                 byte[] buffered = null;
                 if (compressionLevel == NO_COMPRESSION) {
@@ -330,6 +331,16 @@ public final class ZipTool {
             }
         }
         return crc.getValue();
+    }
+
+    private static final class PackEntry {
+        private final Path path;
+        private final String name;
+
+        PackEntry(Path path, String name) {
+            this.path = path;
+            this.name = name;
+        }
     }
 
     private static String relative(Path root, Path file) {
