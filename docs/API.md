@@ -1,62 +1,66 @@
-# 纯转换 API
+# 在 Java 中转换资源包
 
-独立的 Gradle 子项目 `:api`（`api/`）在 `top.syshub.viarp.api` 包中提供不依赖 Fabric 或 Minecraft
-的纯 Java 转换入口，通过 `api(project(":core"))` 使用纯转换引擎 `:core`。产物
-`api/build/libs/ViaResourcePack-api-<version>.jar` 已包含 `:core` 的类与迁移资源，以普通 JAR 方式
-独立运行时只需这一个 jar；`:core` 不再单独产出或分发 `ViaResourcePack-core-<version>.jar`。
+API JAR 是给 Java 程序调用的库，不能用 `java -jar` 直接运行。只想在终端转换资源包，请用 [CLI](CLI.md)。
 
-命令行工具 `:cli`（`cli/`）只通过本 API 工作，用法与输出约定见 [CLI.md](CLI.md)。
+## 1. 获取并引入 JAR
 
-它只读写调用方指定的源路径与输出路径：不访问游戏目录，不读写配置，不使用或生成转换缓存，
-不查询当前安装的 Minecraft 版本。转换在系统临时目录中的私有工作树完成，完成后清理临时目录；
-源资源包始终只读。
+在本仓库用 JDK 25 执行 `./gradlew :api:jar`（Windows 可用 `.\gradlew.bat :api:jar`）。
+把 `api/build/libs/` 下生成的 `ViaResourcePack-api-<version>.jar` 复制到你项目的 `libs/`，
+以下示例把这个副本命名为 `ViaResourcePack-api.jar`。新版 JAR 已包含转换引擎和迁移资源，
+不需要另加 core、Fabric 或 Minecraft。**GitHub 上已发布的 2.4.0 附件仍是旧版拆包**，
+要只用一个 JAR，请从包含合并改动的源码构建，不要直接用那个附件。
 
-## 快速示例
+Gradle 项目在自己的依赖块中添加：
+
+```kotlin
+dependencies {
+    implementation(files("libs/ViaResourcePack-api.jar"))
+}
+```
+
+## 2. 转换一个资源包
+
+下面把 `old-pack.zip` 升到库支持的最新格式，写成 `new-pack.zip`。原包不会被修改，
+输出已存在时不会覆盖。把示例保存为 `ConvertPack.java`：
 
 ```java
-import java.nio.file.Path;
 import java.nio.file.Paths;
-import java.util.List;
-
-import top.syshub.viarp.api.ErrorCode;
-import top.syshub.viarp.api.PackInspection;
-import top.syshub.viarp.api.UpgradeException;
 import top.syshub.viarp.api.UpgradeRequest;
 import top.syshub.viarp.api.UpgradeResult;
 import top.syshub.viarp.api.ViaResourcePack;
-import top.syshub.viarp.pack.PackFormat;
 
-public class Example {
+public class ConvertPack {
     public static void main(String[] args) throws Exception {
-        Path source = Paths.get("old-pack.zip");
-        PackInspection inspection = ViaResourcePack.inspect(source);
-        System.out.println(ViaResourcePack.version() + " latest=" + ViaResourcePack.latestTarget()
-                + " detected=" + inspection.format() + " upgradable=" + inspection.isUpgradable());
-        if (!inspection.isUpgradable()) {
-            return;
-        }
-
-        UpgradeRequest request = UpgradeRequest.builder(source, Paths.get("new-pack.zip"))
-                .target(PackFormat.of(104, 0))   // 可省略，默认 ViaResourcePack.latestTarget()
-                // .outputKind(PackFileKind.DIRECTORY) // 可省略，默认跟随输入形态
-                .overwrite(false)                // 默认不覆盖已存在的输出
-                .build();
-        try {
-            UpgradeResult result = ViaResourcePack.convert(request);
-            System.out.println("changed=" + result.filesChanged());
-            List<String> files = result.changedFiles();
-            List<String> warnings = result.warnings();
-            System.out.println(files + " / " + warnings);
-        } catch (UpgradeException e) {
-            if (e.code() == ErrorCode.OUTPUT_EXISTS) {
-                System.err.println("输出已存在：" + e.getMessage());
-            } else {
-                throw e;
-            }
+        UpgradeResult result = ViaResourcePack.convert(UpgradeRequest.builder(
+                Paths.get("old-pack.zip"), Paths.get("new-pack.zip")).build());
+        System.out.println("Output: " + result.output());
+        for (String warning : result.warnings()) {
+            System.err.println(warning);
         }
     }
 }
 ```
+
+不用 Gradle 也可以运行。在含有 `ConvertPack.java`、`old-pack.zip` 和 `libs/` 的目录执行：
+
+```sh
+javac -cp "libs/ViaResourcePack-api.jar" ConvertPack.java
+# Windows
+java -cp ".;libs/ViaResourcePack-api.jar" ConvertPack
+# Linux / macOS
+java -cp ".:libs/ViaResourcePack-api.jar" ConvertPack
+```
+
+## 3. 按需指定选项
+
+- **先检查再转换**：`ViaResourcePack.inspect(source)` 读取源格式，`isUpgradable()` 告诉你能否升到默认目标。
+  如果已选定目标，用 `ViaResourcePack.inspect(source, target)` 检查同一个目标。
+- **指定目标格式**：在 `build()` 前调用 `.target(PackFormat.of(104, 0))`（需导入
+  `top.syshub.viarp.pack.PackFormat`）。这里填的是**资源包格式号**，不是 Minecraft 版本号。
+- **改变输出形态**：源可以是 ZIP 或目录，默认输出同种形态。需要输出目录时，用目录路径并调用
+  `.outputKind(PackFileKind.DIRECTORY)`（需导入 `top.syshub.viarp.api.PackFileKind`）。
+- **允许替换输出**：确认不需要旧输出后再调用 `.overwrite(true)`。这会整体替换输出路径，不会合并内容。
+- **处理失败**：捕获 `UpgradeException`，用 `e.code()` 区分输出已存在、输入无效等情况，见下方[错误分类](#错误分类)。
 
 ## 公开入口
 
@@ -100,6 +104,7 @@ public class Example {
 
 ## 行为约定
 
+- **不访问游戏环境**：不读取游戏目录、配置或缓存，也不查询本机安装的 Minecraft 版本。
 - **源包只读**：目录源先复制到临时工作树，ZIP 源先安全解压到临时工作树；之后只修改工作树中的副本。
   复制/解压期间会校验源快照，检测到变化则报 `INVALID_SOURCE`。
 - **不进行原地转换**：输出路径不能等于源路径，不能位于源目录内部，也不能包含源路径。需要覆盖输出时也要保持
