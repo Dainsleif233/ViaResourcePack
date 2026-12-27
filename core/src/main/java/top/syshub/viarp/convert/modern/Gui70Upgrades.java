@@ -45,7 +45,7 @@ final class Gui70Upgrades {
             discard(workspace, SMALL, "the pack already ships effect_background.png");
             return;
         }
-        UpgradePng.Png png = UpgradePng.dimensions(workspace.path(SMALL + ".png"));
+        UpgradePng.Png png = UpgradePng.dimensions(workspace, SMALL + ".png");
         workspace.copyFile(SMALL + ".png", TARGET + ".png");
         if (workspace.hasFile(SMALL + ".png.mcmeta")) {
             workspace.deleteFile(SMALL + ".png.mcmeta");

@@ -147,7 +147,7 @@ final class ClassicWidgetDetails {
         compact.setRect(half, 0, image.getSubimage(width - half, 0, half, newHeight).getRaster());
         BufferedImage result = new BufferedImage(color, compact, color.isAlphaPremultiplied(), null);
         try {
-            UpgradePng.write(path, result);
+            UpgradePng.write(workspace, file, result);
             writeCompactHandleMcmeta(workspace, file);
         } finally {
             result.flush();
@@ -209,7 +209,7 @@ final class ClassicWidgetDetails {
         }
         BufferedImage image;
         try {
-            image = UpgradePng.scaledSheet(workspace.path(sheet.path), sheet.width, sheet.height);
+            image = UpgradePng.scaledSheet(workspace, sheet.path, sheet.width, sheet.height);
         } catch (IOException e) {
             workspace.warn("GUI widget [" + sheet.path + "] cannot split legacy PNG; retaining legacy image (" + e.getMessage() + ")");
             return false;
@@ -218,7 +218,7 @@ final class ClassicWidgetDetails {
             int scale = image.getWidth() / sheet.width;
             for (Sprite sprite : missing) {
                 String target = WIDGET + sprite.id + ".png";
-                UpgradePng.writeNew(workspace.path(target), sprite.crop(image, scale));
+                UpgradePng.writeNew(workspace, target, sprite.crop(image, scale));
                 if (sprite.border != null) {
                     // GUI 元数据采用逻辑尺寸，高清包只缩放像素矩形。
                     String metadata = "{\"gui\":{\"scaling\":{\"type\":\"nine_slice\",\"width\":" + sprite.width

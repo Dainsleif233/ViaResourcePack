@@ -102,7 +102,7 @@ final class ClassicGuiSheets {
         int baseHeight = baseHeight(sheet);
         BufferedImage sheetImg;
         try {
-            sheetImg = UpgradePng.scaledSheet(workspace.path(source), baseWidth, baseHeight);
+            sheetImg = UpgradePng.scaledSheet(workspace, source, baseWidth, baseHeight);
         } catch (IOException ex) {
             workspace.warn("Format 16 [" + source + "] cannot split legacy PNG; retaining legacy image (" + ex.getMessage() + ")");
             return false;
@@ -113,7 +113,7 @@ final class ClassicGuiSheets {
                 String target = SPRITES + sprite.id + ".png";
                 BufferedImage cut = sheetImg.getSubimage(sprite.x * scale, sprite.y * scale,
                         sprite.width * scale, sprite.height * scale);
-                UpgradePng.writeNew(workspace.path(target), cut);
+                UpgradePng.writeNew(workspace, target, cut);
                 occupied.add(UpgradeWorkspace.fold(target));
                 if (sprite.border != 0) {
                     // 九宫格是逻辑尺寸，不乘高清纹理的像素倍率。

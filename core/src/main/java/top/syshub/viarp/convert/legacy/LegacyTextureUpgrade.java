@@ -72,7 +72,7 @@ public final class LegacyTextureUpgrade {
                                       String name, String domain, Map<Integer, String> tiles) throws IOException {
         BufferedImage image;
         try {
-            image = UpgradePng.atlas(workspace.path(name), GRID, GRID);
+            image = UpgradePng.atlas(workspace, name, GRID, GRID);
         } catch (IOException e) {
             workspace.warn("Legacy atlas " + name + " not split, retaining original image: " + e.getMessage());
             return;
@@ -104,7 +104,7 @@ public final class LegacyTextureUpgrade {
                 int index = entry.getKey();
                 // 子图沿用原始光栅和色彩模型，不做缩放、混合或精度转换。
                 BufferedImage tile = image.getSubimage(index % GRID * width, index / GRID * height, width, height);
-                UpgradePng.writeNew(workspace.path(target), tile);
+                UpgradePng.writeNew(workspace, target, tile);
                 occupied.add(UpgradeWorkspace.fold(target));
                 written++;
             }
@@ -226,7 +226,7 @@ public final class LegacyTextureUpgrade {
             return sampling;
         }
         try {
-            Png png = UpgradePng.dimensions(workspace.path(source));
+            Png png = UpgradePng.dimensions(workspace, source);
             String generated = animationMetadata(source, png, readUtf8(workspace.path(textFile)));
             obsoleteTexts.add(textFile);
             return generated;

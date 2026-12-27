@@ -122,11 +122,8 @@ public final class ResourcePackUpgrader {
                 part = part.substring(0, last + 1);
             }
         }
-        pack.invalidateReadCache();
         for (Map.Entry<String, String> source : sources.entrySet()) {
-            Path destination = pack.path(source.getKey());
-            Files.createDirectories(destination.getParent());
-            Files.copy(pack.path(source.getValue()), destination, StandardCopyOption.REPLACE_EXISTING);
+            pack.copyFileReplacing(source.getValue(), source.getKey());
         }
     }
 

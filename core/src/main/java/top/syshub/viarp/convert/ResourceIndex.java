@@ -28,7 +28,7 @@ public final class ResourceIndex {
         this.root = root.toAbsolutePath().normalize();
     }
 
-    /** 建立或刷新索引；返回排序后的逻辑路径快照。 */
+    /** 返回排序后的逻辑路径快照；快照失效后在本次调用中重新建立。 */
     public List<String> files() throws IOException {
         return new ArrayList<String>(snapshot());
     }

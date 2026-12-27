@@ -113,7 +113,7 @@ final class PanoramaCubeMapUpgrade {
             }
             // 六面全部成功编码方可替换。I/O 失败向上传播，转换不发布不完整的工作树。
             for (int i = 0; i < FACE_COUNT; i++) {
-                Files.move(stagedFace(staging, i), faces[i], StandardCopyOption.REPLACE_EXISTING);
+                workspace.moveStagedFile(stagedFace(staging, i), names[i], StandardCopyOption.REPLACE_EXISTING);
             }
         } finally {
             PathIo.deleteRecursively(staging);

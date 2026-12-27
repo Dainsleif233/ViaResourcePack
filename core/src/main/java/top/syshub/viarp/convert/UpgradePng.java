@@ -32,17 +32,34 @@ public final class UpgradePng {
         return read(path, null);
     }
 
+    public static Png dimensions(UpgradeWorkspace workspace, String relative) throws IOException {
+        return dimensions(workspace.path(relative));
+    }
+
     public static BufferedImage atlas(Path path, int columns, int rows) throws IOException {
         return read(path, (width, height) -> width % columns == 0 && height % rows == 0).image;
+    }
+
+    public static BufferedImage atlas(UpgradeWorkspace workspace, String relative, int columns, int rows) throws IOException {
+        return atlas(workspace.path(relative), columns, rows);
     }
 
     public static BufferedImage scaledSheet(Path path, int baseWidth, int baseHeight) throws IOException {
         return read(path, (width, height) -> width % baseWidth == 0 && height == width / baseWidth * baseHeight).image;
     }
 
+    public static BufferedImage scaledSheet(UpgradeWorkspace workspace, String relative, int baseWidth, int baseHeight)
+            throws IOException {
+        return scaledSheet(workspace.path(relative), baseWidth, baseHeight);
+    }
+
     /** 读取整张图（任意尺寸），仍走统一的 PNG 结构、边数与像素上限校验。 */
     public static BufferedImage image(Path path) throws IOException {
         return read(path, (width, height) -> true).image;
+    }
+
+    public static BufferedImage image(UpgradeWorkspace workspace, String relative) throws IOException {
+        return image(workspace.path(relative));
     }
 
     /** ImageReader 只读第零帧；先验证 PNG 文件大小、两个边长与像素乘积，再准许像素解压。 */
@@ -113,8 +130,20 @@ public final class UpgradePng {
         write(path, image, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE);
     }
 
+    public static void writeNew(UpgradeWorkspace workspace, String relative, BufferedImage image) throws IOException {
+        Path path = workspace.path(relative);
+        workspace.beforeDirectWrite();
+        writeNew(path, image);
+    }
+
     public static void write(Path path, BufferedImage image) throws IOException {
         write(path, image, StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING, StandardOpenOption.WRITE);
+    }
+
+    public static void write(UpgradeWorkspace workspace, String relative, BufferedImage image) throws IOException {
+        Path path = workspace.path(relative);
+        workspace.beforeDirectWrite();
+        write(path, image);
     }
 
     private static void write(Path path, BufferedImage image, StandardOpenOption... options) throws IOException {

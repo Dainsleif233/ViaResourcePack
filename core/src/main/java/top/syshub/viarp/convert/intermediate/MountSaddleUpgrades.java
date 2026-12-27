@@ -130,7 +130,7 @@ final class MountSaddleUpgrades {
                 }
                 if (saddle != null) {
                     try {
-                        UpgradePng.writeNew(workspace.path(target), saddle);
+                        UpgradePng.writeNew(workspace, target, saddle);
                     } catch (FileAlreadyExistsException ex) {
                         warn("kept existing saddle texture: " + target);
                     }

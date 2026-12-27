@@ -78,15 +78,15 @@ final class ClassicClockTextures {
         }
         BufferedImage strip;
         try {
-            strip = UpgradePng.scaledSheet(workspace.path(source), 16, 16 * frameCount);
+            strip = UpgradePng.scaledSheet(workspace, source, 16, 16 * frameCount);
         } catch (IOException failure) {
             warn(workspace, source, "Could not read legacy frame strip with standard layout (" + failure.getMessage() + "); skipped extraction");
             return;
         }
         int size = strip.getWidth();
         for (int frame = 0; frame < frameCount; frame++) {
-            Path target = workspace.path(TEXTURES + frameName(item, frame) + ".png");
-            UpgradePng.writeNew(target, strip.getSubimage(0, frame * size, size, size));
+            String target = TEXTURES + frameName(item, frame) + ".png";
+            UpgradePng.writeNew(workspace, target, strip.getSubimage(0, frame * size, size, size));
         }
         workspace.deleteFile(source);
         if (hasMeta) {

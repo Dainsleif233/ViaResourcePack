@@ -1,6 +1,7 @@
 package top.syshub.viarp.convert;
 
 import java.io.IOException;
+import java.io.OutputStream;
 import java.nio.ByteBuffer;
 import java.nio.charset.CharacterCodingException;
 import java.nio.charset.StandardCharsets;
@@ -9,6 +10,7 @@ import java.nio.file.FileVisitResult;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
+import java.nio.file.CopyOption;
 import java.nio.file.SimpleFileVisitor;
 import java.nio.file.StandardOpenOption;
 import java.nio.file.attribute.BasicFileAttributes;
@@ -69,8 +71,7 @@ public final class UpgradeWorkspace {
     }
 
     public List<String> files() throws IOException {
-        // 尚有迁移规则绕过 workspace 直接改磁盘；通用列表暂不复用缓存快照。
-        return entries(false);
+        return resourceIndex.files();
     }
 
     /** 返回只保存路径的候选索引；工作区写入方法会自动使其失效。 */
@@ -132,8 +133,7 @@ public final class UpgradeWorkspace {
                 throw new IOException("Pack migration path collision: " + original + " -> " + destination);
             }
         }
-        invalidateReadCache();
-        resourceIndex.invalidate();
+        beforeDirectWrite();
         Path staging = Files.createTempDirectory(root, ".viarp-move-");
         Map<Path, Path> staged = new LinkedHashMap<Path, Path>();
         for (Map.Entry<String, Path> source : originals.entrySet()) {
@@ -160,8 +160,7 @@ public final class UpgradeWorkspace {
     }
 
     public void writeText(String relative, String text) throws IOException {
-        invalidateReadCache();
-        resourceIndex.invalidate();
+        beforeDirectWrite();
         PathIo.writeString(path(relative), text);
     }
 
@@ -187,10 +186,11 @@ public final class UpgradeWorkspace {
         }
     }
 
-    /** 迁移规则通过已验证 Path 直接写入文件后，显式调用此方法使文本读取缓存失效。 */
+    /** 迁移规则通过已验证 Path 直接修改文件后，显式调用此方法使内容与路径快照一并失效。 */
     public void invalidateReadCache() {
         cachedText.clear();
         cachedTextBytes = 0;
+        resourceIndex.invalidate();
     }
 
     int cachedTextEntries() {
@@ -301,11 +301,36 @@ public final class UpgradeWorkspace {
     }
 
     public void copyFile(String from, String to) throws IOException {
-        invalidateReadCache();
-        resourceIndex.invalidate();
         Path destination = path(to);
+        beforeDirectWrite();
         Files.createDirectories(destination.getParent());
         Files.copy(path(from), destination);
+    }
+
+    public void copyFileReplacing(String from, String to) throws IOException {
+        Path source = path(from);
+        Path destination = path(to);
+        beforeDirectWrite();
+        Files.createDirectories(destination.getParent());
+        Files.copy(source, destination, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+    }
+
+    public OutputStream newOutputStream(String relative, java.nio.file.OpenOption... options) throws IOException {
+        Path file = path(relative);
+        beforeDirectWrite();
+        Files.createDirectories(file.getParent());
+        return Files.newOutputStream(file, options);
+    }
+
+    public void moveStagedFile(Path staged, String destination, CopyOption... options) throws IOException {
+        Path target = path(destination);
+        beforeDirectWrite();
+        Files.createDirectories(target.getParent());
+        Files.move(staged, target, options);
+    }
+
+    void beforeDirectWrite() {
+        invalidateReadCache();
     }
 
     public void deleteFile(String relative) throws IOException {
@@ -329,9 +354,8 @@ public final class UpgradeWorkspace {
 
     public void writeNewText(String relative, String text) throws IOException {
         Path file = path(relative);
+        beforeDirectWrite();
         Files.createDirectories(file.getParent());
-        invalidateReadCache();
-        resourceIndex.invalidate();
         Files.write(file, text.getBytes(StandardCharsets.UTF_8),
                 StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE);
     }

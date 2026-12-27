@@ -155,7 +155,7 @@ public final class GuiAtlasUpgrade {
         }
         BufferedImage sheet;
         try {
-            sheet = UpgradePng.scaledSheet(workspace.path(source), edge, edge);
+            sheet = UpgradePng.scaledSheet(workspace, source, edge, edge);
         } catch (IOException ex) {
             workspace.warn("Atlas split: cannot split legacy PNG (" + ex.getMessage() + "); the legacy sheet is no longer read"
                     + " by the target version, so its sprites stay inactive until the sheet is split by hand: " + source);
@@ -165,7 +165,7 @@ public final class GuiAtlasUpgrade {
             int scale = sheet.getWidth() / edge;
             for (Sprite sprite : missing) {
                 String target = directory + sprite.name + ".png";
-                UpgradePng.writeNew(workspace.path(target), sheet.getSubimage(sprite.x * scale, sprite.y * scale,
+                UpgradePng.writeNew(workspace, target, sheet.getSubimage(sprite.x * scale, sprite.y * scale,
                         sprite.width * scale, sprite.height * scale));
                 occupied.add(UpgradeWorkspace.fold(target));
                 if (sprite.border > 0) {

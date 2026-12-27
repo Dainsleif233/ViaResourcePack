@@ -681,7 +681,7 @@ final class EntitySheetUpgrades {
         }
 
         private void write(String target, BufferedImage image) throws IOException {
-            UpgradePng.writeNew(workspace.path(target), image);
+            UpgradePng.writeNew(workspace, target, image);
             spelling.put(UpgradeWorkspace.fold(target), target);
         }
     }

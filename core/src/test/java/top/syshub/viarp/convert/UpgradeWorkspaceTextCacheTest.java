@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
 import java.util.Collections;
 import java.util.Map;
 
@@ -94,5 +95,38 @@ class UpgradeWorkspaceTextCacheTest {
         Files.write(file, "new".getBytes(StandardCharsets.UTF_8));
         workspace.invalidateReadCache();
         assertThat(workspace.readText("sidecar.json", "test")).isEqualTo("new");
+    }
+
+    @Test
+    void indexedFileSnapshotTracksEveryControlledMutation() throws Exception {
+        UpgradeWorkspace workspace = new UpgradeWorkspace(root);
+        assertThat(workspace.files()).isEmpty();
+
+        workspace.writeNewText("first.json", "one");
+        assertThat(workspace.files()).containsExactly("first.json");
+        workspace.writeText("first.json", "two");
+        assertThat(workspace.readText("first.json", "test")).isEqualTo("two");
+
+        try (java.io.OutputStream out = workspace.newOutputStream("font.zip", StandardOpenOption.CREATE_NEW)) {
+            out.write(new byte[] {1, 2, 3});
+        }
+        assertThat(workspace.files()).containsExactly("first.json", "font.zip");
+
+        workspace.copyFile("first.json", "copy.json");
+        assertThat(workspace.files()).containsExactly("copy.json", "first.json", "font.zip");
+        workspace.writeText("first.json", "three");
+        workspace.copyFileReplacing("first.json", "copy.json");
+        assertThat(workspace.readText("copy.json", "test")).isEqualTo("three");
+
+        Path staged = root.resolveSibling(root.getFileName().toString() + "-staged");
+        Files.write(staged, new byte[] {4, 5, 6});
+        workspace.moveStagedFile(staged, "moved.png", java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+        assertThat(workspace.files()).containsExactly("copy.json", "first.json", "font.zip", "moved.png");
+
+        workspace.moveFiles(Collections.singletonMap("moved.png", "renamed.png"));
+        assertThat(workspace.files()).contains("renamed.png").doesNotContain("moved.png");
+        workspace.deleteFile("renamed.png");
+        assertThat(workspace.files()).doesNotContain("renamed.png");
+        Files.deleteIfExists(staged);
     }
 }

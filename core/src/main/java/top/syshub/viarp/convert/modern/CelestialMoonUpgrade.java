@@ -42,7 +42,7 @@ final class CelestialMoonUpgrade {
         }
         BufferedImage moon;
         try {
-            moon = UpgradePng.scaledSheet(workspace.path(SOURCE), 128, 64);
+            moon = UpgradePng.scaledSheet(workspace, SOURCE, 128, 64);
         } catch (IOException e) {
             discard(workspace, "expected a uniformly scaled 128x64 PNG: " + e.getMessage());
             return;
@@ -55,7 +55,7 @@ final class CelestialMoonUpgrade {
                     workspace.warn("70.0: kept existing moon sprite or sidecar: " + target);
                     continue;
                 }
-                UpgradePng.writeNew(workspace.path(target), moon.getSubimage(i % 4 * tile, i / 4 * tile, tile, tile));
+                UpgradePng.writeNew(workspace, target, moon.getSubimage(i % 4 * tile, i / 4 * tile, tile, tile));
                 if (carried != null) {
                     workspace.writeNewText(target + ".mcmeta", carried);
                 }

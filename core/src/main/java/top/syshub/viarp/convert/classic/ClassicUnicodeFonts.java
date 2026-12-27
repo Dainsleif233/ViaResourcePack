@@ -241,11 +241,11 @@ final class ClassicUnicodeFonts {
             if (!names.contains(pagePath)) {
                 throw new IOException("Missing Unicode glyph page; will not infer page contents from other packs or vanilla: " + pagePath);
             }
-            UpgradePng.Png size = UpgradePng.dimensions(workspace.path(pagePath));
+            UpgradePng.Png size = UpgradePng.dimensions(workspace, pagePath);
             if (size.width != 256 || size.height != 256) {
                 throw new IOException("Legacy font reader only accepts 256x256 pages: " + pagePath);
             }
-            BufferedImage image = UpgradePng.atlas(workspace.path(pagePath), 256, 256);
+            BufferedImage image = UpgradePng.atlas(workspace, pagePath, 256, 256);
             for (int bits : image.getColorModel().getComponentSize()) {
                 if (bits > 8) {
                     throw new IOException("PNG sample depth exceeds 8 bits; cross-decoder quantization not inferred: " + pagePath);
@@ -337,9 +337,8 @@ final class ClassicUnicodeFonts {
     }
 
     private static void writeZip(UpgradeWorkspace workspace, Generated font) throws IOException {
-        Path path = workspace.path(resourcePath(font.id, "", ".zip"));
-        Files.createDirectories(path.getParent());
-        try (ZipOutputStream zip = new ZipOutputStream(Files.newOutputStream(path, StandardOpenOption.CREATE_NEW))) {
+        String path = resourcePath(font.id, "", ".zip");
+        try (ZipOutputStream zip = new ZipOutputStream(workspace.newOutputStream(path, StandardOpenOption.CREATE_NEW))) {
             ZipEntry entry = new ZipEntry("glyphs.hex");
             entry.setTime(0L);
             zip.putNextEntry(entry);

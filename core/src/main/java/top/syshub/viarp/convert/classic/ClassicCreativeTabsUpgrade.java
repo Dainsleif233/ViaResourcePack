@@ -88,7 +88,7 @@ final class ClassicCreativeTabsUpgrade {
                 g.dispose();
             }
 
-            replaceImage(path, newImage);
+            replaceImage(workspace, TABS, newImage);
         } finally {
             oldImage.flush();
         }
@@ -120,12 +120,13 @@ final class ClassicCreativeTabsUpgrade {
         return false;
     }
 
-    private static void replaceImage(Path target, BufferedImage image) throws IOException {
+    private static void replaceImage(UpgradeWorkspace workspace, String targetName, BufferedImage image) throws IOException {
+        Path target = workspace.path(targetName);
         Path staging = Files.createTempDirectory(target.getParent(), ".viarp-tabs-");
         Path encoded = staging.resolve("image.png");
         try {
             UpgradePng.writeNew(encoded, image);
-            Files.move(encoded, target, StandardCopyOption.REPLACE_EXISTING);
+            workspace.moveStagedFile(encoded, targetName, StandardCopyOption.REPLACE_EXISTING);
         } finally {
             Files.deleteIfExists(encoded);
             Files.delete(staging);

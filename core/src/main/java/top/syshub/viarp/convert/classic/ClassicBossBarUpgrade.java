@@ -31,7 +31,7 @@ final class ClassicBossBarUpgrade {
         }
         BufferedImage icons;
         try {
-            icons = UpgradePng.scaledSheet(workspace.path(ICONS), 256, 256);
+            icons = UpgradePng.scaledSheet(workspace, ICONS, 256, 256);
         } catch (IOException failure) {
             workspace.warnFormat(2, ICONS, "Could not extract boss bar from icons.png on 256 grid: " + failure.getMessage());
             return;
@@ -54,6 +54,6 @@ final class ClassicBossBarUpgrade {
         } finally {
             g.dispose();
         }
-        UpgradePng.writeNew(workspace.path(BARS), bars);
+        UpgradePng.writeNew(workspace, BARS, bars);
     }
 }

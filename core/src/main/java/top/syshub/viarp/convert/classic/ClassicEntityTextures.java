@@ -98,10 +98,10 @@ final class ClassicEntityTextures {
         }
         int size = sheet.getHeight();
         if (addLeft) {
-            UpgradePng.writeNew(workspace.path(left), chest(sheet, size, LEFT));
+            UpgradePng.writeNew(workspace, left, chest(sheet, size, LEFT));
         }
         if (addRight) {
-            UpgradePng.writeNew(workspace.path(right), chest(sheet, size, RIGHT));
+            UpgradePng.writeNew(workspace, right, chest(sheet, size, RIGHT));
         }
         workspace.deleteFile(source);
         // 大图已拆分为左右两半：原 sidecar 的动画/采样元数据失去挂载点，拆分产物不沿用其内容，孤儿文件直接删除。
@@ -161,7 +161,7 @@ final class ClassicEntityTextures {
                 result.setRGB(x, y, argb(image, x, y));
             }
         }
-        replaceImage(workspace.path(source), result);
+        replaceImage(workspace, source, result);
     }
 
     private static void upgradeSingle(UpgradeWorkspace workspace, Set<String> files, Set<String> occupied,
@@ -177,7 +177,7 @@ final class ClassicEntityTextures {
         if (hasSidecar(workspace, occupied, source)) {
             return;
         }
-        replaceImage(workspace.path(source), chest(image, image.getWidth(), SINGLE));
+        replaceImage(workspace, source, chest(image, image.getWidth(), SINGLE));
     }
 
     private static void upgradePatterns(UpgradeWorkspace workspace, Set<String> files, Set<String> occupied,
@@ -216,7 +216,7 @@ final class ClassicEntityTextures {
                     result.setRGB(x, y, opacity << 24 | argb(base, x, y) & 0xFFFFFF);
                 }
             }
-            replaceImage(workspace.path(source), result);
+            replaceImage(workspace, source, result);
         }
     }
 
@@ -282,12 +282,13 @@ final class ClassicEntityTextures {
     }
 
     /** 先完整编码再替换已确认的旧工作副本；输入包始终只读。 */
-    private static void replaceImage(Path target, BufferedImage image) throws IOException {
+    private static void replaceImage(UpgradeWorkspace workspace, String targetName, BufferedImage image) throws IOException {
+        Path target = workspace.path(targetName);
         Path staging = Files.createTempDirectory(target.getParent(), ".viarp-entity-");
         Path encoded = staging.resolve("image.png");
         try {
             UpgradePng.writeNew(encoded, image);
-            Files.move(encoded, target, StandardCopyOption.REPLACE_EXISTING);
+            workspace.moveStagedFile(encoded, targetName, StandardCopyOption.REPLACE_EXISTING);
         } finally {
             Files.deleteIfExists(encoded);
             Files.delete(staging);

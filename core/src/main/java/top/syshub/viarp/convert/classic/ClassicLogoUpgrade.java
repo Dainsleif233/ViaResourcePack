@@ -121,7 +121,7 @@ final class ClassicLogoUpgrade {
                 gDest.dispose();
             }
 
-            replaceImage(path, newLogo);
+            replaceImage(workspace, LOGO, newLogo);
 
             // 若包内未提供 minceraft.png，联动生成 Minceraft 经典彩蛋贴图
             if (!hasFileCaseInsensitive(files, EASTER_EGG)) {
@@ -167,8 +167,7 @@ final class ClassicLogoUpgrade {
         }
 
         Path target = workspace.path(EASTER_EGG);
-        Files.createDirectories(target.getParent());
-        UpgradePng.writeNew(target, newEaster);
+        UpgradePng.writeNew(workspace, EASTER_EGG, newEaster);
     }
 
     private static void upgradeEdition(UpgradeWorkspace workspace, List<String> files, int edge) throws IOException {
@@ -217,7 +216,7 @@ final class ClassicLogoUpgrade {
                 g.dispose();
             }
 
-            replaceImage(path, newEdition);
+            replaceImage(workspace, EDITION, newEdition);
         } finally {
             oldImage.flush();
         }
@@ -285,12 +284,13 @@ final class ClassicLogoUpgrade {
         return false;
     }
 
-    private static void replaceImage(Path target, BufferedImage image) throws IOException {
+    private static void replaceImage(UpgradeWorkspace workspace, String targetName, BufferedImage image) throws IOException {
+        Path target = workspace.path(targetName);
         Path staging = Files.createTempDirectory(target.getParent(), ".viarp-logo-");
         Path encoded = staging.resolve("image.png");
         try {
             UpgradePng.writeNew(encoded, image);
-            Files.move(encoded, target, StandardCopyOption.REPLACE_EXISTING);
+            workspace.moveStagedFile(encoded, targetName, StandardCopyOption.REPLACE_EXISTING);
         } finally {
             Files.deleteIfExists(encoded);
             Files.delete(staging);

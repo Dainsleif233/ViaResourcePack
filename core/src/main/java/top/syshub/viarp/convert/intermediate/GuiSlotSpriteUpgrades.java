@@ -70,7 +70,7 @@ final class GuiSlotSpriteUpgrades {
         }
         BufferedImage icon;
         try {
-            icon = extractIcon(workspace, source, UpgradePng.image(workspace.path(source)));
+            icon = extractIcon(workspace, source, UpgradePng.image(workspace, source));
         } catch (IOException ex) {
             workspace.warnFormat(FORMAT, source, "cannot read the legacy merged slot sheet (" + ex.getMessage()
                     + "); removed it because 24w44a no longer reads this path");
@@ -89,7 +89,7 @@ final class GuiSlotSpriteUpgrades {
             workspace.warnFormat(FORMAT, source, "the pack already ships " + to + ".png, so the author adapted it first;"
                     + " removed the obsolete merged sheet");
         } else {
-            UpgradePng.writeNew(workspace.path(target), icon);
+            UpgradePng.writeNew(workspace, target, icon);
             occupied.add(UpgradeWorkspace.fold(target));
             workspace.warnFormat(FORMAT, source, "split the merged slot sheet into the shared background plus " + to
                     + ".png (best effort: kept the pixels that differ from the slot background)");
@@ -133,7 +133,7 @@ final class GuiSlotSpriteUpgrades {
     /** 作者自己的槽底优先：旧合并图若不是叠在原版槽底上，用作者的槽底比对才不会把槽底当图标。 */
     private static BufferedImage slotBackground(UpgradeWorkspace workspace) throws IOException {
         String slot = GUI + "container/slot.png";
-        return workspace.hasFile(slot) ? UpgradePng.image(workspace.path(slot)) : null;
+        return workspace.hasFile(slot) ? UpgradePng.image(workspace, slot) : null;
     }
 
     private static int background(BufferedImage slot, int x, int y) {

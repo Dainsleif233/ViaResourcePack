@@ -85,7 +85,7 @@ public final class ClassicPaintingUpgrades {
         }
         BufferedImage sheet;
         try {
-            sheet = UpgradePng.scaledSheet(workspace.path(SOURCE), EDGE, EDGE);
+            sheet = UpgradePng.scaledSheet(workspace, SOURCE, EDGE, EDGE);
         } catch (IOException ex) {
             workspace.warn("Classic paintings: cannot split legacy PNG; retaining legacy image: " + SOURCE + " (" + ex.getMessage() + ")");
             return;
@@ -95,7 +95,7 @@ public final class ClassicPaintingUpgrades {
             for (Crop crop : missing) {
                 BufferedImage image = sheet.getSubimage(crop.x * scale, crop.y * scale,
                         crop.width * scale, crop.height * scale);
-                UpgradePng.writeNew(workspace.path(crop.target()), image);
+                UpgradePng.writeNew(workspace, crop.target(), image);
             }
             workspace.deleteFile(SOURCE);
             workspace.deleteFile(SOURCE + ".mcmeta");

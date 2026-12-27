@@ -606,7 +606,7 @@ public final class IntermediatePackUpgrades {
             throws IOException {
         BufferedImage image;
         try {
-            image = UpgradePng.image(workspace.path(from));
+            image = UpgradePng.image(workspace, from);
         } catch (IOException ex) {
             discardPigSaddle(workspace, from, "could not be read (" + ex.getMessage() + ")");
             return;
@@ -666,7 +666,7 @@ public final class IntermediatePackUpgrades {
                 image.getRGB(0, y, width, 1, row, 0, width);
                 padded.setRGB(0, y, width, 1, row, 0, width);
             }
-            UpgradePng.writeNew(workspace.path(to), padded);
+            UpgradePng.writeNew(workspace, to, padded);
         } finally {
             padded.flush();
         }
@@ -1185,11 +1185,11 @@ public final class IntermediatePackUpgrades {
                     || workspace.hasFile(file + ".mcmeta")) {
                 continue;
             }
-            UpgradePng.Png png = UpgradePng.dimensions(workspace.path(file));
+            UpgradePng.Png png = UpgradePng.dimensions(workspace, file);
             if (png.height * 2 != png.width) {
                 continue;
             }
-            BufferedImage image = UpgradePng.image(workspace.path(file));
+            BufferedImage image = UpgradePng.image(workspace, file);
             BufferedImage expanded = new BufferedImage(image.getWidth(), image.getWidth(), BufferedImage.TYPE_INT_ARGB);
             Graphics2D graphics = expanded.createGraphics();
             try {
@@ -1197,7 +1197,7 @@ public final class IntermediatePackUpgrades {
             } finally {
                 graphics.dispose();
             }
-            UpgradePng.write(workspace.path(file), expanded);
+            UpgradePng.write(workspace, file, expanded);
         }
     }
 
@@ -1223,11 +1223,11 @@ public final class IntermediatePackUpgrades {
             warn(workspace, 50, path, "animation metadata prevents safe canvas expansion; retained at the legacy size");
             return;
         }
-        UpgradePng.Png png = UpgradePng.dimensions(workspace.path(path));
+        UpgradePng.Png png = UpgradePng.dimensions(workspace, path);
         if (png.height * 2 != png.width) {
             return;
         }
-        BufferedImage image = UpgradePng.image(workspace.path(path));
+        BufferedImage image = UpgradePng.image(workspace, path);
         BufferedImage expanded = new BufferedImage(image.getWidth(), image.getWidth(), BufferedImage.TYPE_INT_ARGB);
         Graphics2D graphics = expanded.createGraphics();
         try {
@@ -1235,7 +1235,7 @@ public final class IntermediatePackUpgrades {
         } finally {
             graphics.dispose();
         }
-        UpgradePng.write(workspace.path(path), expanded);
+        UpgradePng.write(workspace, path, expanded);
         warn(workspace, 50, path, "canvas expanded to " + image.getWidth() + "x" + image.getWidth()
                 + "; the mirrored left leg shares the right leg UV region and cannot be fixed in the texture");
     }
@@ -1974,7 +1974,7 @@ public final class IntermediatePackUpgrades {
                 return;
             }
         }
-        BufferedImage image = UpgradePng.image(workspace.path(file));
+        BufferedImage image = UpgradePng.image(workspace, file);
         int width = image.getWidth();
         int height = image.getHeight();
         if (width % 2 != 0) {
@@ -1988,7 +1988,7 @@ public final class IntermediatePackUpgrades {
                 stacked.setRGB(x % frameWidth, x < frameWidth ? y : y + height, image.getRGB(x, y));
             }
         }
-        UpgradePng.write(workspace.path(file), stacked);
+        UpgradePng.write(workspace, file, stacked);
         if (metadata != null) {
             metadata.remove("gui");
             metadata.put("animation", arrowAnimation59(height));
