@@ -184,13 +184,15 @@ class ViaResourcePackApiTest {
             content.append("abcdefghij");
         }
         write(source.resolve("assets/demo/data.txt"), content.toString());
+        Path inputZip = temp.resolve("stored-input.zip");
+        ZipTool.pack(source, inputZip, UpgradeRequest.NO_COMPRESSION);
         Path stored = temp.resolve("stored.zip");
         Path best = temp.resolve("best.zip");
 
-        ViaResourcePack.convert(UpgradeRequest.builder(source, stored)
+        ViaResourcePack.convert(UpgradeRequest.builder(inputZip, stored)
                 .target(PackFormat.of(34)).outputKind(PackFileKind.ZIP)
                 .compressionLevel(UpgradeRequest.NO_COMPRESSION).build());
-        ViaResourcePack.convert(UpgradeRequest.builder(source, best)
+        ViaResourcePack.convert(UpgradeRequest.builder(inputZip, best)
                 .target(PackFormat.of(34)).outputKind(PackFileKind.ZIP)
                 .compressionLevel(UpgradeRequest.BEST_COMPRESSION).build());
 

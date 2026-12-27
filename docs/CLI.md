@@ -46,7 +46,7 @@ java -jar ViaResourcePack-cli.jar inspect old-pack.zip --json
   `inspect` 也可以带 `--target`，提前检查能否升到该格式。
 - `--output-kind zip` 输出 ZIP，`--output-kind directory`（或 `dir`）输出目录。文件名后缀不决定输出形态。
 - `--compression-level` 设置输出 ZIP 的压缩等级：`0` 为不压缩（`STORED`），`1`–`9` 为 DEFLATE 等级，
-  `-1` 为默认等级（缺省值）。只影响 ZIP 输出，输出目录时不生效。
+  `-1` 为默认等级（缺省值）。该设置只控制新建 ZIP，与 ZIP 输入原有的压缩方式无关；输出目录时不生效。
 - 输出已存在时，确认不需要旧内容再加 `--overwrite`。它会整体替换输出，不会合并。输出路径不能与源相同，
   也不能和源互相包含。
 - `--json` 可用于 `inspect`、`convert`、`targets` 和 `version`。

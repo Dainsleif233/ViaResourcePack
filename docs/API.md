@@ -62,7 +62,7 @@ java -cp ".:libs/ViaResourcePack-api.jar" ConvertPack
 - **允许替换输出**：确认不需要旧输出后再调用 `.overwrite(true)`。这会整体替换输出路径，不会合并内容。
 - **设置 ZIP 压缩等级**：在 `build()` 前调用 `.compressionLevel(0)` 到 `.compressionLevel(9)`。
   `0` 表示不压缩（条目使用 `STORED`），`1`–`9` 使用对应等级的 DEFLATE，`-1`（默认）使用 JDK 默认等级。
-  只影响 ZIP 输出，输出目录时不生效。
+  只影响新建的 ZIP 输出，不受 ZIP 输入原有压缩方式影响；输出目录时不生效。
 - **处理失败**：捕获 `UpgradeException`，用 `e.code()` 区分输出已存在、输入无效等情况，见下方[错误分类](#错误分类)。
 
 ## 公开入口
@@ -89,7 +89,7 @@ java -cp ".:libs/ViaResourcePack-api.jar" ConvertPack
     （包括已存在的文件或目录）。
   - `compressionLevel(int)` 默认 `-1`（`UpgradeRequest.DEFAULT_COMPRESSION`）：输出 ZIP 的压缩等级。
     `0`（`UpgradeRequest.NO_COMPRESSION`）为不压缩（`STORED`），`1`–`9` 为 DEFLATE 等级，
-    `-1` 为 JDK 默认等级。输出目录时该值不生效。
+    `-1` 为 JDK 默认等级。该设置独立于 ZIP 输入的压缩方式；输出目录时不生效。
 - `UpgradeResult`：`source()`、`output()`、`outputKind()`、`sourceFormat()`、`targetFormat()`、
   `filesChanged()`、`changedFiles()`、`warnings()`。
   - `changedFiles()` 是按字典序排列的相对路径，包含新增、内容变化和已删除的文件；被删除的路径在产物中

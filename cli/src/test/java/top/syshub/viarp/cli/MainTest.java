@@ -18,6 +18,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import top.syshub.viarp.api.ErrorCode;
+import top.syshub.viarp.api.UpgradeRequest;
 import top.syshub.viarp.api.ViaResourcePack;
 import top.syshub.viarp.io.PathIo;
 import top.syshub.viarp.io.ZipTool;
@@ -276,10 +277,12 @@ class MainTest {
             content.append("abcdefghij");
         }
         write(source.resolve("assets/demo/data.txt"), content.toString());
+        Path inputZip = temp.resolve("stored-input.zip");
+        ZipTool.pack(source, inputZip, UpgradeRequest.NO_COMPRESSION);
         Path stored = temp.resolve("stored.zip");
         Path best = temp.resolve("best.zip");
 
-        Result storedResult = run("convert", source.toString(), stored.toString(),
+        Result storedResult = run("convert", inputZip.toString(), stored.toString(),
                 "--target", "34", "--output-kind", "zip", "--compression-level", "0");
         assertThat(storedResult.code).isEqualTo(Main.EXIT_OK);
         assertThat(storedResult.err).isEmpty();
@@ -293,7 +296,7 @@ class MainTest {
             }
         }
 
-        Result bestResult = run("convert", source.toString(), best.toString(),
+        Result bestResult = run("convert", inputZip.toString(), best.toString(),
                 "--target", "34", "--output-kind", "zip", "--compression-level=9");
         assertThat(bestResult.code).isEqualTo(Main.EXIT_OK);
         assertThat(bestResult.err).isEmpty();
