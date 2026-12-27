@@ -31,11 +31,14 @@ public final class UpgradeWorkspace {
 
     public static final String VANILLA = "assets/minecraft/";
     private static final int MAX_TEXT_BYTES = 4 * 1024 * 1024;
+    private static final int MAX_CACHED_TEXT_BYTES = 8 * 1024 * 1024;
     private static final int MAX_WARNINGS = 256;
     private static final int MAX_WARNING_LENGTH = 2048;
 
     private final Path root;
     private final ResourceIndex resourceIndex;
+    private final Map<String, CachedText> cachedText = new LinkedHashMap<String, CachedText>(16, 0.75f, true);
+    private int cachedTextBytes;
     private final Set<String> warnings = new LinkedHashSet<String>();
     private boolean warningsTruncated;
 
@@ -129,6 +132,8 @@ public final class UpgradeWorkspace {
                 throw new IOException("Pack migration path collision: " + original + " -> " + destination);
             }
         }
+        invalidateReadCache();
+        resourceIndex.invalidate();
         Path staging = Files.createTempDirectory(root, ".viarp-move-");
         Map<Path, Path> staged = new LinkedHashMap<Path, Path>();
         for (Map.Entry<String, Path> source : originals.entrySet()) {
@@ -152,26 +157,77 @@ public final class UpgradeWorkspace {
             Files.move(file.getKey(), file.getValue());
         }
         Files.delete(staging);
-        resourceIndex.invalidate();
     }
 
     public void writeText(String relative, String text) throws IOException {
-        PathIo.writeString(path(relative), text);
+        invalidateReadCache();
         resourceIndex.invalidate();
+        PathIo.writeString(path(relative), text);
     }
 
     public String readText(String relative, String context) throws IOException {
+        CachedText cached = cachedText.get(relative);
+        if (cached != null) {
+            return cached.text;
+        }
         Path file = path(relative);
         if (Files.size(file) > MAX_TEXT_BYTES) {
             warn(context + " [" + relative + "] Text exceeds migration read limit; retaining original file");
             return null;
         }
         try {
-            String text = StandardCharsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(Files.readAllBytes(file))).toString();
-            return text.startsWith("\uFEFF") ? text.substring(1) : text;
+            byte[] bytes = Files.readAllBytes(file);
+            String text = StandardCharsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(bytes)).toString();
+            String normalized = text.startsWith("\uFEFF") ? text.substring(1) : text;
+            cacheText(relative, new CachedText(normalized, Math.max(256, Math.max(bytes.length, normalized.length() * 2))));
+            return normalized;
         } catch (CharacterCodingException ex) {
             warn(context + " [" + relative + "] Invalid UTF-8; retaining raw bytes without replacement");
             return null;
+        }
+    }
+
+    /** 迁移规则通过已验证 Path 直接写入文件后，显式调用此方法使文本读取缓存失效。 */
+    public void invalidateReadCache() {
+        cachedText.clear();
+        cachedTextBytes = 0;
+    }
+
+    int cachedTextEntries() {
+        return cachedText.size();
+    }
+
+    int cachedTextBytes() {
+        return cachedTextBytes;
+    }
+
+    private int removeCachedText(String relative) {
+        CachedText removed = cachedText.remove(relative);
+        return removed == null ? 0 : removed.estimatedBytes;
+    }
+
+    private void cacheText(String relative, CachedText entry) {
+        cachedTextBytes -= removeCachedText(relative);
+        if (entry.estimatedBytes > MAX_CACHED_TEXT_BYTES) {
+            return;
+        }
+        cachedText.put(relative, entry);
+        cachedTextBytes += entry.estimatedBytes;
+        java.util.Iterator<Map.Entry<String, CachedText>> iterator = cachedText.entrySet().iterator();
+        while (cachedTextBytes > MAX_CACHED_TEXT_BYTES && iterator.hasNext()) {
+            CachedText removed = iterator.next().getValue();
+            cachedTextBytes -= removed.estimatedBytes;
+            iterator.remove();
+        }
+    }
+
+    private static final class CachedText {
+        private final String text;
+        private final int estimatedBytes;
+
+        private CachedText(String text, int estimatedBytes) {
+            this.text = text;
+            this.estimatedBytes = estimatedBytes;
         }
     }
 
@@ -245,10 +301,11 @@ public final class UpgradeWorkspace {
     }
 
     public void copyFile(String from, String to) throws IOException {
+        invalidateReadCache();
+        resourceIndex.invalidate();
         Path destination = path(to);
         Files.createDirectories(destination.getParent());
         Files.copy(path(from), destination);
-        resourceIndex.invalidate();
     }
 
     public void deleteFile(String relative) throws IOException {
@@ -256,6 +313,8 @@ public final class UpgradeWorkspace {
         if (!Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)) {
             return;
         }
+        invalidateReadCache();
+        resourceIndex.invalidate();
         Files.deleteIfExists(file);
         Path parent = file.getParent();
         while (parent != null && !parent.equals(root)) {
@@ -266,15 +325,15 @@ public final class UpgradeWorkspace {
             }
             parent = parent.getParent();
         }
-        resourceIndex.invalidate();
     }
 
     public void writeNewText(String relative, String text) throws IOException {
         Path file = path(relative);
         Files.createDirectories(file.getParent());
+        invalidateReadCache();
+        resourceIndex.invalidate();
         Files.write(file, text.getBytes(StandardCharsets.UTF_8),
                 StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE);
-        resourceIndex.invalidate();
     }
 
     public void warnFormat(int format, String file, String message) {
