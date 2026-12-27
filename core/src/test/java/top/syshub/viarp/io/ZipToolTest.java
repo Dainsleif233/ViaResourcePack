@@ -8,7 +8,9 @@ import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Enumeration;
 import java.util.zip.ZipEntry;
+import java.util.zip.ZipFile;
 import java.util.zip.ZipOutputStream;
 
 import org.junit.jupiter.api.Test;
@@ -39,6 +41,30 @@ class ZipToolTest {
         ZipTool.extract(zipA, extracted);
         assertThat(Files.readString(extracted.resolve("assets/minecraft/a.txt"))).isEqualTo("first");
         assertThat(Files.readString(extracted.resolve("z.txt"))).isEqualTo("last");
+    }
+
+    @Test
+    void packStoredWritesEveryEntryWithoutCompression() throws IOException {
+        Path tree = temp.resolve("stored");
+        writeFile(tree.resolve("assets/minecraft/lang/en_us.json"), "{\"key\":\"value\"}");
+        writeFile(tree.resolve("pack.mcmeta"), "{\"pack\":{\"pack_format\":104}}");
+        Path zip = temp.resolve("stored.zip");
+        ZipTool.packStored(tree, zip);
+
+        try (ZipFile archive = new ZipFile(zip.toFile())) {
+            assertThat(archive.size()).isEqualTo(2);
+            Enumeration<? extends ZipEntry> entries = archive.entries();
+            while (entries.hasMoreElements()) {
+                ZipEntry entry = entries.nextElement();
+                assertThat(entry.getMethod()).isEqualTo(ZipEntry.STORED);
+                assertThat(entry.getCompressedSize()).isEqualTo(entry.getSize());
+                assertThat(entry.getSize()).isEqualTo(Files.size(tree.resolve(entry.getName())));
+            }
+            ZipEntry metadata = archive.getEntry("pack.mcmeta");
+            assertThat(metadata).isNotNull();
+            assertThat(new String(archive.getInputStream(metadata).readAllBytes(), StandardCharsets.UTF_8))
+                    .isEqualTo(Files.readString(tree.resolve("pack.mcmeta")));
+        }
     }
 
     @Test

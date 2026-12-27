@@ -8,6 +8,9 @@ import java.lang.reflect.Method;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Enumeration;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipFile;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -52,6 +55,19 @@ class ConversionServiceOutputTest {
         assertThat(serverOutput).isNotEqualTo(serverSource);
         assertThat(Files.isRegularFile(serverOutput)).isTrue();
         assertThat(serverOutput.getFileName().toString()).isEqualTo("pack.zip");
+        try (ZipFile archive = new ZipFile(serverOutput.toFile())) {
+            assertThat(archive.size()).isGreaterThan(0);
+            Enumeration<? extends ZipEntry> entries = archive.entries();
+            while (entries.hasMoreElements()) {
+                ZipEntry entry = entries.nextElement();
+                assertThat(entry.getMethod()).isEqualTo(ZipEntry.STORED);
+                assertThat(entry.getCompressedSize()).isEqualTo(entry.getSize());
+            }
+            ZipEntry metadata = archive.getEntry("pack.mcmeta");
+            assertThat(metadata).isNotNull();
+            assertThat(new String(archive.getInputStream(metadata).readAllBytes(), StandardCharsets.UTF_8))
+                    .isEqualTo(Files.readString(localOutput.resolve("pack.mcmeta")));
+        }
     }
 
     private static void writePackZip(Path zip) throws IOException {

@@ -29,7 +29,7 @@ import top.syshub.viarp.pack.PackMetadata;
  * <pre>
  *   cache/v2-&lt;sourceSha1&gt;-&lt;zip|dir&gt;-&lt;targetMajor&gt;-&lt;targetMinor&gt;-&lt;versionFingerprint&gt;/
  *       pack/                   本地包转换产物（无论源是 ZIP 还是目录，始终是目录）
- *       pack.zip               服务器包转换产物（原版 DownloadedPackSource 只接受 ZIP）
+ *       pack.zip               服务器包转换产物（STORED 不压缩；原版 DownloadedPackSource 只接受 ZIP）
  *       meta.json              见 {@link CacheEntryMeta}
  *       warnings.txt           有诊断时写入；不属于资源包内容
  * </pre>

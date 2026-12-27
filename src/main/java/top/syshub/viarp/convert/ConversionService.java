@@ -522,7 +522,8 @@ public final class ConversionService {
             Path destination = cache.payloadPath(key, outputZip);
             if (outputZip) {
                 Path packed = work.resolve("packed.zip");
-                ZipTool.pack(unpacked, packed);
+                // 服务器包必须保持 ZIP 供原版 FilePackResources 读取；条目不压缩，省去迁移后的压缩开销。
+                ZipTool.packStored(unpacked, packed);
                 PathIo.move(packed, destination);
             } else {
                 PathIo.move(unpacked, destination);

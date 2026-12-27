@@ -34,6 +34,7 @@ public final class ZipTool {
     private static final int MAX_PATH_NODES = 2 * MAX_ENTRIES;
     private static final long MAX_ENTRY_BYTES = 256L * 1024 * 1024;
     private static final long MAX_TOTAL_BYTES = 2L * 1024 * 1024 * 1024;
+    private static final int MAX_BUFFERED_STORED_BYTES = 1024 * 1024;
 
     private ZipTool() {
         throw new UnsupportedOperationException();
@@ -172,6 +173,20 @@ public final class ZipTool {
      * 这样服务器包的 SHA-1 校验与我们自己的缓存键都是稳定的。
      */
     public static void pack(final Path source, Path zip) throws IOException {
+        pack(source, zip, true);
+    }
+
+    /**
+     * 把 [source] 目录打包成 [zip]，所有条目使用 {@link ZipEntry#STORED}（不压缩）。
+     *
+     * <p>服务器资源包必须保持 ZIP 才能被原版 {@code FilePackResources} 读取；迁移后不再压缩内容，
+     * 但条目仍按路径排序、时间戳固定为 0。
+     */
+    public static void packStored(final Path source, Path zip) throws IOException {
+        pack(source, zip, false);
+    }
+
+    private static void pack(final Path source, Path zip, boolean compress) throws IOException {
         Path parent = zip.getParent();
         if (parent != null) {
             Files.createDirectories(parent);
@@ -199,18 +214,49 @@ public final class ZipTool {
             for (Path file : files) {
                 ZipEntry entry = new ZipEntry(relative(source, file));
                 entry.setTime(0L);
+                byte[] buffered = null;
+                if (!compress) {
+                    long length = Files.size(file);
+                    entry.setMethod(ZipEntry.STORED);
+                    if (length <= MAX_BUFFERED_STORED_BYTES) {
+                        buffered = Files.readAllBytes(file);
+                        length = buffered.length;
+                        CRC32 crc = new CRC32();
+                        crc.update(buffered);
+                        entry.setCrc(crc.getValue());
+                    } else {
+                        entry.setCrc(crc32(file));
+                    }
+                    entry.setSize(length);
+                    entry.setCompressedSize(length);
+                }
                 out.putNextEntry(entry);
-                InputStream in = Files.newInputStream(file);
-                try {
-                    PathIo.copyStream(in, out);
-                } finally {
-                    in.close();
+                if (buffered != null) {
+                    out.write(buffered);
+                } else {
+                    InputStream in = Files.newInputStream(file);
+                    try {
+                        PathIo.copyStream(in, out);
+                    } finally {
+                        in.close();
+                    }
                 }
                 out.closeEntry();
             }
         } finally {
             out.close();
         }
+    }
+
+    private static long crc32(Path file) throws IOException {
+        CRC32 crc = new CRC32();
+        try (InputStream in = Files.newInputStream(file)) {
+            byte[] buffer = new byte[65536];
+            for (int count; (count = in.read(buffer)) != -1;) {
+                crc.update(buffer, 0, count);
+            }
+        }
+        return crc.getValue();
     }
 
     private static String relative(Path root, Path file) {
