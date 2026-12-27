@@ -30,10 +30,7 @@ public final class ResourceIndex {
 
     /** 建立或刷新索引；返回排序后的逻辑路径快照。 */
     public List<String> files() throws IOException {
-        if (files == null) {
-            refresh();
-        }
-        return new ArrayList<String>(files);
+        return new ArrayList<String>(snapshot());
     }
 
     /** 丢弃路径快照；下一次查询时重新扫描。 */
@@ -66,13 +63,82 @@ public final class ResourceIndex {
         if (query == null) {
             throw new IllegalArgumentException("query");
         }
+        List<String> indexed = snapshot();
+        int start = 0;
+        int end = indexed.size();
+        String prefix = query.indexPrefix();
+        if (prefix != null) {
+            start = lowerBound(indexed, prefix);
+            end = start;
+            while (end < indexed.size() && indexed.get(end).startsWith(prefix)) {
+                end++;
+            }
+        }
         List<String> result = new ArrayList<String>();
-        for (String file : files()) {
+        for (int i = start; i < end; i++) {
+            String file = indexed.get(i);
             if (query.matches(file)) {
                 result.add(file);
             }
         }
         return result;
+    }
+
+    private List<String> snapshot() throws IOException {
+        if (files == null) {
+            refresh();
+        }
+        return files;
+    }
+
+    /** Refreshes the on-disk snapshot before selecting; use at migration rule boundaries. */
+    public List<String> selectFresh(final Query query) throws IOException {
+        if (query == null) {
+            throw new IllegalArgumentException("query");
+        }
+        // 外部 Files/UpgradePng 写入可能绕过工作区失效钩子；无论查询成功与否都丢弃旧快照。
+        files = null;
+        final String prefix = query.indexPrefix();
+        if (prefix == null) {
+            refresh();
+            return select(query);
+        }
+        final List<String> result = new ArrayList<String>();
+        Path scope = root.resolve(prefix.replace('/', java.io.File.separatorChar));
+        if (!Files.exists(scope, LinkOption.NOFOLLOW_LINKS)) {
+            files = null;
+            return result;
+        }
+        Files.walkFileTree(scope, new SimpleFileVisitor<Path>() {
+            @Override
+            public FileVisitResult visitFile(Path file, BasicFileAttributes attributes) throws IOException {
+                if (!attributes.isRegularFile()) {
+                    throw new IOException("Not a regular pack resource: " + root.relativize(file));
+                }
+                String relative = relative(file);
+                if (relative.startsWith(prefix) && query.matches(relative)) {
+                    result.add(relative);
+                }
+                return FileVisitResult.CONTINUE;
+            }
+        });
+        Collections.sort(result);
+        files = null;
+        return result;
+    }
+
+    private static int lowerBound(List<String> values, String key) {
+        int low = 0;
+        int high = values.size();
+        while (low < high) {
+            int middle = (low + high) >>> 1;
+            if (values.get(middle).compareTo(key) < 0) {
+                low = middle + 1;
+            } else {
+                high = middle;
+            }
+        }
+        return low;
     }
 
     private String relative(Path path) {
@@ -125,6 +191,16 @@ public final class ResourceIndex {
                 }
             }
             return namespace == null || path.startsWith(namespace);
+        }
+
+        private String indexPrefix() {
+            String result = namespace;
+            for (String prefix : prefixes) {
+                if (result == null || prefix.length() > result.length()) {
+                    result = prefix;
+                }
+            }
+            return result;
         }
 
         private static String normalize(String path) {

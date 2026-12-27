@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import top.syshub.viarp.convert.ResourceIndex;
 import top.syshub.viarp.convert.UpgradeWorkspace;
 import top.syshub.viarp.json.Json;
 import top.syshub.viarp.json.JsonAccess;
@@ -45,7 +46,8 @@ final class PostEffect65Upgrades {
     }
 
     static void apply(UpgradeWorkspace workspace) throws IOException {
-        for (String file : workspace.files()) {
+        for (String file : workspace.resourceIndex().selectFresh(
+                new ResourceIndex.Query().prefix("assets/").suffix(".json"))) {
             if (file.matches("assets/[^/]+/post_effect/.+\\.json")) {
                 rewriteVertexShaders(workspace, file);
             }
@@ -100,7 +102,8 @@ final class PostEffect65Upgrades {
 
     /** 保留的覆写若仍声明旧接口，只报告不删除：无法排除作者已自行适配其他阶段。 */
     private static void warnLegacyStages(UpgradeWorkspace workspace) throws IOException {
-        for (String file : workspace.files()) {
+        for (String file : workspace.resourceIndex().selectFresh(
+                new ResourceIndex.Query().prefix(SHADERS + "post/"))) {
             if (!file.startsWith(SHADERS + "post/") || !(file.endsWith(".vsh") || file.endsWith(".fsh"))) {
                 continue;
             }

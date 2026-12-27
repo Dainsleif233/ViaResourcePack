@@ -46,6 +46,30 @@ class ResourceIndexTest {
     }
 
     @Test
+    void freshSelectionRefreshesExternalWritesAtRuleBoundaries() throws Exception {
+        write("assets/minecraft/shaders/core/lightmap.fsh");
+        ResourceIndex index = new ResourceIndex(root);
+        assertThat(index.selectFresh(new ResourceIndex.Query().namespace("minecraft")
+                .prefix("assets/minecraft/shaders/core/").suffix("lightmap.fsh")))
+                .containsExactly("assets/minecraft/shaders/core/lightmap.fsh");
+        write("assets/minecraft/shaders/core/lightmap.fsh.mcmeta");
+        assertThat(index.selectFresh(new ResourceIndex.Query().namespace("minecraft")
+                .prefix("assets/minecraft/shaders/core/").suffix(".mcmeta")))
+                .containsExactly("assets/minecraft/shaders/core/lightmap.fsh.mcmeta");
+    }
+
+    @Test
+    void freshSelectionInvalidatesSnapshotWhenItsPrefixIsAbsent() throws Exception {
+        write("assets/minecraft/removed.txt");
+        ResourceIndex index = new ResourceIndex(root);
+        assertThat(index.files()).containsExactly("assets/minecraft/removed.txt");
+        Files.delete(root.resolve("assets/minecraft/removed.txt"));
+
+        assertThat(index.selectFresh(new ResourceIndex.Query().prefix("assets/custom/"))).isEmpty();
+        assertThat(index.files()).isEmpty();
+    }
+
+    @Test
     void workspaceMutatorsInvalidateTheSharedIndex() throws Exception {
         UpgradeWorkspace workspace = new UpgradeWorkspace(root);
         workspace.writeNewText("assets/minecraft/a.txt", "a");

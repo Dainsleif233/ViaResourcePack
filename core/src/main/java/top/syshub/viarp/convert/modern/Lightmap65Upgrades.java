@@ -34,16 +34,10 @@ final class Lightmap65Upgrades {
 
     static void apply(UpgradeWorkspace workspace) throws IOException {
         // 原版按精确路径加载资源：大小写不同的条目本来就不会被使用，不迁移。
-        String file = null;
-        for (String candidate : workspace.files()) {
-            if (LIGHTMAP.equals(candidate)) {
-                file = candidate;
-                break;
-            }
-        }
-        if (file == null) {
+        if (!workspace.hasFile(LIGHTMAP)) {
             return;
         }
+        String file = LIGHTMAP;
         String source = workspace.readText(file, "Format 65.2 lightmap shader");
         if (source == null || !source.contains("UseBrightLightmap")) {
             return;
