@@ -45,6 +45,8 @@ public final class ResourcePackUpgrader {
             ViaRpLog.info("Resource pack migration route: {} -> {}", from, route);
         }
         for (PackFormat entered : route) {
+            // 少数旧规则仍直接操作 workspace.path；节点边界刷新一次，避免索引缓存绕过这些写入。
+            pack.resourceIndex().refresh();
             if (entered.equals(PackFormatHistory.LOOSE_TEXTURES)) {
                 LegacyTextureUpgrade.unstitch(pack);
             } else if (entered.major() == 1) {

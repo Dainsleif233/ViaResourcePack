@@ -66,7 +66,7 @@ public final class UpgradeWorkspace {
     }
 
     public List<String> files() throws IOException {
-        return entries(false);
+        return resourceIndex.files();
     }
 
     /** 返回只保存路径的候选索引；工作区写入方法会自动使其失效。 */
