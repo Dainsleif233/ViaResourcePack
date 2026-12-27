@@ -15,6 +15,7 @@ import java.util.List;
 import java.util.Set;
 
 import top.syshub.viarp.io.ResourceFileView;
+import top.syshub.viarp.io.ZipTool;
 
 /** 不可变的只读源快照；工作区只在 Path 访问或写入时物化源文件。 */
 interface WorkspaceSource extends ResourceFileView, Closeable {
@@ -120,5 +121,48 @@ final class DirectoryWorkspaceSource implements WorkspaceSource {
 
     private String relative(Path path) {
         return root.relativize(path).toString().replace('\\', '/');
+    }
+}
+
+final class ZipWorkspaceSource implements WorkspaceSource {
+    private final ZipTool.ZipResourceView view;
+
+    ZipWorkspaceSource(Path archive) throws IOException {
+        this.view = ZipTool.openResourceView(archive);
+    }
+
+    @Override
+    public List<String> files() {
+        return view.files();
+    }
+
+    @Override
+    public List<String> directories() {
+        return view.directories();
+    }
+
+    @Override
+    public boolean hasFile(String relative) {
+        return view.hasFile(relative);
+    }
+
+    @Override
+    public boolean hasDirectory(String relative) {
+        return view.hasDirectory(relative);
+    }
+
+    @Override
+    public long size(String relative) throws IOException {
+        return view.size(relative);
+    }
+
+    @Override
+    public java.io.InputStream openInputStream(String relative) throws IOException {
+        return view.openInputStream(relative);
+    }
+
+    @Override
+    public void close() throws IOException {
+        view.close();
     }
 }

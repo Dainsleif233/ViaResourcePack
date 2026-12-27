@@ -51,7 +51,38 @@ public final class ResourcePackUpgrader {
         }
         java.nio.file.Files.createDirectories(normalizedWork);
         WorkspaceSource indexedSource = new DirectoryWorkspaceSource(normalizedSource);
-        return prepare(new UpgradeWorkspace(normalizedWork, indexedSource, true), source, target, verbose);
+        try {
+            return prepare(new UpgradeWorkspace(normalizedWork, indexedSource, true), source, target, verbose);
+        } catch (IOException | RuntimeException failure) {
+            closeAfterFailure(indexedSource, failure);
+            throw failure;
+        }
+    }
+
+    /** 从 ZIP 中心目录建立只读资源索引；未被 Path 访问的条目不会解压到工作树。 */
+    public static UpgradeSession prepareZip(Path archive, Path workDir, PackInput source,
+                                            PackFormat target, boolean verbose) throws IOException {
+        Path normalizedArchive = archive.toAbsolutePath().normalize();
+        Path normalizedWork = workDir.toAbsolutePath().normalize();
+        if (normalizedArchive.startsWith(normalizedWork) || normalizedWork.startsWith(normalizedArchive)) {
+            throw new IOException("Resource source and workspace must not overlap");
+        }
+        java.nio.file.Files.createDirectories(normalizedWork);
+        WorkspaceSource indexedSource = new ZipWorkspaceSource(normalizedArchive);
+        try {
+            return prepare(new UpgradeWorkspace(normalizedWork, indexedSource, true), source, target, verbose);
+        } catch (IOException | RuntimeException failure) {
+            closeAfterFailure(indexedSource, failure);
+            throw failure;
+        }
+    }
+
+    private static void closeAfterFailure(WorkspaceSource source, Throwable failure) {
+        try {
+            source.close();
+        } catch (IOException closeFailure) {
+            failure.addSuppressed(closeFailure);
+        }
     }
 
     private static UpgradeSession prepare(UpgradeWorkspace pack, PackInput source, PackFormat target,

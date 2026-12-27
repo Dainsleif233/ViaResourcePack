@@ -77,6 +77,21 @@ class UpgradeWorkspaceSourceBackedTest {
         Path expectedZip = root.resolve("expected.zip");
         ZipTool.pack(copyRoot, expectedZip, ZipTool.NO_COMPRESSION);
 
+        Path zipSource = root.resolve("source.zip");
+        ZipTool.pack(sourceRoot, zipSource, ZipTool.DEFAULT_COMPRESSION);
+        PackInput zipInput = PackInput.inspect(zipSource, true);
+        Path zipOverlayRoot = root.resolve("zip-overlay");
+        ResourcePackUpgrader.UpgradeSession zipSession = ResourcePackUpgrader.prepareZip(zipSource, zipOverlayRoot,
+                zipInput, PackFormat.of(33), false);
+        Path zipOutput = root.resolve("zip-output.zip");
+        try {
+            assertThat(zipOverlayRoot.resolve("assets/example/value.txt")).doesNotExist();
+            ZipTool.pack(zipSession.resources(), zipOutput, ZipTool.NO_COMPRESSION);
+        } finally {
+            zipSession.close();
+        }
+        assertThat(PathIo.sha1(zipOutput)).isEqualTo(PathIo.sha1(expectedZip));
+
         Path overlayRoot = root.resolve("overlay");
         ResourcePackUpgrader.UpgradeSession session = ResourcePackUpgrader.prepareDirectory(sourceRoot, overlayRoot,
                 input, PackFormat.of(33), false);

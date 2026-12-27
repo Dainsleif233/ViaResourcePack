@@ -498,12 +498,11 @@ public final class ConversionService {
                 kind == PackKind.LOCAL ? "local" : "server", source.getFileName(), from, target);
         try {
             if (zip) {
-                ZipTool.extract(source, unpacked);
                 if (!sha1.equals(PathIo.sha1(source))) {
-                    throw new IOException("Resource pack changed during ZIP extraction");
+                    throw new IOException("Resource pack changed while preparing ZIP source");
                 }
             }
-            PackInput snapshot = PackInput.inspect(zip ? unpacked : source, false);
+            PackInput snapshot = PackInput.inspect(source, zip);
             if (!from.equals(snapshot.format()) || !snapshot.canUpgradeTo(target)) {
                 throw new IOException("Resource pack changed while preparing the upgrade");
             }
@@ -511,20 +510,22 @@ public final class ConversionService {
                 progress.stage(ConversionBatch.Stage.MIGRATING);
             }
             session = zip
-                    ? ResourcePackUpgrader.prepare(unpacked, snapshot, target, config.verbose())
+                    ? ResourcePackUpgrader.prepareZip(source, unpacked, snapshot, target, config.verbose())
                     : ResourcePackUpgrader.prepareDirectory(source, unpacked, snapshot, target, config.verbose());
             List<String> warnings = session.warnings();
             if (progress != null) {
                 progress.stage(ConversionBatch.Stage.SAVING);
             }
             Path destination = cache.payloadPath(key, outputZip);
+            Path packed = outputZip ? work.resolve("packed.zip") : null;
             if (outputZip) {
-                Path packed = work.resolve("packed.zip");
-                // 服务器包必须保持 ZIP 供原版 FilePackResources 读取；条目不压缩，省去迁移后的压缩开销。
+                // 原版 FilePackResources 读取 ZIP；模组统一直接从逻辑视图写 STORED 条目。
                 ZipTool.pack(session.resources(), packed, ZipTool.NO_COMPRESSION);
-                if (!sha1.equals(PathIo.sha1(source))) {
-                    throw new IOException("Resource pack changed while publishing the conversion");
-                }
+            }
+            if (!sha1.equals(PathIo.sha1(source))) {
+                throw new IOException("Resource pack changed while publishing the conversion");
+            }
+            if (outputZip) {
                 PathIo.move(packed, destination);
             } else {
                 PathIo.move(unpacked, destination);

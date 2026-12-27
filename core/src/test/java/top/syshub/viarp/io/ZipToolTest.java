@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
@@ -102,6 +103,39 @@ class ZipToolTest {
     }
 
     @Test
+    void opensIndexedZipViewAndVerifiesEntryCrcWhenReadToEnd() throws IOException {
+        Path source = temp.resolve("view-source");
+        writeFile(source.resolve("nested/a.txt"), "alpha");
+        writeFile(source.resolve("z.txt"), "omega");
+        Path zip = temp.resolve("view.zip");
+        ZipTool.pack(source, zip, ZipTool.NO_COMPRESSION);
+
+        try (ZipTool.ZipResourceView view = ZipTool.openResourceView(zip)) {
+            assertThat(view.files()).containsExactly("nested/a.txt", "z.txt");
+            assertThat(view.directories()).contains("nested/");
+            assertThat(view.hasFile("nested/a.txt")).isTrue();
+            assertThat(view.hasDirectory("nested")).isTrue();
+            assertThat(view.size("nested/a.txt")).isEqualTo(5);
+            try (InputStream input = view.openInputStream("nested/a.txt")) {
+                assertThat(new String(input.readAllBytes(), StandardCharsets.UTF_8)).isEqualTo("alpha");
+            }
+        }
+
+        byte[] bytes = Files.readAllBytes(zip);
+        ByteBuffer header = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN);
+        int dataOffset = 30 + Short.toUnsignedInt(header.getShort(26)) + Short.toUnsignedInt(header.getShort(28));
+        bytes[dataOffset] ^= 1;
+        Files.write(zip, bytes);
+        try (ZipTool.ZipResourceView view = ZipTool.openResourceView(zip)) {
+            try (InputStream input = view.openInputStream("nested/a.txt")) {
+                assertThatThrownBy(input::readAllBytes)
+                        .isInstanceOf(IOException.class)
+                        .hasMessageContaining("size or checksum");
+            }
+        }
+    }
+
+    @Test
     void rejectsSmallStoredEntryWithWrongChecksumBeforeWritingIt() throws IOException {
         Path source = temp.resolve("valid");
         writeFile(source.resolve("small.txt"), "contents");
@@ -181,7 +215,7 @@ class ZipToolTest {
     }
 
     @Test
-    void extractRejectsTraversalAndBackslashEntries() throws IOException {
+    void rejectsTraversalAndBackslashEntries() throws IOException {
         Path traversal = temp.resolve("traversal.zip");
         try (ZipOutputStream out = new ZipOutputStream(Files.newOutputStream(traversal))) {
             out.putNextEntry(new ZipEntry("../escape.txt"));
@@ -189,6 +223,9 @@ class ZipToolTest {
             out.closeEntry();
         }
         assertThatThrownBy(() -> ZipTool.extract(traversal, temp.resolve("out1")))
+                .isInstanceOf(IOException.class)
+                .hasMessageContaining("Invalid ZIP entry path");
+        assertThatThrownBy(() -> ZipTool.openResourceView(traversal))
                 .isInstanceOf(IOException.class)
                 .hasMessageContaining("Invalid ZIP entry path");
 
@@ -201,10 +238,13 @@ class ZipToolTest {
         assertThatThrownBy(() -> ZipTool.extract(backslash, temp.resolve("out2")))
                 .isInstanceOf(IOException.class)
                 .hasMessageContaining("Invalid ZIP entry path");
+        assertThatThrownBy(() -> ZipTool.openResourceView(backslash))
+                .isInstanceOf(IOException.class)
+                .hasMessageContaining("Invalid ZIP entry path");
     }
 
     @Test
-    void extractRejectsCaseAndFileDirectoryCollisions() throws IOException {
+    void rejectsCaseAndFileDirectoryCollisions() throws IOException {
         Path caseCollision = temp.resolve("case.zip");
         try (ZipOutputStream out = new ZipOutputStream(Files.newOutputStream(caseCollision))) {
             out.putNextEntry(new ZipEntry("assets/A.txt"));
@@ -215,6 +255,9 @@ class ZipToolTest {
             out.closeEntry();
         }
         assertThatThrownBy(() -> ZipTool.extract(caseCollision, temp.resolve("out-case")))
+                .isInstanceOf(IOException.class)
+                .hasMessageContaining("Conflicting ZIP entry path");
+        assertThatThrownBy(() -> ZipTool.openResourceView(caseCollision))
                 .isInstanceOf(IOException.class)
                 .hasMessageContaining("Conflicting ZIP entry path");
 
@@ -228,6 +271,9 @@ class ZipToolTest {
             out.closeEntry();
         }
         assertThatThrownBy(() -> ZipTool.extract(dirCollision, temp.resolve("out-dir")))
+                .isInstanceOf(IOException.class)
+                .hasMessageContaining("Conflicting ZIP entry path");
+        assertThatThrownBy(() -> ZipTool.openResourceView(dirCollision))
                 .isInstanceOf(IOException.class)
                 .hasMessageContaining("Conflicting ZIP entry path");
     }

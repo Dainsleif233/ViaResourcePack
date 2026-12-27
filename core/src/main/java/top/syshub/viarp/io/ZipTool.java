@@ -1,6 +1,8 @@
 package top.syshub.viarp.io;
 
 import java.io.BufferedOutputStream;
+import java.io.Closeable;
+import java.io.FilterInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -22,6 +24,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.zip.CRC32;
 import java.util.zip.Deflater;
 import java.util.zip.ZipEntry;
@@ -48,6 +51,157 @@ public final class ZipTool {
 
     private ZipTool() {
         throw new UnsupportedOperationException();
+    }
+
+    /** Opens an indexed, read-only ZIP view without extracting its entries. */
+    public static ZipResourceView openResourceView(Path zip) throws IOException {
+        return new ZipResourceView(zip);
+    }
+
+    /** Read-only central-directory index with verified, bounded entry streams. */
+    public static final class ZipResourceView implements ResourceFileView, Closeable {
+        private final ZipFile archive;
+        private final Map<String, ZipEntry> entries = new HashMap<String, ZipEntry>();
+        private final List<String> files;
+        private final List<String> directories;
+
+        private ZipResourceView(Path zip) throws IOException {
+            this.archive = new ZipFile(zip.toFile());
+            List<String> fileNames = new ArrayList<String>();
+            Set<String> directoryNames = new TreeSet<String>();
+            try {
+                if (archive.size() > MAX_ENTRIES) {
+                    throw new IOException("Too many ZIP entries: " + archive.size());
+                }
+                Path validationRoot = zip.toAbsolutePath().normalize().getParent();
+                ZipLayout layout = new ZipLayout();
+                Enumeration<? extends ZipEntry> declared = archive.entries();
+                long declaredTotal = 0;
+                while (declared.hasMoreElements()) {
+                    ZipEntry entry = declared.nextElement();
+                    String name = relative(entry);
+                    layout.add(validationRoot, name, entry.isDirectory());
+                    addParentDirectories(name, directoryNames);
+                    if (entry.isDirectory()) {
+                        directoryNames.add(name + '/');
+                    } else {
+                        long size = entry.getSize();
+                        if (size < 0 || size > MAX_ENTRY_BYTES || size > MAX_TOTAL_BYTES - declaredTotal) {
+                            throw new IOException("ZIP data exceeds resource view budget: " + entry.getName());
+                        }
+                        declaredTotal += size;
+                        fileNames.add(name);
+                        entries.put(name, entry);
+                    }
+                }
+                Collections.sort(fileNames);
+                this.files = Collections.unmodifiableList(fileNames);
+                this.directories = Collections.unmodifiableList(new ArrayList<String>(directoryNames));
+            } catch (IOException | RuntimeException failure) {
+                try {
+                    archive.close();
+                } catch (IOException closeFailure) {
+                    failure.addSuppressed(closeFailure);
+                }
+                throw failure;
+            }
+        }
+
+        @Override
+        public List<String> files() {
+            return files;
+        }
+
+        public List<String> directories() {
+            return directories;
+        }
+
+        public boolean hasFile(String relative) {
+            return entries.containsKey(relative);
+        }
+
+        public boolean hasDirectory(String relative) {
+            return Collections.binarySearch(directories, relative.endsWith("/") ? relative : relative + '/') >= 0;
+        }
+
+        @Override
+        public long size(String relative) throws IOException {
+            ZipEntry entry = entries.get(relative);
+            if (entry == null) {
+                throw new IOException("ZIP resource does not exist: " + relative);
+            }
+            return entry.getSize();
+        }
+
+        @Override
+        public InputStream openInputStream(final String relative) throws IOException {
+            final ZipEntry entry = entries.get(relative);
+            if (entry == null) {
+                throw new IOException("ZIP resource does not exist: " + relative);
+            }
+            return new FilterInputStream(archive.getInputStream(entry)) {
+                private final CRC32 crc = new CRC32();
+                private long count;
+                private boolean verified;
+
+                @Override
+                public int read() throws IOException {
+                    int value = super.read();
+                    if (value < 0) {
+                        verify();
+                    } else {
+                        crc.update(value);
+                        checkCount(1);
+                    }
+                    return value;
+                }
+
+                @Override
+                public int read(byte[] buffer, int offset, int length) throws IOException {
+                    int read = super.read(buffer, offset, length);
+                    if (read < 0) {
+                        verify();
+                    } else if (read > 0) {
+                        crc.update(buffer, offset, read);
+                        checkCount(read);
+                    }
+                    return read;
+                }
+
+                private void checkCount(int amount) throws IOException {
+                    count += amount;
+                    if (count > MAX_ENTRY_BYTES || count > MAX_TOTAL_BYTES) {
+                        throw new IOException("ZIP data exceeds resource view budget: " + entry.getName());
+                    }
+                    if (entry.getSize() >= 0 && count > entry.getSize()) {
+                        throw badEntry(entry);
+                    }
+                }
+
+                private void verify() throws IOException {
+                    if (verified) {
+                        return;
+                    }
+                    if (entry.getSize() != count || entry.getCrc() != crc.getValue()) {
+                        throw badEntry(entry);
+                    }
+                    verified = true;
+                }
+            };
+        }
+
+        @Override
+        public void close() throws IOException {
+            archive.close();
+        }
+
+        private static void addParentDirectories(String path, Set<String> directories) {
+            int slash = path.indexOf('/');
+            while (slash >= 0) {
+                directories.add(path.substring(0, slash + 1));
+                slash = path.indexOf('/', slash + 1);
+            }
+        }
     }
 
     /** 解压到空的工作树；拒绝歧义路径、覆盖条目和超出解压预算的输入。 */

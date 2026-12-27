@@ -90,13 +90,10 @@ final class ApiConversion {
             PackInput snapshot;
             Map<String, String> before;
             if (inputKind == PackFileKind.ZIP) {
-                ZipTool.extract(source, packDir);
-                if (!sourceHash.equals(PathIo.sha1(source))) {
-                    throw new UpgradeException(ErrorCode.INVALID_SOURCE,
-                            "Resource pack changed while being read: " + source);
+                snapshot = readInput(source, inputKind);
+                try (ZipTool.ZipResourceView view = ZipTool.openResourceView(source)) {
+                    before = fingerprint(view);
                 }
-                snapshot = readConversionSnapshot(packDir, source);
-                before = fingerprint(packDir);
             } else {
                 snapshot = readConversionSnapshot(source, source);
                 before = fingerprint(source);
@@ -108,7 +105,7 @@ final class ApiConversion {
 
             try {
                 session = inputKind == PackFileKind.ZIP
-                        ? ResourcePackUpgrader.prepare(packDir, snapshot, target, false)
+                        ? ResourcePackUpgrader.prepareZip(source, packDir, snapshot, target, false)
                         : ResourcePackUpgrader.prepareDirectory(source, packDir, snapshot, target, false);
             } catch (IOException | RuntimeException e) {
                 throw new UpgradeException(ErrorCode.CONVERSION_FAILED,
