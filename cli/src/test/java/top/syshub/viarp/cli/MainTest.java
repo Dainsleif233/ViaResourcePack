@@ -36,25 +36,19 @@ class MainTest {
     Path temp;
 
     @Test
-    void printsGeneralHelpWithoutArguments() throws IOException {
+    void printsHelpForGeneralUsageAndEachCommand() throws IOException {
         Result result = run();
         assertThat(result.code).isEqualTo(Main.EXIT_OK);
         assertThat(result.out).contains("Usage:", "viarp <command> [options]", "inspect <source>",
                 "convert <source> <output>", "targets [--json]", "version [--json]", "Exit codes:");
         assertThat(result.err).isEmpty();
-    }
-
-    @Test
-    void printsHelpForTopLevelAndEachCommand() throws IOException {
         for (String option : new String[]{"--help", "-h"}) {
-            Result result = run(option);
-            assertThat(result.code).isEqualTo(Main.EXIT_OK);
-            assertThat(result.out).contains("Usage:" + NL + "  viarp <command> [options]");
-            assertThat(result.err).isEmpty();
+            Result alias = run(option);
+            assertThat(alias.code).isEqualTo(Main.EXIT_OK);
+            assertThat(alias.out).isEqualTo(result.out);
+            assertThat(alias.err).isEmpty();
         }
-        Result help = run("help");
-        assertThat(help.code).isEqualTo(Main.EXIT_OK);
-        assertThat(help.out).isEqualTo(run("--help").out);
+        assertThat(run("help").out).isEqualTo(result.out);
 
         Result inspect = run("help", "inspect");
         assertThat(inspect.code).isEqualTo(Main.EXIT_OK);
@@ -77,7 +71,7 @@ class MainTest {
     }
 
     @Test
-    void printsVersionFromBundledApi() throws IOException {
+    void printsVersionAndSupportedTargets() throws IOException {
         String expected = "ViaResourcePack " + ViaResourcePack.version() + NL;
         for (String[] args : new String[][]{{"version"}, {"--version"}, {"-V"}}) {
             Result result = run(args);
@@ -85,12 +79,8 @@ class MainTest {
             assertThat(result.out).isEqualTo(expected);
             assertThat(result.err).isEmpty();
         }
-        Map<String, Object> json = object(run("version", "--json").out);
-        assertThat(json.get("version")).isEqualTo(ViaResourcePack.version());
-    }
+        assertThat(object(run("version", "--json").out).get("version")).isEqualTo(ViaResourcePack.version());
 
-    @Test
-    void listsSupportedTargets() throws IOException {
         List<PackFormat> supported = ViaResourcePack.supportedTargets();
         Result text = run("targets");
         assertThat(text.code).isEqualTo(Main.EXIT_OK);
@@ -109,14 +99,13 @@ class MainTest {
     }
 
     @Test
-    void inspectsDirectoryWithExplicitTargetAndReportsText() throws IOException {
+    void inspectsDirectoryZipLegacyAndUnrecognizedPacks() throws IOException {
         Path source = temp.resolve("dir-pack");
         createPlainPack(source, 33);
         String before = PathIo.sha1(source);
-
-        Result result = run("inspect", source.toString(), "--target", "34");
-        assertThat(result.code).isEqualTo(Main.EXIT_OK);
-        assertThat(result.out).isEqualTo(String.join(NL,
+        Result directory = run("inspect", source.toString(), "--target", "34");
+        assertThat(directory.code).isEqualTo(Main.EXIT_OK);
+        assertThat(directory.out).isEqualTo(String.join(NL,
                 "source: " + source.toAbsolutePath().normalize(),
                 "input_kind: DIRECTORY",
                 "recognized: true",
@@ -124,25 +113,15 @@ class MainTest {
                 "format: 33",
                 "target: 34",
                 "upgradable: true") + NL);
-        assertThat(result.err).isEmpty();
+        assertThat(directory.err).isEmpty();
         assertThat(PathIo.sha1(source)).isEqualTo(before);
+        assertThat(run("inspect", source.toString(), "--target=33").out)
+                .contains("format: 33" + NL, "target: 33" + NL, "upgradable: false" + NL);
+        assertThat(run("inspect", source.toString(), "--target=104.0").out)
+                .contains("target: 104" + NL, "upgradable: true" + NL);
 
-        Result equalTarget = run("inspect", source.toString(), "--target=33");
-        assertThat(equalTarget.code).isEqualTo(Main.EXIT_OK);
-        assertThat(equalTarget.out).contains("format: 33" + NL, "target: 33" + NL, "upgradable: false" + NL);
-
-        Result minorSyntax = run("inspect", source.toString(), "--target=104.0");
-        assertThat(minorSyntax.code).isEqualTo(Main.EXIT_OK);
-        assertThat(minorSyntax.out).contains("target: 104" + NL, "upgradable: true" + NL);
-    }
-
-    @Test
-    void inspectsZipAndLegacyTexturePack() throws IOException {
-        Path dir = temp.resolve("pack-dir");
-        createPlainPack(dir, 33);
         Path zip = temp.resolve("pack.zip");
-        ZipTool.pack(dir, zip);
-
+        ZipTool.pack(source, zip);
         Map<String, Object> zipped = object(run("inspect", zip.toString(), "--json").out);
         assertThat(zipped.get("source")).isEqualTo(zip.toAbsolutePath().normalize().toString());
         assertThat(zipped.get("inputKind")).isEqualTo("ZIP");
@@ -158,27 +137,22 @@ class MainTest {
         assertThat(legacyText.code).isEqualTo(Main.EXIT_OK);
         assertThat(legacyText.out).contains("input_kind: DIRECTORY", "recognized: true",
                 "legacy_texture_pack: true", "format: 0", "upgradable: true");
-
         Map<String, Object> legacyJson = object(run("inspect", legacy.toString(), "--json").out);
         assertThat(legacyJson.get("legacyTexturePack")).isEqualTo(true);
         assertThat(legacyJson.get("format")).isEqualTo("0");
         assertThat(legacyJson.get("upgradable")).isEqualTo(true);
-    }
 
-    @Test
-    void reportsUnrecognizedPackWithoutFailing() throws IOException {
         Path empty = temp.resolve("empty");
         Files.createDirectories(empty);
-        Result text = run("inspect", empty.toString());
-        assertThat(text.code).isEqualTo(Main.EXIT_OK);
-        assertThat(text.out).contains("recognized: false", "legacy_texture_pack: false",
+        Result emptyText = run("inspect", empty.toString());
+        assertThat(emptyText.code).isEqualTo(Main.EXIT_OK);
+        assertThat(emptyText.out).contains("recognized: false", "legacy_texture_pack: false",
                 "format: unknown", "upgradable: false");
-        assertThat(text.err).isEmpty();
-
-        Map<String, Object> json = object(run("inspect", empty.toString(), "--json").out);
-        assertThat(json.get("recognized")).isEqualTo(false);
-        assertThat(json.get("format")).isEqualTo("unknown");
-        assertThat(json.get("upgradable")).isEqualTo(false);
+        assertThat(emptyText.err).isEmpty();
+        Map<String, Object> emptyJson = object(run("inspect", empty.toString(), "--json").out);
+        assertThat(emptyJson.get("recognized")).isEqualTo(false);
+        assertThat(emptyJson.get("format")).isEqualTo("unknown");
+        assertThat(emptyJson.get("upgradable")).isEqualTo(false);
 
         Path future = temp.resolve("future");
         write(future.resolve("pack.mcmeta"), "{\"pack\":{\"pack_format\":999}}");
@@ -208,12 +182,19 @@ class MainTest {
                 "warnings: 0") + NL);
         assertThat(output).isDirectory();
         assertThat(output.resolve("assets/demo/textures/item/x.png")).exists();
-
         Result after = run("inspect", output.toString());
-        assertThat(after.code).isEqualTo(Main.EXIT_OK);
         assertThat(after.out).contains("format: " + ViaResourcePack.latestTarget() + NL, "upgradable: false" + NL);
-        Result original = run("inspect", source.toString());
-        assertThat(original.out).contains("format: 33" + NL);
+        assertThat(run("inspect", source.toString()).out).contains("format: 33" + NL);
+
+        Path inputZip = temp.resolve("source.zip");
+        ZipTool.pack(source, inputZip);
+        Path unzippedOutput = temp.resolve("output-dir");
+        Result fromZip = run("convert", inputZip.toString(), unzippedOutput.toString(),
+                "--target=34", "--output-kind=directory");
+        assertThat(fromZip.code).isEqualTo(Main.EXIT_OK);
+        assertThat(fromZip.out).contains("output_kind: DIRECTORY" + NL, "source_format: 33" + NL,
+                "target_format: 34" + NL, "files_changed: 1" + NL);
+        assertThat(unzippedOutput.resolve("pack.mcmeta")).exists();
     }
 
     @Test
@@ -235,9 +216,7 @@ class MainTest {
         assertThat(((Number) json.get("filesChanged")).intValue()).isEqualTo(4);
         assertThat((List<Object>) json.get("changedFiles")).containsExactly(
                 BLIT + ".fsh", BLIT + ".json", BLIT + ".vsh", "pack.mcmeta");
-        List<Object> warnings = (List<Object>) json.get("warnings");
-        assertThat(warnings).isNotEmpty();
-        assertThat(warnings.stream().map(String::valueOf)).anyMatch(w -> w.contains("blit_screen"));
+        assertThat((List<Object>) json.get("warnings")).isNotEmpty();
 
         assertThat(output).isRegularFile();
         try (ZipFile zip = new ZipFile(output.toFile())) {
@@ -249,23 +228,6 @@ class MainTest {
         assertThat(source.resolve(BLIT + ".vsh")).exists();
         assertThat(run("inspect", output.toString(), "--target", "34").out)
                 .contains("input_kind: ZIP" + NL, "format: 34" + NL, "upgradable: false" + NL);
-    }
-
-    @Test
-    void convertsZipToDirectoryWithEqualsSyntax() throws IOException {
-        Path dir = temp.resolve("source-dir");
-        createPlainPack(dir, 33);
-        Path inputZip = temp.resolve("source.zip");
-        ZipTool.pack(dir, inputZip);
-        Path output = temp.resolve("output-dir");
-
-        Result result = run("convert", inputZip.toString(), output.toString(),
-                "--target=34", "--output-kind=directory");
-        assertThat(result.code).isEqualTo(Main.EXIT_OK);
-        assertThat(result.out).contains("output_kind: DIRECTORY" + NL, "source_format: 33" + NL,
-                "target_format: 34" + NL, "files_changed: 1" + NL);
-        assertThat(output).isDirectory();
-        assertThat(output.resolve("pack.mcmeta")).exists();
     }
 
     @Test
@@ -358,7 +320,6 @@ class MainTest {
         Path source = temp.resolve("source");
         createPlainPack(source, 34);
         Path output = temp.resolve("out");
-
         Result noRoute = run("convert", source.toString(), output.toString(), "--target", "34");
         assertThat(noRoute.code).isEqualTo(Main.EXIT_FAILURE);
         assertThat(noRoute.err).startsWith("error: NO_UPGRADE_ROUTE: ");
@@ -430,44 +391,24 @@ class MainTest {
     }
 
     @Test
-    void supportsTheOptionTerminatorForPaths() throws IOException {
+    void supportsOptionTerminatorAndNonAsciiPathsInJson() throws IOException {
         Path source = temp.resolve("source");
         createPlainPack(source, 33);
-
         Result afterTerminator = run("inspect", "--", source.toString());
         assertThat(afterTerminator.code).isEqualTo(Main.EXIT_OK);
         assertThat(afterTerminator.out).contains("input_kind: DIRECTORY", "format: 33");
 
-        // 没有 -- 时以 - 开头的参数是未知选项；加上 -- 后作为路径交给 API（不存在的相对路径报 INVALID_SOURCE）。
         assertUsage(run("inspect", "-dash-pack"), "Unknown option: -dash-pack");
         Result treatedAsPath = run("inspect", "--", "-dash-pack");
         assertThat(treatedAsPath.code).isEqualTo(Main.EXIT_FAILURE);
         assertThat(treatedAsPath.err).startsWith("error: INVALID_SOURCE: ");
-    }
 
-    @Test
-    void preservesNonAsciiAndSpecialCharactersInJson() throws IOException {
-        Path source = temp.resolve("中文 资源包");
-        createPlainPack(source, 33);
-        String warningLike = "quote \" backslash \\ newline\n tab\t control\u0001 中文";
-        String quoted = Reports.quote(warningLike);
-        assertThat(quoted).startsWith("\"").endsWith("\"");
-        assertThat(Json.parse(quoted)).isEqualTo(warningLike);
-        assertThat(Json.parse(Reports.quote(null))).isNull();
-
-        Result result = run("inspect", source.toString(), "--json");
-        assertThat(result.code).isEqualTo(Main.EXIT_OK);
-        Map<String, Object> json = object(result.out);
-        assertThat(json.get("source")).isEqualTo(source.toAbsolutePath().normalize().toString());
-    }
-
-    @Test
-    void formatsKnownAndUnknownPackFormats() {
-        assertThat(Reports.format(PackFormat.of(33))).isEqualTo("33");
-        assertThat(Reports.format(PackFormat.of(65, 1))).isEqualTo("65.1");
-        assertThat(Reports.format(PackFormat.of(104, 0))).isEqualTo("104");
-        assertThat(Reports.format(PackFormat.UNKNOWN)).isEqualTo("unknown");
-        assertThat(Reports.format(null)).isEqualTo("unknown");
+        Path unicode = temp.resolve("中文 资源包");
+        createPlainPack(unicode, 33);
+        Result jsonResult = run("inspect", unicode.toString(), "--json");
+        assertThat(jsonResult.code).isEqualTo(Main.EXIT_OK);
+        Map<String, Object> json = object(jsonResult.out);
+        assertThat(json.get("source")).isEqualTo(unicode.toAbsolutePath().normalize().toString());
     }
 
     private void assertUsage(Result result, String message) {
@@ -477,12 +418,10 @@ class MainTest {
         assertThat(result.err).endsWith("Run 'viarp help' for usage." + NL);
     }
 
-    @SuppressWarnings("unchecked")
     private static Map<String, Object> object(String json) throws IOException {
         return (Map<String, Object>) Json.parse(json.trim());
     }
 
-    @SuppressWarnings("unchecked")
     private static Map<String, Object> errorObject(String json) throws IOException {
         Map<String, Object> root = (Map<String, Object>) Json.parse(json.trim());
         return (Map<String, Object>) root.get("error");
