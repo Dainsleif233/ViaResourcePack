@@ -21,14 +21,14 @@ import top.syshub.viarp.cache.ConversionCache;
 import top.syshub.viarp.io.ZipTool;
 import top.syshub.viarp.pack.PackSelection;
 
-/** 本地包统一产出目录，服务器包因原版读取方式保留 ZIP。 */
+/** 本地包与服务器包统一产出 STORED ZIP。 */
 class ConversionServiceOutputTest {
 
     @TempDir
     Path temp;
 
     @Test
-    void directoryCopyKeepsTheContentCacheKeyAndInvalidatesItOnEdit() throws Exception {
+    void directorySourceProducesStoredZipAndInvalidatesItsCacheOnEdit() throws Exception {
         Path game = temp.resolve("game");
         Path packs = game.resolve("resourcepacks");
         Path source = packs.resolve("old");
@@ -47,17 +47,17 @@ class ConversionServiceOutputTest {
 
         Path first = service.resolveLocal(source);
         assertThat(first).isNotEqualTo(source);
-        assertThat(Files.readString(first.resolve("assets/example/custom.txt"))).isEqualTo("first");
+        assertStoredZipContains(first, "assets/example/custom.txt", "first");
         assertThat(service.resolveLocal(source)).isEqualTo(first);
 
         Files.writeString(asset, "other");
         Path second = service.resolveLocal(source);
         assertThat(second).isNotEqualTo(source).isNotEqualTo(first);
-        assertThat(Files.readString(second.resolve("assets/example/custom.txt"))).isEqualTo("other");
+        assertStoredZipContains(second, "assets/example/custom.txt", "other");
     }
 
     @Test
-    void localZipOutputsADirectoryWhileServerZipStaysAZip() throws Exception {
+    void localAndServerZipSourcesProduceStoredZip() throws Exception {
         Path game = temp.resolve("game");
         Path packs = game.resolve("resourcepacks");
         Files.createDirectories(packs);
@@ -73,10 +73,9 @@ class ConversionServiceOutputTest {
 
         Path localOutput = service.resolveLocal(localSource);
         assertThat(localOutput).isNotEqualTo(localSource);
-        assertThat(Files.isDirectory(localOutput)).isTrue();
-        assertThat(localOutput.getFileName().toString()).isEqualTo("pack");
-        assertThat(Files.isRegularFile(localOutput.resolve("pack.mcmeta"))).isTrue();
-        assertThat(Files.exists(localOutput.resolveSibling("pack.zip"))).isFalse();
+        assertThat(Files.isRegularFile(localOutput)).isTrue();
+        assertThat(localOutput.getFileName().toString()).isEqualTo("pack.zip");
+        assertStoredZipContains(localOutput, "pack.mcmeta", "\"min_format\": [");
 
         Path serverSource = temp.resolve("server.zip");
         writePackZip(serverSource);
@@ -85,17 +84,31 @@ class ConversionServiceOutputTest {
         assertThat(Files.isRegularFile(serverOutput)).isTrue();
         assertThat(serverOutput.getFileName().toString()).isEqualTo("pack.zip");
         try (ZipFile archive = new ZipFile(serverOutput.toFile())) {
-            assertThat(archive.size()).isGreaterThan(0);
-            Enumeration<? extends ZipEntry> entries = archive.entries();
-            while (entries.hasMoreElements()) {
-                ZipEntry entry = entries.nextElement();
-                assertThat(entry.getMethod()).isEqualTo(ZipEntry.STORED);
-                assertThat(entry.getCompressedSize()).isEqualTo(entry.getSize());
-            }
+            assertStoredEntries(archive);
             ZipEntry metadata = archive.getEntry("pack.mcmeta");
             assertThat(metadata).isNotNull();
             assertThat(new String(archive.getInputStream(metadata).readAllBytes(), StandardCharsets.UTF_8))
-                    .isEqualTo(Files.readString(localOutput.resolve("pack.mcmeta")));
+                    .contains("\"min_format\": [");
+        }
+    }
+
+    private static void assertStoredZipContains(Path zip, String entryName, String expectedText) throws IOException {
+        try (ZipFile archive = new ZipFile(zip.toFile())) {
+            assertStoredEntries(archive);
+            ZipEntry entry = archive.getEntry(entryName);
+            assertThat(entry).isNotNull();
+            assertThat(new String(archive.getInputStream(entry).readAllBytes(), StandardCharsets.UTF_8))
+                    .contains(expectedText);
+        }
+    }
+
+    private static void assertStoredEntries(ZipFile archive) {
+        assertThat(archive.size()).isGreaterThan(0);
+        Enumeration<? extends ZipEntry> entries = archive.entries();
+        while (entries.hasMoreElements()) {
+            ZipEntry entry = entries.nextElement();
+            assertThat(entry.getMethod()).isEqualTo(ZipEntry.STORED);
+            assertThat(entry.getCompressedSize()).isEqualTo(entry.getSize());
         }
     }
 

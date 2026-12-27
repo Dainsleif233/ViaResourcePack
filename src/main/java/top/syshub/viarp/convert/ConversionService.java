@@ -303,8 +303,8 @@ public final class ConversionService {
             return null;
         }
         prepareOnce();
-        // 本地包统一使用目录产物，避免迁移完成后重新压缩 ZIP。
-        return cache.lookup(PathIo.sha1(source), zip, false, target, modVersion);
+        // 本地包与服务器包统一使用 pack.zip STORED 产物。
+        return cache.lookup(PathIo.sha1(source), zip, true, target, modVersion);
     }
 
     /**
@@ -438,9 +438,8 @@ public final class ConversionService {
         // 即使路径、大小和 mtime 相同，内容也可能被启动器或同步工具覆盖。
         String sha1 = PathIo.sha1(source);
         String key = ConversionCache.cacheKey(sha1, zip, target, modVersion);
-        // 本地包（无论源是 ZIP 还是目录）一律输出目录，省去迁移完成后的重新打包；
-        // 服务器包由原版 FilePackResources 按 ZIP 读取，必须保持 pack.zip。
-        boolean outputZip = kind == PackKind.SERVER;
+        // 本地包与服务器包统一输出 pack.zip，避免迁移后再物化目录。
+        boolean outputZip = true;
         Path payload = cache.lookup(key, outputZip);
         if (payload != null) {
             return finish(progress, payload, ConversionBatch.Stage.CACHED);

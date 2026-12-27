@@ -234,9 +234,9 @@ mixin 源码不放在各适配器目录下，而是集中在 `adapters/shared/{c
 
 ## 4. 缓存
 
-持久缓存默认位于 `<gameDir>/resourcepacks/.viaresourcepack/cache/`，不在隐藏根写 `pack.mcmeta`，因此原版不会把它列为可选包。`work/` 和 `stubs/` 同样移到 `.viaresourcepack/` 下；`<gameDir>/config/viaresourcepack/` 只写配置。显式 `-Dviarp.cacheDir` 仍按旧约定覆盖数据根；旧缓存不自动搬动或删除。条目路径含源 SHA-1、源包 ZIP/目录形态、完整目标格式和模组版本指纹，`meta.json` 必须与键匹配。本地包（无论源是 ZIP 还是目录）的转换产物一律是目录 `pack/`，不重新压缩；服务器包必须保持 `pack.zip`，因为原版 `DownloadedPackSource` 通过 `FilePackResources` 按 ZIP 读取，ZIP 内条目使用 `STORED` 不再压缩。命中时解析产物根元数据确认目标声明，ZIP 另查文件长度和索引可读性。这些检查不过就忽略旧产物；启用时才重转，不逐个核对产物资源内容。ZIP 按原始字节计算 SHA-1，以兼容旧版服务器声明；目录散列排序后的类型、相对路径和定长文件摘要。缓存命中不依赖文件的 mtime。检测到迁移问题时，把有限的 UTF-8 `warnings.txt` 与产物放在同一缓存条目中，再写完才允许命中的 `meta.json`。报告不进包，日志只预览前 8 条并标出报告路径。
+持久缓存默认位于 `<gameDir>/resourcepacks/.viaresourcepack/cache/`，不在隐藏根写 `pack.mcmeta`，因此原版不会把它列为可选包。`work/` 和 `stubs/` 同样移到 `.viaresourcepack/` 下；`<gameDir>/config/viaresourcepack/` 只写配置。显式 `-Dviarp.cacheDir` 仍按旧约定覆盖数据根；旧缓存不自动搬动或删除。条目路径含源 SHA-1、源包 ZIP/目录形态、完整目标格式和模组版本指纹，`meta.json` 必须与键匹配。本地包与服务器包的转换产物统一为 `pack.zip`，ZIP 内条目使用 `STORED` 不再压缩。原版本地与服务器读取路径均可直接消费 ZIP；统一产物也避免先把迁移工作树物化为目录再由原版逐文件读取。命中时解析产物根元数据确认目标声明，ZIP 另查文件长度和索引可读性。这些检查不过就忽略旧产物；启用时才重转，不逐个核对产物资源内容。ZIP 按原始字节计算 SHA-1，以兼容旧版服务器声明；目录散列排序后的类型、相对路径和定长文件摘要。缓存命中不依赖文件的 mtime。检测到迁移问题时，把有限的 UTF-8 `warnings.txt` 与产物放在同一缓存条目中，再写完才允许命中的 `meta.json`。报告不进包，日志只预览前 8 条并标出报告路径。
 
-需要 ZIP 产物时按路径排序且时间戳固定。核心 `ZipTool.pack(source, zip, compressionLevel)` 接受压缩等级：`0` 为不压缩（`STORED`），`1`–`9` 为 DEFLATE 等级，`-1` 为默认等级。模组的服务器包固定使用 `0`，API / CLI 可通过请求选项指定，默认 `-1`；本地包直接输出目录。
+需要 ZIP 产物时按路径排序且时间戳固定。核心 `ZipTool.pack(source, zip, compressionLevel)` 接受压缩等级：`0` 为不压缩（`STORED`），`1`–`9` 为 DEFLATE 等级，`-1` 为默认等级。模组本地包与服务器包固定使用 `0`；API / CLI 可通过请求选项指定，默认 `-1`。
 
 持久转换缓存采用 **4 GiB 软预算**，不对用户提供容量设置。用各识别到的缓存条目下文件的逻辑长度求和：ZIP 算压缩后文件大小，目录算各文件大小，`meta.json` 和 `warnings.txt` 也计入。不算源包、`work/`、`stubs/`、配置、目录本身或文件系统分配块。
 

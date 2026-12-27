@@ -28,14 +28,13 @@ import top.syshub.viarp.pack.PackMetadata;
  * <p>布局：
  * <pre>
  *   cache/v2-&lt;sourceSha1&gt;-&lt;zip|dir&gt;-&lt;targetMajor&gt;-&lt;targetMinor&gt;-&lt;versionFingerprint&gt;/
- *       pack/                   本地包转换产物（无论源是 ZIP 还是目录，始终是目录）
- *       pack.zip               服务器包转换产物（STORED 不压缩；原版 DownloadedPackSource 只接受 ZIP）
+ *       pack.zip               模组本地与服务器包转换产物（STORED 不压缩）
  *       meta.json              见 {@link CacheEntryMeta}
  *       warnings.txt           有诊断时写入；不属于资源包内容
  * </pre>
  *
- * <p>键里的 {@code zip|dir} 表示源包的输入形态，不是产物形态。本地包统一使用目录产物，
- * 避免迁移完成后重新压缩；服务器包必须保持 ZIP。源文件继续使用 SHA-1，以支持旧版服务器包下载去重；
+ * <p>键里的 {@code zip|dir} 表示源包的输入形态，不是产物形态。本地与服务器包统一使用 ZIP 产物，
+ * 条目以 STORED 保存，避免压缩 CPU 开销并利用原版 ZIP 读取器。源文件继续使用 SHA-1，以支持旧版服务器包下载去重；
  * 目标格式和规则版本隔离不同转换产物。
  */
 public final class ConversionCache {
