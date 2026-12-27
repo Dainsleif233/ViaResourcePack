@@ -35,11 +35,13 @@ public final class UpgradeWorkspace {
     private static final int MAX_WARNING_LENGTH = 2048;
 
     private final Path root;
+    private final ResourceIndex resourceIndex;
     private final Set<String> warnings = new LinkedHashSet<String>();
     private boolean warningsTruncated;
 
     public UpgradeWorkspace(Path root) {
         this.root = root.toAbsolutePath().normalize();
+        this.resourceIndex = new ResourceIndex(this.root);
     }
 
     public Path path(String name) throws IOException {
@@ -65,6 +67,11 @@ public final class UpgradeWorkspace {
 
     public List<String> files() throws IOException {
         return entries(false);
+    }
+
+    /** 返回只保存路径的候选索引；工作区写入方法会自动使其失效。 */
+    public ResourceIndex resourceIndex() {
+        return resourceIndex;
     }
 
     /** 返回相对路径；需要目录时用末尾的 '/' 区分目录与文件。 */
@@ -144,10 +151,12 @@ public final class UpgradeWorkspace {
             Files.move(file.getKey(), file.getValue());
         }
         Files.delete(staging);
+        resourceIndex.invalidate();
     }
 
     public void writeText(String relative, String text) throws IOException {
         PathIo.writeString(path(relative), text);
+        resourceIndex.invalidate();
     }
 
     public String readText(String relative, String context) throws IOException {
@@ -238,6 +247,7 @@ public final class UpgradeWorkspace {
         Path destination = path(to);
         Files.createDirectories(destination.getParent());
         Files.copy(path(from), destination);
+        resourceIndex.invalidate();
     }
 
     public void deleteFile(String relative) throws IOException {
@@ -255,6 +265,7 @@ public final class UpgradeWorkspace {
             }
             parent = parent.getParent();
         }
+        resourceIndex.invalidate();
     }
 
     public void writeNewText(String relative, String text) throws IOException {
@@ -262,6 +273,7 @@ public final class UpgradeWorkspace {
         Files.createDirectories(file.getParent());
         Files.write(file, text.getBytes(StandardCharsets.UTF_8),
                 StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE);
+        resourceIndex.invalidate();
     }
 
     public void warnFormat(int format, String file, String message) {

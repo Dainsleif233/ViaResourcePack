@@ -46,6 +46,17 @@ class ResourceIndexTest {
     }
 
     @Test
+    void workspaceMutatorsInvalidateTheSharedIndex() throws Exception {
+        UpgradeWorkspace workspace = new UpgradeWorkspace(root);
+        workspace.writeNewText("assets/minecraft/a.txt", "a");
+        assertThat(workspace.resourceIndex().files()).containsExactly("assets/minecraft/a.txt");
+        workspace.writeNewText("assets/minecraft/b.txt", "b");
+        assertThat(workspace.resourceIndex().files()).containsExactly("assets/minecraft/a.txt", "assets/minecraft/b.txt");
+        workspace.deleteFile("assets/minecraft/a.txt");
+        assertThat(workspace.resourceIndex().files()).containsExactly("assets/minecraft/b.txt");
+    }
+
+    @Test
     void rejectsTraversalAndMalformedQueries() {
         ResourceIndex.Query query = new ResourceIndex.Query();
         org.assertj.core.api.Assertions.assertThatThrownBy(() -> query.exact("../escape"))
