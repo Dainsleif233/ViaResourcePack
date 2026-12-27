@@ -21,6 +21,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.zip.CRC32;
+import java.util.zip.Deflater;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipException;
 import java.util.zip.ZipFile;
@@ -28,6 +29,13 @@ import java.util.zip.ZipOutputStream;
 
 /** 仅用 JDK 解压和生成资源包 ZIP。 */
 public final class ZipTool {
+
+    /** 使用 JDK 默认压缩等级（当前为 6）；对应 {@link Deflater#DEFAULT_COMPRESSION}。 */
+    public static final int DEFAULT_COMPRESSION = Deflater.DEFAULT_COMPRESSION;
+    /** 不压缩，条目以 {@link ZipEntry#STORED} 写入。 */
+    public static final int NO_COMPRESSION = Deflater.NO_COMPRESSION;
+    /** 最高 DEFLATE 压缩等级。 */
+    public static final int BEST_COMPRESSION = Deflater.BEST_COMPRESSION;
 
     private static final int MAX_ENTRIES = 200_000;
     private static final int MAX_PATH_LENGTH = 1024;
@@ -173,20 +181,30 @@ public final class ZipTool {
      * 这样服务器包的 SHA-1 校验与我们自己的缓存键都是稳定的。
      */
     public static void pack(final Path source, Path zip) throws IOException {
-        pack(source, zip, true);
+        pack(source, zip, DEFAULT_COMPRESSION);
     }
 
     /**
-     * 把 [source] 目录打包成 [zip]，所有条目使用 {@link ZipEntry#STORED}（不压缩）。
+     * 把 [source] 目录打包成 [zip]，并指定压缩等级。
      *
-     * <p>服务器资源包必须保持 ZIP 才能被原版 {@code FilePackResources} 读取；迁移后不再压缩内容，
-     * 但条目仍按路径排序、时间戳固定为 0。
+     * <p>{@code compressionLevel} 为 0 时所有条目使用 {@link ZipEntry#STORED}（不压缩）；
+     * 1–9 使用 DEFLATE 对应等级；{@code -1}（{@link #DEFAULT_COMPRESSION}）使用 JDK 默认等级。
+     * 条目仍按路径排序、时间戳固定为 0。
      */
-    public static void packStored(final Path source, Path zip) throws IOException {
-        pack(source, zip, false);
+    public static void pack(final Path source, Path zip, int compressionLevel) throws IOException {
+        if (!isValidCompressionLevel(compressionLevel)) {
+            throw new IllegalArgumentException("compressionLevel must be -1 (default), 0 (stored), or 1..9: "
+                    + compressionLevel);
+        }
+        packInternal(source, zip, compressionLevel);
     }
 
-    private static void pack(final Path source, Path zip, boolean compress) throws IOException {
+    /** 判断压缩等级是否合法：-1（默认）、0（不压缩）到 9。 */
+    public static boolean isValidCompressionLevel(int compressionLevel) {
+        return compressionLevel >= DEFAULT_COMPRESSION && compressionLevel <= BEST_COMPRESSION;
+    }
+
+    private static void packInternal(final Path source, Path zip, int compressionLevel) throws IOException {
         Path parent = zip.getParent();
         if (parent != null) {
             Files.createDirectories(parent);
@@ -210,12 +228,15 @@ public final class ZipTool {
         });
 
         ZipOutputStream out = new ZipOutputStream(new BufferedOutputStream(Files.newOutputStream(zip)));
+        if (compressionLevel > NO_COMPRESSION) {
+            out.setLevel(compressionLevel);
+        }
         try {
             for (Path file : files) {
                 ZipEntry entry = new ZipEntry(relative(source, file));
                 entry.setTime(0L);
                 byte[] buffered = null;
-                if (!compress) {
+                if (compressionLevel == NO_COMPRESSION) {
                     long length = Files.size(file);
                     entry.setMethod(ZipEntry.STORED);
                     if (length <= MAX_BUFFERED_STORED_BYTES) {

@@ -139,7 +139,8 @@ public final class Main {
 
     private static int convert(String[] args, PrintStream out) throws UsageException, UpgradeException {
         CliArguments parsed = CliArguments.parse(args, 1,
-                options("target", "output-kind"), options("json", "overwrite", "help"));
+                options("target", "output-kind", "compression-level"),
+                options("json", "overwrite", "help"));
         if (parsed.flag("help")) {
             Help.printCommand(out, "convert");
             return EXIT_OK;
@@ -155,6 +156,10 @@ public final class Main {
         String outputKind = parsed.value("output-kind");
         if (outputKind != null) {
             request.outputKind(parseOutputKind(outputKind));
+        }
+        String compressionLevel = parsed.value("compression-level");
+        if (compressionLevel != null) {
+            request.compressionLevel(parseCompressionLevel(compressionLevel));
         }
         request.overwrite(parsed.flag("overwrite"));
         UpgradeResult result = ViaResourcePack.convert(request.build());
@@ -267,6 +272,22 @@ public final class Main {
             return PackFileKind.DIRECTORY;
         }
         throw new UsageException("Invalid output kind: '" + raw + "' (expected zip or directory)");
+    }
+
+    static int parseCompressionLevel(String raw) throws UsageException {
+        if (raw == null || raw.isEmpty()) {
+            throw new UsageException("Missing compression level");
+        }
+        try {
+            int level = Integer.parseInt(raw);
+            if (level >= UpgradeRequest.DEFAULT_COMPRESSION && level <= UpgradeRequest.BEST_COMPRESSION) {
+                return level;
+            }
+        } catch (NumberFormatException ignored) {
+            // 统一走下面的用法错误提示。
+        }
+        throw new UsageException("Invalid compression level: '" + raw
+                + "' (expected 0-9, or -1 for default)");
     }
 
     private static boolean wantsJson(String[] args) {

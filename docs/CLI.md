@@ -34,6 +34,10 @@ java -jar ViaResourcePack-cli.jar convert old-pack.zip new-pack.zip --target 34
 # 把 ZIP 转成目录
 java -jar ViaResourcePack-cli.jar convert old-pack.zip new-pack-dir --output-kind directory
 
+# 输出不压缩的 ZIP（0）或最高等级压缩的 ZIP（9）
+java -jar ViaResourcePack-cli.jar convert old-pack.zip new-pack.zip --compression-level 0
+java -jar ViaResourcePack-cli.jar convert old-pack.zip new-pack.zip --compression-level 9
+
 # 用 JSON 查看源包信息，便于脚本读取
 java -jar ViaResourcePack-cli.jar inspect old-pack.zip --json
 ```
@@ -41,6 +45,8 @@ java -jar ViaResourcePack-cli.jar inspect old-pack.zip --json
 - `--target` 填的是**资源包格式号**，不是 Minecraft 版本号。支持整数或带小版本号的格式，例如 `34`、`97.1`。
   `inspect` 也可以带 `--target`，提前检查能否升到该格式。
 - `--output-kind zip` 输出 ZIP，`--output-kind directory`（或 `dir`）输出目录。文件名后缀不决定输出形态。
+- `--compression-level` 设置输出 ZIP 的压缩等级：`0` 为不压缩（`STORED`），`1`–`9` 为 DEFLATE 等级，
+  `-1` 为默认等级（缺省值）。只影响 ZIP 输出，输出目录时不生效。
 - 输出已存在时，确认不需要旧内容再加 `--overwrite`。它会整体替换输出，不会合并。输出路径不能与源相同，
   也不能和源互相包含。
 - `--json` 可用于 `inspect`、`convert`、`targets` 和 `version`。
@@ -58,7 +64,7 @@ java -jar ViaResourcePack-cli.jar help convert
 | 命令 | 作用 |
 |---|---|
 | `inspect <source> [--target <format>] [--json]` | 识别源包，判断能否升级；不修改文件。 |
-| `convert <source> <output> [--target <format>] [--output-kind <kind>] [--overwrite] [--json]` | 转换并写出产物。 |
+| `convert <source> <output> [--target <format>] [--output-kind <kind>] [--compression-level <level>] [--overwrite] [--json]` | 转换并写出产物。 |
 | `targets [--json]` | 列出支持的目标格式。 |
 | `version [--json]`、`--version`、`-V` | 显示工具版本；`--json` 只跟在 `version` 后。 |
 | `--help`、`-h`、`help [命令]`、`<命令> --help` | 显示帮助；不带参数也会显示通用帮助。 |

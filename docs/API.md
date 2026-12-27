@@ -60,6 +60,9 @@ java -cp ".:libs/ViaResourcePack-api.jar" ConvertPack
 - **改变输出形态**：源可以是 ZIP 或目录，默认输出同种形态。需要输出目录时，用目录路径并调用
   `.outputKind(PackFileKind.DIRECTORY)`（需导入 `top.syshub.viarp.api.PackFileKind`）。
 - **允许替换输出**：确认不需要旧输出后再调用 `.overwrite(true)`。这会整体替换输出路径，不会合并内容。
+- **设置 ZIP 压缩等级**：在 `build()` 前调用 `.compressionLevel(0)` 到 `.compressionLevel(9)`。
+  `0` 表示不压缩（条目使用 `STORED`），`1`–`9` 使用对应等级的 DEFLATE，`-1`（默认）使用 JDK 默认等级。
+  只影响 ZIP 输出，输出目录时不生效。
 - **处理失败**：捕获 `UpgradeException`，用 `e.code()` 区分输出已存在、输入无效等情况，见下方[错误分类](#错误分类)。
 
 ## 公开入口
@@ -84,6 +87,9 @@ java -cp ".:libs/ViaResourcePack-api.jar" ConvertPack
   - `outputKind(PackFileKind)` 默认跟随输入：ZIP 输入输出 ZIP，目录输入输出目录；传 `null` 恢复默认。
   - `overwrite(boolean)` 默认 `false`：输出已存在时抛 `OUTPUT_EXISTS`；为 `true` 时整体替换输出路径
     （包括已存在的文件或目录）。
+  - `compressionLevel(int)` 默认 `-1`（`UpgradeRequest.DEFAULT_COMPRESSION`）：输出 ZIP 的压缩等级。
+    `0`（`UpgradeRequest.NO_COMPRESSION`）为不压缩（`STORED`），`1`–`9` 为 DEFLATE 等级，
+    `-1` 为 JDK 默认等级。输出目录时该值不生效。
 - `UpgradeResult`：`source()`、`output()`、`outputKind()`、`sourceFormat()`、`targetFormat()`、
   `filesChanged()`、`changedFiles()`、`warnings()`。
   - `changedFiles()` 是按字典序排列的相对路径，包含新增、内容变化和已删除的文件；被删除的路径在产物中
@@ -95,7 +101,7 @@ java -cp ".:libs/ViaResourcePack-api.jar" ConvertPack
 
 | ErrorCode | 触发场景 |
 |------------|----------|
-| `INVALID_ARGUMENT` | 请求为 `null`、目标格式不是受支持的官方格式，或输入/输出路径互相包含（含相等）。 |
+| `INVALID_ARGUMENT` | 请求为 `null`、目标格式不是受支持的官方格式、压缩等级不在 `-1` 到 `9` 之间，或输入/输出路径互相包含（含相等）。 |
 | `INVALID_SOURCE` | 源路径不存在、不可读、不是普通文件或目录，不是合法 ZIP，`pack.mcmeta` 无法解析，或读取期间源发生变化。 |
 | `UNRECOGNIZED_PACK` | 源既不是当前构建已知的发行格式，也不是可识别的旧纹理包。 |
 | `NO_UPGRADE_ROUTE` | 已识别源格式，但目标不比源新，或没有向上的迁移路径。 |
@@ -111,7 +117,7 @@ java -cp ".:libs/ViaResourcePack-api.jar" ConvertPack
   两者互不包含。
 - **URL/文件名不参与猜测**：只按根 `pack.mcmeta` 或旧纹理布局识别格式；输出路径的前缀、后缀不决定输出形态，
   输出形态由 `outputKind`（默认输入形态）决定。
-- **ZIP 产物可复现**：条目按路径排序、时间戳固定为 0，相同输入与目标得到逐字节相同的 ZIP。
+- **ZIP 产物可复现**：条目按路径排序、时间戳固定为 0，相同输入、目标与压缩等级得到逐字节相同的 ZIP。
 - **安全限制沿用核心引擎**：ZIP 解压检查路径穿越、重复/冲突条目、条目数、单条目大小和总大小预算。
 - **Java 8 字节码**：API 与 core 一致，只用 JDK 8 API，不引入任何外部依赖。
 

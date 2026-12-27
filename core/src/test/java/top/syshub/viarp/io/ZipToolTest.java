@@ -44,12 +44,12 @@ class ZipToolTest {
     }
 
     @Test
-    void packStoredWritesEveryEntryWithoutCompression() throws IOException {
+    void noCompressionLevelWritesEveryEntryAsStored() throws IOException {
         Path tree = temp.resolve("stored");
         writeFile(tree.resolve("assets/minecraft/lang/en_us.json"), "{\"key\":\"value\"}");
         writeFile(tree.resolve("pack.mcmeta"), "{\"pack\":{\"pack_format\":104}}");
         Path zip = temp.resolve("stored.zip");
-        ZipTool.packStored(tree, zip);
+        ZipTool.pack(tree, zip, ZipTool.NO_COMPRESSION);
 
         try (ZipFile archive = new ZipFile(zip.toFile())) {
             assertThat(archive.size()).isEqualTo(2);
@@ -80,6 +80,51 @@ class ZipToolTest {
         assertThatThrownBy(() -> ZipTool.extract(zip, target))
                 .isInstanceOf(IOException.class)
                 .hasMessageContaining("empty");
+    }
+
+    @Test
+    void packWithCompressionLevelUsesStoredForZeroAndDeflateForOneToNine() throws IOException {
+        Path tree = temp.resolve("levels");
+        StringBuilder content = new StringBuilder();
+        for (int i = 0; i < 20000; i++) {
+            content.append("abcdefghij");
+        }
+        writeFile(tree.resolve("data.txt"), content.toString());
+
+        Path stored = temp.resolve("level-0.zip");
+        Path fast = temp.resolve("level-1.zip");
+        Path best = temp.resolve("level-9.zip");
+        Path defaultZip = temp.resolve("default.zip");
+        ZipTool.pack(tree, stored, ZipTool.NO_COMPRESSION);
+        ZipTool.pack(tree, fast, 1);
+        ZipTool.pack(tree, best, ZipTool.BEST_COMPRESSION);
+        ZipTool.pack(tree, defaultZip);
+
+        long uncompressedSize = Files.size(tree.resolve("data.txt"));
+        try (ZipFile archive = new ZipFile(stored.toFile())) {
+            ZipEntry entry = archive.getEntry("data.txt");
+            assertThat(entry.getMethod()).isEqualTo(ZipEntry.STORED);
+            assertThat(entry.getCompressedSize()).isEqualTo(entry.getSize()).isEqualTo(uncompressedSize);
+        }
+        long fastSize = deflatedDataSize(fast, uncompressedSize);
+        long bestSize = deflatedDataSize(best, uncompressedSize);
+        deflatedDataSize(defaultZip, uncompressedSize);
+        assertThat(bestSize).isLessThan(fastSize);
+    }
+
+    @Test
+    void rejectsCompressionLevelsOutsideTheDeflaterRange() {
+        assertThat(ZipTool.isValidCompressionLevel(ZipTool.DEFAULT_COMPRESSION)).isTrue();
+        assertThat(ZipTool.isValidCompressionLevel(ZipTool.NO_COMPRESSION)).isTrue();
+        assertThat(ZipTool.isValidCompressionLevel(ZipTool.BEST_COMPRESSION)).isTrue();
+        assertThat(ZipTool.isValidCompressionLevel(-2)).isFalse();
+        assertThat(ZipTool.isValidCompressionLevel(10)).isFalse();
+        assertThatThrownBy(() -> ZipTool.pack(temp, temp.resolve("low.zip"), -2))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("compressionLevel");
+        assertThatThrownBy(() -> ZipTool.pack(temp, temp.resolve("high.zip"), 10))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("compressionLevel");
     }
 
     @Test
@@ -138,6 +183,16 @@ class ZipToolTest {
         Files.createDirectories(file.getParent());
         try (OutputStream out = Files.newOutputStream(file)) {
             out.write(text.getBytes(StandardCharsets.UTF_8));
+        }
+    }
+
+    private static long deflatedDataSize(Path zip, long expectedSize) throws IOException {
+        try (ZipFile archive = new ZipFile(zip.toFile())) {
+            ZipEntry entry = archive.getEntry("data.txt");
+            assertThat(entry.getMethod()).isEqualTo(ZipEntry.DEFLATED);
+            assertThat(entry.getSize()).isEqualTo(expectedSize);
+            assertThat(entry.getCompressedSize()).isLessThan(expectedSize);
+            return entry.getCompressedSize();
         }
     }
 }

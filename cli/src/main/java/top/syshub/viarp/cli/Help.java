@@ -28,6 +28,7 @@ final class Help {
         "  --json                 Print machine-readable JSON (all commands).",
         "  --target <format>     Target format: <major> or <major>.<minor> (inspect, convert).",
         "  --output-kind <kind>  Output kind for convert: zip or directory.",
+        "  --compression-level <n>  ZIP compression: 0 (stored) to 9, or -1 for default (convert).",
         "  --overwrite            Allow convert to replace an existing output path.",
         "  -h, --help             Show help.",
         "  -V, --version          Print the ViaResourcePack version (top level).",
@@ -55,7 +56,8 @@ final class Help {
 
     private static final String[] CONVERT = {
         "Usage: viarp convert <source> <output> [--target <format>]",
-        "                       [--output-kind <zip|directory>] [--overwrite] [--json]",
+        "                       [--output-kind <zip|directory>] [--compression-level <level>]",
+        "                       [--overwrite] [--json]",
         "",
         "Upgrade a resource pack and write the result to <output>. The source is never modified.",
         "",
@@ -66,6 +68,9 @@ final class Help {
         "Options:",
         "  --target <format>     Target format: <major> or <major>.<minor> (default: latest).",
         "  --output-kind <kind>  zip or directory (default: same kind as the input).",
+        "  --compression-level <level>",
+        "                         ZIP compression level: 0 (stored, no compression) to 9;",
+        "                         -1 uses the default (default: -1). Ignored for directory output.",
         "  --overwrite            Replace an existing output path.",
         "  --json                 Print machine-readable JSON.",
         "  -h, --help             Show this help."

@@ -45,6 +45,11 @@ final class ApiConversion {
         if (request == null) {
             throw new UpgradeException(ErrorCode.INVALID_ARGUMENT, "request must not be null");
         }
+        if (!ZipTool.isValidCompressionLevel(request.compressionLevel())) {
+            throw new UpgradeException(ErrorCode.INVALID_ARGUMENT,
+                    "compressionLevel must be -1 (default), 0 (stored), or 1..9: "
+                            + request.compressionLevel());
+        }
         Path source = normalizeSource(request.source());
         Path output = normalizeOutput(request.output());
         PackFormat target = request.target();
@@ -116,7 +121,7 @@ final class ApiConversion {
             Map<String, String> after = fingerprint(packDir);
             List<String> changed = changedFiles(before, after);
 
-            publish(workDir, packDir, output, outputKind, request.overwrite());
+            publish(workDir, packDir, output, outputKind, request.overwrite(), request.compressionLevel());
             return new UpgradeResult(source, output, outputKind, from, target, changed, warnings);
         } catch (UpgradeException e) {
             throw e;
@@ -230,7 +235,7 @@ final class ApiConversion {
     }
 
     private static void publish(Path workDir, Path packDir, Path output, PackFileKind outputKind,
-                                 boolean overwrite) throws UpgradeException {
+                                 boolean overwrite, int compressionLevel) throws UpgradeException {
         try {
             Path parent = output.getParent();
             if (parent != null) {
@@ -238,7 +243,7 @@ final class ApiConversion {
             }
             if (outputKind == PackFileKind.ZIP) {
                 Path packed = workDir.resolve("packed.zip");
-                ZipTool.pack(packDir, packed);
+                ZipTool.pack(packDir, packed, compressionLevel);
                 ensureOutputAvailable(output, overwrite);
                 PathIo.move(packed, output);
             } else {

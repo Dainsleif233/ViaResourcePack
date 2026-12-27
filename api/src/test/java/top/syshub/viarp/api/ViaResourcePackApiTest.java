@@ -7,7 +7,9 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Enumeration;
 import java.util.List;
+import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 
 import org.junit.jupiter.api.Test;
@@ -171,6 +173,61 @@ class ViaResourcePackApiTest {
         assertThat(source.resolve(BLIT + ".vsh")).exists();
         assertThat(ViaResourcePack.inspect(source, PackFormat.of(34)).format()).isEqualTo(PackFormat.of(33));
         assertThat(PathIo.sha1(source)).isEqualTo(sourceHash);
+    }
+
+    @Test
+    void forwardsCompressionLevelToZipOutput() throws IOException {
+        Path source = temp.resolve("source");
+        createPlainPack(source, 33);
+        StringBuilder content = new StringBuilder();
+        for (int i = 0; i < 10000; i++) {
+            content.append("abcdefghij");
+        }
+        write(source.resolve("assets/demo/data.txt"), content.toString());
+        Path stored = temp.resolve("stored.zip");
+        Path best = temp.resolve("best.zip");
+
+        ViaResourcePack.convert(UpgradeRequest.builder(source, stored)
+                .target(PackFormat.of(34)).outputKind(PackFileKind.ZIP)
+                .compressionLevel(UpgradeRequest.NO_COMPRESSION).build());
+        ViaResourcePack.convert(UpgradeRequest.builder(source, best)
+                .target(PackFormat.of(34)).outputKind(PackFileKind.ZIP)
+                .compressionLevel(UpgradeRequest.BEST_COMPRESSION).build());
+
+        try (ZipFile archive = new ZipFile(stored.toFile())) {
+            assertThat(archive.size()).isGreaterThan(0);
+            Enumeration<? extends ZipEntry> entries = archive.entries();
+            while (entries.hasMoreElements()) {
+                ZipEntry entry = entries.nextElement();
+                assertThat(entry.getMethod()).isEqualTo(ZipEntry.STORED);
+                assertThat(entry.getCompressedSize()).isEqualTo(entry.getSize());
+            }
+        }
+        try (ZipFile archive = new ZipFile(best.toFile())) {
+            assertThat(archive.size()).isGreaterThan(0);
+            Enumeration<? extends ZipEntry> entries = archive.entries();
+            while (entries.hasMoreElements()) {
+                assertThat(entries.nextElement().getMethod()).isEqualTo(ZipEntry.DEFLATED);
+            }
+        }
+        assertThat(Files.size(best)).isLessThan(Files.size(stored));
+    }
+
+    @Test
+    void rejectsCompressionLevelsOutsideTheSupportedRange() throws IOException {
+        Path source = temp.resolve("source");
+        createPlainPack(source, 33);
+        Path output = temp.resolve("out.zip");
+
+        assertThat(UpgradeRequest.builder(source, output).build().compressionLevel())
+                .isEqualTo(UpgradeRequest.DEFAULT_COMPRESSION);
+        assertThat(errorCode(() -> ViaResourcePack.convert(UpgradeRequest.builder(source, output)
+                .target(PackFormat.of(34)).outputKind(PackFileKind.ZIP)
+                .compressionLevel(-2).build()))).isEqualTo(ErrorCode.INVALID_ARGUMENT);
+        assertThat(errorCode(() -> ViaResourcePack.convert(UpgradeRequest.builder(source, output)
+                .target(PackFormat.of(34)).outputKind(PackFileKind.ZIP)
+                .compressionLevel(10).build()))).isEqualTo(ErrorCode.INVALID_ARGUMENT);
+        assertThat(output).doesNotExist();
     }
 
     @Test

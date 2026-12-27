@@ -3,6 +3,7 @@ package top.syshub.viarp.api;
 import java.nio.file.Path;
 import java.util.Objects;
 
+import top.syshub.viarp.io.ZipTool;
 import top.syshub.viarp.pack.PackFormat;
 
 /**
@@ -14,11 +15,19 @@ import top.syshub.viarp.pack.PackFormat;
  */
 public final class UpgradeRequest {
 
+    /** 默认压缩等级（-1，使用 JDK 默认等级）。 */
+    public static final int DEFAULT_COMPRESSION = ZipTool.DEFAULT_COMPRESSION;
+    /** 不压缩输出 ZIP（0，条目使用 STORED）。 */
+    public static final int NO_COMPRESSION = ZipTool.NO_COMPRESSION;
+    /** 最高压缩等级（9）。 */
+    public static final int BEST_COMPRESSION = ZipTool.BEST_COMPRESSION;
+
     private final Path source;
     private final Path output;
     private final PackFormat target;
     private final PackFileKind outputKind;
     private final boolean overwrite;
+    private final int compressionLevel;
 
     private UpgradeRequest(Builder builder) {
         this.source = builder.source;
@@ -26,6 +35,7 @@ public final class UpgradeRequest {
         this.target = builder.target;
         this.outputKind = builder.outputKind;
         this.overwrite = builder.overwrite;
+        this.compressionLevel = builder.compressionLevel;
     }
 
     /** 以必填的源与输出路径创建请求构造器。 */
@@ -58,6 +68,11 @@ public final class UpgradeRequest {
         return overwrite;
     }
 
+    /** 输出 ZIP 的压缩等级：-1（默认）、0（不压缩）到 9。 */
+    public int compressionLevel() {
+        return compressionLevel;
+    }
+
     /** {@link UpgradeRequest} 的链式构造器。 */
     public static final class Builder {
 
@@ -66,6 +81,7 @@ public final class UpgradeRequest {
         private PackFormat target = ViaResourcePack.latestTarget();
         private PackFileKind outputKind;
         private boolean overwrite;
+        private int compressionLevel = DEFAULT_COMPRESSION;
 
         private Builder(Path source, Path output) {
             this.source = Objects.requireNonNull(source, "source");
@@ -87,6 +103,15 @@ public final class UpgradeRequest {
         /** 是否允许替换已存在的输出路径（默认否）。 */
         public Builder overwrite(boolean overwrite) {
             this.overwrite = overwrite;
+            return this;
+        }
+
+        /**
+         * 设置输出 ZIP 的压缩等级：0 为不压缩（STORED），1–9 为 DEFLATE 等级，-1 为默认等级。
+         * 输出目录时不生效。
+         */
+        public Builder compressionLevel(int compressionLevel) {
+            this.compressionLevel = compressionLevel;
             return this;
         }
 

@@ -8,8 +8,10 @@ import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Enumeration;
 import java.util.List;
 import java.util.Map;
+import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 
 import org.junit.jupiter.api.Test;
@@ -61,7 +63,8 @@ class MainTest {
         Result convert = run("convert", "--help");
         assertThat(convert.code).isEqualTo(Main.EXIT_OK);
         assertThat(convert.out).startsWith("Usage: viarp convert <source> <output>");
-        assertThat(convert.out).contains("--output-kind <zip|directory>", "--overwrite", "must not overlap <source>");
+        assertThat(convert.out).contains("--output-kind <zip|directory>", "--compression-level <level>",
+                "--overwrite", "must not overlap <source>");
 
         Result targets = run("targets", "-h");
         assertThat(targets.code).isEqualTo(Main.EXIT_OK);
@@ -265,6 +268,46 @@ class MainTest {
     }
 
     @Test
+    void appliesCompressionLevelToZipOutput() throws IOException {
+        Path source = temp.resolve("compressible");
+        createPlainPack(source, 33);
+        StringBuilder content = new StringBuilder();
+        for (int i = 0; i < 10000; i++) {
+            content.append("abcdefghij");
+        }
+        write(source.resolve("assets/demo/data.txt"), content.toString());
+        Path stored = temp.resolve("stored.zip");
+        Path best = temp.resolve("best.zip");
+
+        Result storedResult = run("convert", source.toString(), stored.toString(),
+                "--target", "34", "--output-kind", "zip", "--compression-level", "0");
+        assertThat(storedResult.code).isEqualTo(Main.EXIT_OK);
+        assertThat(storedResult.err).isEmpty();
+        try (ZipFile archive = new ZipFile(stored.toFile())) {
+            assertThat(archive.size()).isGreaterThan(0);
+            Enumeration<? extends ZipEntry> entries = archive.entries();
+            while (entries.hasMoreElements()) {
+                ZipEntry entry = entries.nextElement();
+                assertThat(entry.getMethod()).isEqualTo(ZipEntry.STORED);
+                assertThat(entry.getCompressedSize()).isEqualTo(entry.getSize());
+            }
+        }
+
+        Result bestResult = run("convert", source.toString(), best.toString(),
+                "--target", "34", "--output-kind", "zip", "--compression-level=9");
+        assertThat(bestResult.code).isEqualTo(Main.EXIT_OK);
+        assertThat(bestResult.err).isEmpty();
+        try (ZipFile archive = new ZipFile(best.toFile())) {
+            assertThat(archive.size()).isGreaterThan(0);
+            Enumeration<? extends ZipEntry> entries = archive.entries();
+            while (entries.hasMoreElements()) {
+                assertThat(entries.nextElement().getMethod()).isEqualTo(ZipEntry.DEFLATED);
+            }
+        }
+        assertThat(Files.size(best)).isLessThan(Files.size(stored));
+    }
+
+    @Test
     void refusesExistingOutputUnlessOverwriteIsGiven() throws IOException {
         Path source = temp.resolve("source");
         createPlainPack(source, 33);
@@ -351,6 +394,14 @@ class MainTest {
         assertUsage(run("inspect", source.toString(), "--target", "-1"), "Invalid target format: '-1'");
         assertUsage(run("convert", source.toString(), output.toString(), "--output-kind", "tar"),
                 "Invalid output kind: 'tar'");
+        assertUsage(run("convert", source.toString(), output.toString(), "--compression-level", "abc"),
+                "Invalid compression level: 'abc'");
+        assertUsage(run("convert", source.toString(), output.toString(), "--compression-level", "10"),
+                "Invalid compression level: '10'");
+        assertUsage(run("convert", source.toString(), output.toString(), "--compression-level", "-2"),
+                "Invalid compression level: '-2'");
+        assertUsage(run("convert", source.toString(), output.toString(), "--compression-level"),
+                "Option --compression-level requires a value");
         assertUsage(run("convert", source.toString(), output.toString(), "--overwrite=yes"),
                 "Option --overwrite does not take a value");
         assertUsage(run("inspect", source.toString(), "--target", "34", "--target", "35"),
