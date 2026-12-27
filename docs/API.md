@@ -1,9 +1,9 @@
 # 纯转换 API
 
 独立的 Gradle 子项目 `:api`（`api/`）在 `top.syshub.viarp.api` 包中提供不依赖 Fabric 或 Minecraft
-的纯 Java 转换入口，通过 `api(project(":core"))` 使用纯转换引擎 `:core`。产物是
-`api/build/libs/ViaResourcePack-api-<version>.jar`；以普通 JAR 方式独立运行时，类路径需要同时包含
-它依赖的 `core/build/libs/ViaResourcePack-core-<version>.jar`。
+的纯 Java 转换入口，通过 `api(project(":core"))` 使用纯转换引擎 `:core`。产物
+`api/build/libs/ViaResourcePack-api-<version>.jar` 已包含 `:core` 的类与迁移资源，以普通 JAR 方式
+独立运行时只需这一个 jar；`:core` 不再单独产出或分发 `ViaResourcePack-core-<version>.jar`。
 
 命令行工具 `:cli`（`cli/`）只通过本 API 工作，用法与输出约定见 [CLI.md](CLI.md)。
 
@@ -115,7 +115,6 @@ public class Example {
 ```bash
 ./gradlew :api:test
 ./gradlew :api:jar
-./gradlew :core:jar
 ./gradlew checkArchitecture
 ```
 

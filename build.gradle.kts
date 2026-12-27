@@ -459,7 +459,6 @@ val validateAdapterMatrix = tasks.register("validateAdapterMatrix") {
 }
 
 tasks.build {
-    dependsOn(":core:build")
     dependsOn(":api:build")
     dependsOn(":cli:build")
     dependsOn(universal)
@@ -488,7 +487,7 @@ tasks.compileTestJava {
 
 // 根项目的中间产物包含纯 core 与 Fabric 整合类，命名为
 // `ViaResourcePack-mod-<version>.jar`；universal 任务把它连同嵌套 jar 重新打包成
-// 朴素命名的最终交付物。纯 core 由 :core:jar 产出。
+// 朴素命名的最终交付物。core 不再单独产出 jar，其类与资源由本 jar 与 :api 的 jar 包含。
 tasks.jar {
     archiveAppendix = "mod"
     from(project(":core").sourceSets.getByName("main").output)

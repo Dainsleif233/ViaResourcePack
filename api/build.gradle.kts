@@ -46,6 +46,10 @@ tasks.compileTestJava {
 tasks.jar {
     archiveBaseName.set("ViaResourcePack")
     archiveAppendix.set("api")
+    // API 是唯一对外分发的纯 Java 库产物：把 :core 的类与迁移资源一并打进来，
+    // 调用方只需一个 jar，不再单独构建或分发 core jar。
+    dependsOn(project(":core").tasks.named("classes"))
+    from(project(":core").sourceSets.getByName("main").output)
     // ViaResourcePack.version() 从清单读取版本；与 gradle.properties 保持同源。
     manifest {
         attributes["Implementation-Version"] = project.version

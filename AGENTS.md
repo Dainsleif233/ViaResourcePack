@@ -39,10 +39,10 @@ fabric-loader + minecraft + mixin）。纯转换引擎位于独立 Gradle 子项
 | `./gradlew test`                 | 根项目（Fabric 整合）、`:core`、`:api` 与 `:cli` 全部单元测试 |
 
 产物：`build/libs/ViaResourcePack-<version>.jar`（交付物，core + 模组整合 + 9 个嵌套 jar）、
-`core/build/libs/ViaResourcePack-core-<version>.jar`（纯转换核心，不依赖 Fabric/Minecraft）、
-`api/build/libs/ViaResourcePack-api-<version>.jar`（纯 Java 公开 API，依赖 core）、
+`api/build/libs/ViaResourcePack-api-<version>.jar`（纯 Java 公开 API，内含 core 的类与迁移资源，可独立使用）、
 `cli/build/libs/ViaResourcePack-cli-<version>.jar`（独立可执行命令行工具，内含 api 与 core）与
 `build/libs/ViaResourcePack-mod-<version>.jar`（根项目的中间产物，打包 universal 时并入 core）。
+`:core` 不再单独产出 jar，其编译输出由 `:api` 与根项目直接消费。
 
 ## 仓库结构
 

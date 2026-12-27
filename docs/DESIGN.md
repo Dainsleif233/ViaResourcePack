@@ -210,7 +210,7 @@ mixin 源码不放在各适配器目录下，而是集中在 `adapters/shared/{c
 
 ### 3.3 纯转换 API
 
-- 独立 Gradle 子项目 `:api`（`api/`，通过 `api(project(":core"))` 依赖 `:core`）的 `top.syshub.viarp.api.ViaResourcePack` 提供不依赖 Fabric/Minecraft 的纯 Java 入口：`inspect(Path[, PackFormat])` 识别源包，`convert(UpgradeRequest)` 在临时工作树中复制、逐节点迁移并把产物写到调用方指定的输出路径。不访问游戏目录、配置或缓存，源包只读。目标格式默认 `latestTarget()`，输出形态默认跟随输入，默认不覆盖已有输出；错误通过 `UpgradeException.code()` 分类。
+- 独立 Gradle 子项目 `:api`（`api/`，通过 `api(project(":core"))` 依赖 `:core`）的 `top.syshub.viarp.api.ViaResourcePack` 提供不依赖 Fabric/Minecraft 的纯 Java 入口：`inspect(Path[, PackFormat])` 识别源包，`convert(UpgradeRequest)` 在临时工作树中复制、逐节点迁移并把产物写到调用方指定的输出路径。不访问游戏目录、配置或缓存，源包只读。目标格式默认 `latestTarget()`，输出形态默认跟随输入，默认不覆盖已有输出；错误通过 `UpgradeException.code()` 分类。对外产物 `ViaResourcePack-api-<version>.jar` 已内嵌 `:core` 的类与迁移资源，可单独使用。
 - 用法、类型与错误分类见 [API.md](API.md)。
 
 ### 3.4 命令行工具（CLI）
@@ -256,7 +256,7 @@ ZIP 产物按路径排序且时间戳固定；目录仍输出为目录。
   - `checkArchitecture`：扫描 `:core`、`:api` 与 `:cli` 的 class 常量池（`core/build/classes/java/main`、`api/build/classes/java/main`、`cli/build/classes/java/main`），禁止出现 `net/minecraft/`、`com/mojang/` 与 `net/fabricmc/`。
   - `validateAdapterMatrix`：矩阵 ↔ 磁盘目录一致性 + 模拟 Loader 选择。
   - `verifyUniversalJar`：嵌套 jar 数量、`depends` 完整性、每个适配器恰好声明矩阵对应的 3 个 mixin 且对应 class 存在，并排除旧转换库及其打包依赖。`build` 同时安排 `universal` 和此校验；单独调用时只检查当前产物，不重新打包。
-- `universal`：`:core` 的纯转换类与迁移表 + 根项目 Fabric 整合 + 9 个嵌套适配器 → `build/libs/ViaResourcePack-<version>.jar`。纯转换核心自身的产物是 `core/build/libs/ViaResourcePack-core-<version>.jar`（`./gradlew :core:jar` 可单独构建，`./gradlew :core:test` 可单独测试，不需要 Fabric/Minecraft）；公开 API 的产物是 `api/build/libs/ViaResourcePack-api-<version>.jar`（`./gradlew :api:jar`，`./gradlew :api:test`）；命令行工具的产物是 `cli/build/libs/ViaResourcePack-cli-<version>.jar`（`./gradlew :cli:jar`，`./gradlew :cli:test`），内含 `:api` 与 `:core`，可用 `java -jar` 独立运行。universal 模组 JAR 不含 CLI 类。
+- `universal`：`:core` 的纯转换类与迁移表 + 根项目 Fabric 整合 + 9 个嵌套适配器 → `build/libs/ViaResourcePack-<version>.jar`。`:core` 不再单独产出 jar（`./gradlew :core:test` 仍可单独测试，不需要 Fabric/Minecraft）；公开 API 的产物是 `api/build/libs/ViaResourcePack-api-<version>.jar`（`./gradlew :api:jar`，`./gradlew :api:test`），内含 `:core` 的类与迁移资源，可独立使用；命令行工具的产物是 `cli/build/libs/ViaResourcePack-cli-<version>.jar`（`./gradlew :cli:jar`，`./gradlew :cli:test`），内含 `:api` 与 `:core`，可用 `java -jar` 独立运行。universal 模组 JAR 不含 CLI 类。
 
 转换与缓存不依赖 Fabric API：只用 fabric-loader（`FabricLoader.getGameDir()` + `ClientModInitializer`）、minecraft 与 mixin。中英旧包提示是随 JAR 分发的语言资源；安装与客户端匹配的 Fabric API 资源加载模块时才进入原版语言栈，只有 Loader 时继续显示原版文字。
 

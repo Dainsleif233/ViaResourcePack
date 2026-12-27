@@ -2,7 +2,8 @@ plugins {
     java
 }
 
-// 与根项目共用 gradle.properties 里的版本号，产物为 ViaResourcePack-core-<version>.jar。
+// 与根项目共用 gradle.properties 里的版本号；core 不再独立产出 jar，
+// 其类与资源由 :api 的 jar 和根项目的 universal jar 包含。
 version = providers.gradleProperty("version").get()
 
 repositories {
@@ -43,7 +44,18 @@ tasks.compileTestJava {
     targetCompatibility = "17"
 }
 
+// 不生成独立的 core jar：公开 API jar（:api）与 universal 模组 jar 都已包含 core。
+// 项目内依赖（:api、根项目、:cli 的 runtimeClasspath）直接消费编译输出目录。
 tasks.jar {
-    archiveBaseName.set("ViaResourcePack")
-    archiveAppendix.set("core")
+    enabled = false
+}
+
+val mainOutput = sourceSets.main.get().output
+val mainClasses = tasks.named("classes")
+listOf("apiElements", "runtimeElements").forEach { name ->
+    configurations.named(name) {
+        outgoing.artifacts.clear()
+        outgoing.artifact(mapOf("file" to mainOutput.classesDirs.singleFile)) { builtBy(mainClasses) }
+        outgoing.artifact(mapOf("file" to mainOutput.resourcesDir!!)) { builtBy(mainClasses) }
+    }
 }
