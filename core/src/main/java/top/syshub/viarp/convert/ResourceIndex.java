@@ -1,0 +1,142 @@
+package top.syshub.viarp.convert;
+
+import java.io.IOException;
+import java.nio.file.FileVisitResult;
+import java.nio.file.Files;
+import java.nio.file.LinkOption;
+import java.nio.file.Path;
+import java.nio.file.SimpleFileVisitor;
+import java.nio.file.attribute.BasicFileAttributes;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Set;
+
+/**
+ * 一次建立的资源路径索引；只保存路径，不把资源内容载入内存。
+ *
+ * <p>索引是迁移工作区的候选筛选层。读取文件内容仍由工作区负责，
+ * 这样路径匹配可以复用而不会改变资源读取的惰性语义。</p>
+ */
+public final class ResourceIndex {
+
+    private final Path root;
+    private List<String> files;
+
+    public ResourceIndex(Path root) {
+        this.root = root.toAbsolutePath().normalize();
+    }
+
+    /** 建立或刷新索引；返回排序后的逻辑路径快照。 */
+    public List<String> files() throws IOException {
+        if (files == null) {
+            refresh();
+        }
+        return new ArrayList<String>(files);
+    }
+
+    /** 丢弃路径快照；下一次查询时重新扫描。 */
+    public void invalidate() {
+        files = null;
+    }
+
+    public void refresh() throws IOException {
+        final List<String> result = new ArrayList<String>();
+        if (!Files.exists(root, LinkOption.NOFOLLOW_LINKS)) {
+            files = result;
+            return;
+        }
+        Files.walkFileTree(root, new SimpleFileVisitor<Path>() {
+            @Override
+            public FileVisitResult visitFile(Path file, BasicFileAttributes attributes) throws IOException {
+                if (!attributes.isRegularFile()) {
+                    throw new IOException("Not a regular pack resource: " + root.relativize(file));
+                }
+                result.add(relative(file));
+                return FileVisitResult.CONTINUE;
+            }
+        });
+        Collections.sort(result);
+        files = result;
+    }
+
+    /** 返回同时满足所有非空条件的候选路径。 */
+    public List<String> select(Query query) throws IOException {
+        if (query == null) {
+            throw new IllegalArgumentException("query");
+        }
+        List<String> result = new ArrayList<String>();
+        for (String file : files()) {
+            if (query.matches(file)) {
+                result.add(file);
+            }
+        }
+        return result;
+    }
+
+    private String relative(Path path) {
+        return root.relativize(path).toString().replace('\\', '/');
+    }
+
+    /** 资源路径查询条件；未设置的条件不参与筛选。 */
+    public static final class Query {
+        private final Set<String> exact = new LinkedHashSet<String>();
+        private final List<String> prefixes = new ArrayList<String>();
+        private final List<String> suffixes = new ArrayList<String>();
+        private String namespace;
+
+        public Query exact(String path) {
+            exact.add(normalize(path));
+            return this;
+        }
+
+        public Query prefix(String path) {
+            prefixes.add(normalize(path));
+            return this;
+        }
+
+        public Query suffix(String value) {
+            suffixes.add(value);
+            return this;
+        }
+
+        /** 按 assets/<namespace>/ 前缀限定命名空间。 */
+        public Query namespace(String value) {
+            if (value == null || value.isEmpty() || value.indexOf('/') >= 0 || value.indexOf('\\') >= 0) {
+                throw new IllegalArgumentException("Invalid namespace: " + value);
+            }
+            namespace = "assets/" + value + "/";
+            return this;
+        }
+
+        private boolean matches(String path) {
+            if (!exact.isEmpty() && !exact.contains(path)) {
+                return false;
+            }
+            for (String prefix : prefixes) {
+                if (!path.startsWith(prefix)) {
+                    return false;
+                }
+            }
+            for (String suffix : suffixes) {
+                if (!path.endsWith(suffix)) {
+                    return false;
+                }
+            }
+            return namespace == null || path.startsWith(namespace);
+        }
+
+        private static String normalize(String path) {
+            if (path == null || path.isEmpty() || path.indexOf('\\') >= 0 || path.startsWith("/") || path.contains("//")) {
+                throw new IllegalArgumentException("Invalid resource path: " + path);
+            }
+            String normalized = path.endsWith("/") ? path.substring(0, path.length() - 1) : path;
+            if (normalized.contains("/../") || normalized.startsWith("../") || normalized.endsWith("/..")
+                    || normalized.contains("/./") || normalized.startsWith("./") || normalized.endsWith("/.")) {
+                throw new IllegalArgumentException("Invalid resource path: " + path);
+            }
+            return normalized;
+        }
+    }
+}
