@@ -1,6 +1,7 @@
 package top.syshub.viarp.api;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.file.FileVisitResult;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
@@ -18,6 +19,7 @@ import top.syshub.viarp.convert.PackFormatHistory;
 import top.syshub.viarp.convert.PackInput;
 import top.syshub.viarp.convert.ResourcePackUpgrader;
 import top.syshub.viarp.io.PathIo;
+import top.syshub.viarp.io.ResourceFileView;
 import top.syshub.viarp.io.ZipTool;
 import top.syshub.viarp.pack.PackFormat;
 
@@ -111,18 +113,18 @@ final class ApiConversion {
             }
 
             Map<String, String> before = fingerprint(packDir);
-            List<String> warnings;
+            ResourcePackUpgrader.UpgradeSession session;
             try {
-                warnings = ResourcePackUpgrader.upgrade(packDir, snapshot, target, false);
+                session = ResourcePackUpgrader.prepare(packDir, snapshot, target, false);
             } catch (IOException | RuntimeException e) {
                 throw new UpgradeException(ErrorCode.CONVERSION_FAILED,
                         "Resource pack conversion failed: " + messageOf(e), e);
             }
-            Map<String, String> after = fingerprint(packDir);
+            Map<String, String> after = fingerprint(session.resources());
             List<String> changed = changedFiles(before, after);
 
-            publish(workDir, packDir, output, outputKind, request.overwrite(), request.compressionLevel());
-            return new UpgradeResult(source, output, outputKind, from, target, changed, warnings);
+            publish(workDir, packDir, session, output, outputKind, request.overwrite(), request.compressionLevel());
+            return new UpgradeResult(source, output, outputKind, from, target, changed, session.warnings());
         } catch (UpgradeException e) {
             throw e;
         } catch (IOException | RuntimeException e) {
@@ -219,6 +221,21 @@ final class ApiConversion {
         return result;
     }
 
+    private static Map<String, String> fingerprint(ResourceFileView resources) throws UpgradeException {
+        Map<String, String> result = new TreeMap<String, String>();
+        try {
+            for (String path : resources.files()) {
+                try (InputStream input = resources.openInputStream(path)) {
+                    result.put(path, PathIo.sha1(input));
+                }
+            }
+        } catch (IOException e) {
+            throw new UpgradeException(ErrorCode.CONVERSION_FAILED,
+                    "Cannot read resource pack files from the migrated view: " + messageOf(e), e);
+        }
+        return result;
+    }
+
     private static List<String> changedFiles(Map<String, String> before, Map<String, String> after) {
         TreeSet<String> paths = new TreeSet<String>();
         paths.addAll(before.keySet());
@@ -234,7 +251,8 @@ final class ApiConversion {
         return changed;
     }
 
-    private static void publish(Path workDir, Path packDir, Path output, PackFileKind outputKind,
+    private static void publish(Path workDir, Path packDir, ResourcePackUpgrader.UpgradeSession session,
+                                 Path output, PackFileKind outputKind,
                                  boolean overwrite, int compressionLevel) throws UpgradeException {
         try {
             Path parent = output.getParent();
@@ -243,10 +261,11 @@ final class ApiConversion {
             }
             if (outputKind == PackFileKind.ZIP) {
                 Path packed = workDir.resolve("packed.zip");
-                ZipTool.pack(packDir, packed, compressionLevel);
+                ZipTool.pack(session.resources(), packed, compressionLevel);
                 ensureOutputAvailable(output, overwrite);
                 PathIo.move(packed, output);
             } else {
+                session.flushPendingWrites();
                 ensureOutputAvailable(output, overwrite);
                 PathIo.move(packDir, output);
             }

@@ -3,13 +3,18 @@ package top.syshub.viarp.convert;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
+import java.util.zip.ZipFile;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import top.syshub.viarp.io.ZipTool;
 
 class UpgradeWorkspaceChangeSetTest {
     @TempDir
@@ -86,5 +91,37 @@ class UpgradeWorkspaceChangeSetTest {
         assertThat(Files.size(root.resolve("value.txt"))).isEqualTo(large.length);
         workspace.flushPendingWrites();
         assertThat(Files.size(root.resolve("value.txt"))).isEqualTo(large.length);
+    }
+
+    @Test
+    void streamsStagedTextDirectlyIntoZipWithoutFlushingTheWorkspace() throws Exception {
+        UpgradeWorkspace workspace = new UpgradeWorkspace(root, true);
+        workspace.writeNewText("pending.json", "{\"from\":\"memory\"}");
+        Files.write(root.resolve("physical.txt"), "disk".getBytes(StandardCharsets.UTF_8));
+        Path zip = root.resolveSibling(root.getFileName().toString() + "-view.zip");
+
+        ZipTool.pack(workspace, zip, ZipTool.NO_COMPRESSION);
+
+        assertThat(root.resolve("pending.json")).doesNotExist();
+        try (ZipFile packed = new ZipFile(zip.toFile())) {
+            assertThat(packed.size()).isEqualTo(2);
+            assertThat(read(packed, "pending.json")).isEqualTo("{\"from\":\"memory\"}");
+            assertThat(read(packed, "physical.txt")).isEqualTo("disk");
+        }
+        Path diskZip = root.resolveSibling(root.getFileName().toString() + "-disk.zip");
+        workspace.flushPendingWrites();
+        ZipTool.pack(root, diskZip, ZipTool.NO_COMPRESSION);
+        assertThat(Files.readAllBytes(zip)).containsExactly(Files.readAllBytes(diskZip));
+    }
+
+    private static String read(ZipFile zip, String name) throws IOException {
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        try (InputStream input = zip.getInputStream(zip.getEntry(name))) {
+            byte[] buffer = new byte[1024];
+            for (int count; (count = input.read(buffer)) != -1;) {
+                bytes.write(buffer, 0, count);
+            }
+        }
+        return new String(bytes.toByteArray(), StandardCharsets.UTF_8);
     }
 }

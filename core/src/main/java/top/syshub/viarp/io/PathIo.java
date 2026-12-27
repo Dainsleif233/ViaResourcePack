@@ -219,6 +219,18 @@ public final class PathIo {
         return hex(digest.digest());
     }
 
+    /** 对调用方提供的完整资源流计算原始字节 SHA-1；不关闭该流。 */
+    public static String sha1(InputStream input) throws IOException {
+        MessageDigest digest = newSha1();
+        byte[] buffer = new byte[65536];
+        for (int count; (count = input.read(buffer)) != -1;) {
+            if (count > 0) {
+                digest.update(buffer, 0, count);
+            }
+        }
+        return hex(digest.digest());
+    }
+
     private static void updateDirectoryEntry(MessageDigest digest, String name, byte[] content) {
         digest.update((byte) (content == null ? 'D' : 'F'));
         digest.update(name.getBytes(UTF_8));

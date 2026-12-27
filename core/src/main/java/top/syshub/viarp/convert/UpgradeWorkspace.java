@@ -1,16 +1,18 @@
 package top.syshub.viarp.convert;
 
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.ByteBuffer;
 import java.nio.charset.CharacterCodingException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.CopyOption;
 import java.nio.file.DirectoryNotEmptyException;
 import java.nio.file.FileVisitResult;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
-import java.nio.file.CopyOption;
 import java.nio.file.SimpleFileVisitor;
 import java.nio.file.StandardOpenOption;
 import java.nio.file.attribute.BasicFileAttributes;
@@ -25,11 +27,12 @@ import java.util.Map;
 import java.util.Set;
 
 import top.syshub.viarp.io.PathIo;
+import top.syshub.viarp.io.ResourceFileView;
 import top.syshub.viarp.json.Json;
 import top.syshub.viarp.json.JsonException;
 
 /** 迁移只能修改已隔离的工作树；逻辑路径统一用 '/'，不得隐式覆盖其他资源。 */
-public final class UpgradeWorkspace {
+public final class UpgradeWorkspace implements ResourceFileView {
 
     public static final String VANILLA = "assets/minecraft/";
     private static final int MAX_TEXT_BYTES = 4 * 1024 * 1024;
@@ -94,6 +97,32 @@ public final class UpgradeWorkspace {
         Set<String> paths = new java.util.TreeSet<String>(result);
         paths.addAll(pendingText.keySet());
         return new ArrayList<String>(paths);
+    }
+
+    @Override
+    public long size(String relative) throws IOException {
+        PendingText pending = pendingText.get(relative);
+        if (pending != null) {
+            return pending.text.getBytes(StandardCharsets.UTF_8).length;
+        }
+        Path file = path(relative, false);
+        if (!Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)) {
+            throw new IOException("Not a regular pack resource: " + relative);
+        }
+        return Files.size(file);
+    }
+
+    @Override
+    public InputStream openInputStream(String relative) throws IOException {
+        PendingText pending = pendingText.get(relative);
+        if (pending != null) {
+            return new ByteArrayInputStream(pending.text.getBytes(StandardCharsets.UTF_8));
+        }
+        Path file = path(relative, false);
+        if (!Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)) {
+            throw new IOException("Not a regular pack resource: " + relative);
+        }
+        return Files.newInputStream(file, LinkOption.NOFOLLOW_LINKS);
     }
 
     /** 先冲刷文本增量，再执行必须观察磁盘快照的子树查询。 */

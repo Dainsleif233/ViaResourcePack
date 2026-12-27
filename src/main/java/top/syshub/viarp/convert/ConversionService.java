@@ -512,7 +512,9 @@ public final class ConversionService {
             if (progress != null) {
                 progress.stage(ConversionBatch.Stage.MIGRATING);
             }
-            List<String> warnings = ResourcePackUpgrader.upgrade(unpacked, snapshot, target, config.verbose());
+            ResourcePackUpgrader.UpgradeSession session =
+                    ResourcePackUpgrader.prepare(unpacked, snapshot, target, config.verbose());
+            List<String> warnings = session.warnings();
             if (progress != null) {
                 progress.stage(ConversionBatch.Stage.SAVING);
             }
@@ -520,7 +522,7 @@ public final class ConversionService {
             if (outputZip) {
                 Path packed = work.resolve("packed.zip");
                 // 服务器包必须保持 ZIP 供原版 FilePackResources 读取；条目不压缩，省去迁移后的压缩开销。
-                ZipTool.pack(unpacked, packed, ZipTool.NO_COMPRESSION);
+                ZipTool.pack(session.resources(), packed, ZipTool.NO_COMPRESSION);
                 PathIo.move(packed, destination);
             } else {
                 PathIo.move(unpacked, destination);

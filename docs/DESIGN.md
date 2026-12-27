@@ -232,7 +232,7 @@ mixin 源码不放在各适配器目录下，而是集中在 `adapters/shared/{c
 
 通用 JAR 的 `viarp/migrations/` 下有制表符分隔的内置数据表（TSV）：旧图集坐标、纹理与语言键改名、音效事件和文件路径、用于识别原版实体贴图的 RGBA 指纹，以及旧出生蛋染色。Java 规则按对应格式读取这些表；它们不是外置依赖、用户配置或转换缓存。
 
-`UpgradeWorkspace` 仍以隔离磁盘工作树为迁移规则的兼容接口；`files()` 复用只保存路径的 `ResourceIndex` 快照，`selectFresh` 用于必须观察磁盘的子树扫描。`ResourcePackUpgrader` 启用有界文本 ChangeSet：新写入文本最多暂存 8 MiB；`readText/readObject/files` 可见暂存值，点名 `path()` 访问时冲刷该路径，预算耗尽按最久未访问项冲刷，转换结束后全量冲刷再验证与发布。超出文本读取上限的写入直接落盘。受控文本/流写入、复制、暂存发布、移动与删除都在首次磁盘变更前清空文本读取缓存和路径索引；PNG 编码、生成的字体 ZIP、overlay 复制及暂存 PNG 替换均通过失效入口。迁移规则若通过 `path()` 自行写文件，必须先调用 `invalidateReadCache()`。成功文本读取另有最多 8 MiB LRU 缓存，`readObject` 每次仍从文本新解析可变 Map。两个预算分别限定缓存和未冲刷改动；整包与 PNG 工作集仍在磁盘/图像临时对象中，这不是全内存资源包。
+`UpgradeWorkspace` 仍以隔离磁盘工作树为迁移规则的兼容接口；`files()` 复用只保存路径的 `ResourceIndex` 快照，`selectFresh` 用于必须观察磁盘的子树扫描。`ResourcePackUpgrader.prepare` 启用有界文本 ChangeSet：新写入文本最多暂存 8 MiB；`readText/readObject/files` 可见暂存值，点名 `path()` 访问时冲刷该路径，预算耗尽按最久未访问项冲刷。`UpgradeSession` 暴露只读 `ResourceFileView`；`ZipTool.pack(ResourceFileView, ...)` 可把磁盘资源与暂存文本直接流入 ZIP，避免为了打包先把这些文本增量写回工作树。兼容入口 `ResourcePackUpgrader.upgrade` 与 API 的 DIRECTORY 输出会先全量冲刷；API/CLI ZIP 与模组 ZIP 直接从视图打包。超出文本读取上限的写入直接落盘。受控文本/流写入、复制、暂存发布、移动与删除都在首次磁盘变更前清空文本读取缓存和路径索引；PNG 编码、生成的字体 ZIP、overlay 复制及暂存 PNG 替换均通过失效入口。迁移规则若通过 `path()` 自行写文件，必须先调用 `invalidateReadCache()`。成功文本读取另有最多 8 MiB LRU 缓存，`readObject` 每次仍从文本新解析可变 Map。两个预算分别限定缓存和未冲刷改动；输入仍先复制/解包到磁盘工作树，未实现 source-backed lazy store。整包与 PNG 工作集仍在磁盘/图像临时对象中，这不是全内存资源包。
 
 ## 4. 缓存
 

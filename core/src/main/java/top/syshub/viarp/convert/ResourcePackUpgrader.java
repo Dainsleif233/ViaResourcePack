@@ -15,6 +15,7 @@ import top.syshub.viarp.convert.intermediate.IntermediatePackUpgrades;
 import top.syshub.viarp.convert.legacy.LegacyTextureUpgrade;
 import top.syshub.viarp.convert.modern.ModernPackUpgrades;
 import top.syshub.viarp.ViaRpLog;
+import top.syshub.viarp.io.ResourceFileView;
 import top.syshub.viarp.pack.PackFormat;
 import top.syshub.viarp.pack.PackMetadata;
 
@@ -30,6 +31,13 @@ public final class ResourcePackUpgrader {
     }
 
     public static List<String> upgrade(Path workDir, PackInput source, PackFormat target, boolean verbose) throws IOException {
+        UpgradeSession session = prepare(workDir, source, target, verbose);
+        session.flushPendingWrites();
+        return session.warnings();
+    }
+
+    /** 完成逐节点迁移但保留有界文本增量，供资源视图发布器直接消费。 */
+    public static UpgradeSession prepare(Path workDir, PackInput source, PackFormat target, boolean verbose) throws IOException {
         PackFormat from = source.format();
         if (!source.canUpgradeTo(target) || !canUpgrade(from, target)) {
             throw new IOException("No upward route from " + from + " to " + target);
@@ -64,8 +72,28 @@ public final class ResourcePackUpgrader {
         }
         PackMetadata migrated = PackMetadata.parse(migratedText);
         pack.writeText("pack.mcmeta", migrated.withProjectedOverlays(target));
-        pack.flushPendingWrites();
-        return pack.warnings();
+        return new UpgradeSession(pack);
+    }
+
+    /** 迁移后的逻辑视图；调用方应在发布完成后丢弃工作区。 */
+    public static final class UpgradeSession {
+        private final UpgradeWorkspace workspace;
+
+        private UpgradeSession(UpgradeWorkspace workspace) {
+            this.workspace = workspace;
+        }
+
+        public ResourceFileView resources() {
+            return workspace;
+        }
+
+        public List<String> warnings() {
+            return workspace.warnings();
+        }
+
+        public void flushPendingWrites() throws IOException {
+            workspace.flushPendingWrites();
+        }
     }
 
     private static void projectOverlays(UpgradeWorkspace pack, List<String> active) throws IOException {

@@ -244,16 +244,43 @@ public final class ZipTool {
      * 条目仍按路径排序、时间戳固定为 0。
      */
     public static void pack(final Path source, Path zip, int compressionLevel) throws IOException {
-        if (!isValidCompressionLevel(compressionLevel)) {
-            throw new IllegalArgumentException("compressionLevel must be -1 (default), 0 (stored), or 1..9: "
-                    + compressionLevel);
-        }
+        requireValidCompressionLevel(compressionLevel);
         packInternal(source, zip, compressionLevel);
+    }
+
+    /** 按当前逻辑资源视图写 ZIP，暂存改动直接流入归档，不必先冲刷到工作树。 */
+    public static void pack(ResourceFileView source, Path zip, int compressionLevel) throws IOException {
+        requireValidCompressionLevel(compressionLevel);
+        Path absoluteZip = zip.toAbsolutePath().normalize();
+        Path parent = absoluteZip.getParent();
+        if (parent != null) {
+            Files.createDirectories(parent);
+        }
+        List<String> names = source.files();
+        if (names.size() > MAX_ENTRIES) {
+            throw new IOException("Too many resource files: " + names.size());
+        }
+        Path validationRoot = parent == null ? absoluteZip.getRoot() : parent;
+        ZipLayout layout = new ZipLayout();
+        List<PackEntry> files = new ArrayList<PackEntry>(names.size());
+        for (String name : names) {
+            layout.add(validationRoot, name, false);
+            files.add(new PackEntry(source, name));
+        }
+        sortEntries(files);
+        writeEntries(files, zip, compressionLevel);
     }
 
     /** 判断压缩等级是否合法：-1（默认）、0（不压缩）到 9。 */
     public static boolean isValidCompressionLevel(int compressionLevel) {
         return compressionLevel >= DEFAULT_COMPRESSION && compressionLevel <= BEST_COMPRESSION;
+    }
+
+    private static void requireValidCompressionLevel(int compressionLevel) {
+        if (!isValidCompressionLevel(compressionLevel)) {
+            throw new IllegalArgumentException("compressionLevel must be -1 (default), 0 (stored), or 1..9: "
+                    + compressionLevel);
+        }
     }
 
     private static void packInternal(final Path source, Path zip, int compressionLevel) throws IOException {
@@ -272,12 +299,24 @@ public final class ZipTool {
                 return FileVisitResult.CONTINUE;
             }
         });
+        sortEntries(files);
+        writeEntries(files, zip, compressionLevel);
+    }
+
+    private static void sortEntries(List<PackEntry> files) {
         Collections.sort(files, new Comparator<PackEntry>() {
             @Override
             public int compare(PackEntry a, PackEntry b) {
                 return a.name.compareTo(b.name);
             }
         });
+    }
+
+    private static void writeEntries(List<PackEntry> files, Path zip, int compressionLevel) throws IOException {
+        Path parent = zip.getParent();
+        if (parent != null) {
+            Files.createDirectories(parent);
+        }
 
         ZipOutputStream out = new ZipOutputStream(new BufferedOutputStream(Files.newOutputStream(zip)));
         if (compressionLevel > NO_COMPRESSION) {
@@ -285,21 +324,20 @@ public final class ZipTool {
         }
         try {
             for (PackEntry packedFile : files) {
-                Path file = packedFile.path;
                 ZipEntry entry = new ZipEntry(packedFile.name);
                 entry.setTime(0L);
                 byte[] buffered = null;
                 if (compressionLevel == NO_COMPRESSION) {
-                    long length = Files.size(file);
+                    long length = packedFile.size();
                     entry.setMethod(ZipEntry.STORED);
                     if (length <= MAX_BUFFERED_STORED_BYTES) {
-                        buffered = Files.readAllBytes(file);
+                        buffered = readSmallEntry(packedFile, (int) length);
                         length = buffered.length;
                         CRC32 crc = new CRC32();
                         crc.update(buffered);
                         entry.setCrc(crc.getValue());
                     } else {
-                        entry.setCrc(crc32(file));
+                        entry.setCrc(crc32(packedFile));
                     }
                     entry.setSize(length);
                     entry.setCompressedSize(length);
@@ -308,11 +346,8 @@ public final class ZipTool {
                 if (buffered != null) {
                     out.write(buffered);
                 } else {
-                    InputStream in = Files.newInputStream(file);
-                    try {
+                    try (InputStream in = packedFile.openInputStream()) {
                         PathIo.copyStream(in, out);
-                    } finally {
-                        in.close();
                     }
                 }
                 out.closeEntry();
@@ -322,9 +357,24 @@ public final class ZipTool {
         }
     }
 
-    private static long crc32(Path file) throws IOException {
+    private static byte[] readSmallEntry(PackEntry file, int expectedSize) throws IOException {
+        if (file.path != null) {
+            return Files.readAllBytes(file.path);
+        }
+        java.io.ByteArrayOutputStream bytes = new java.io.ByteArrayOutputStream(expectedSize);
+        try (InputStream input = file.openInputStream()) {
+            PathIo.copyStream(input, bytes);
+        }
+        byte[] result = bytes.toByteArray();
+        if (result.length != expectedSize) {
+            throw new IOException("Resource changed while packaging ZIP entry: " + file.name);
+        }
+        return result;
+    }
+
+    private static long crc32(PackEntry file) throws IOException {
         CRC32 crc = new CRC32();
-        try (InputStream in = Files.newInputStream(file)) {
+        try (InputStream in = file.openInputStream()) {
             byte[] buffer = new byte[65536];
             for (int count; (count = in.read(buffer)) != -1;) {
                 crc.update(buffer, 0, count);
@@ -335,11 +385,27 @@ public final class ZipTool {
 
     private static final class PackEntry {
         private final Path path;
+        private final ResourceFileView view;
         private final String name;
 
         PackEntry(Path path, String name) {
             this.path = path;
+            this.view = null;
             this.name = name;
+        }
+
+        PackEntry(ResourceFileView view, String name) {
+            this.path = null;
+            this.view = view;
+            this.name = name;
+        }
+
+        long size() throws IOException {
+            return path == null ? view.size(name) : Files.size(path);
+        }
+
+        InputStream openInputStream() throws IOException {
+            return path == null ? view.openInputStream(name) : Files.newInputStream(path);
         }
     }
 
