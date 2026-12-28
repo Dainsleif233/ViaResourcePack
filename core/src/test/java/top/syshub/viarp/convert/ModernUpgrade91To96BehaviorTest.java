@@ -498,7 +498,7 @@ class ModernUpgrade91To96BehaviorTest extends PackUpgradeFixture {
         writePack(92);
         writeText(CORE + "block.vsh",
                 "#version 330\n\n#moj_import <minecraft:projection.glsl>\n\nin vec3 Position;\n");
-        writeText(INCLUDE + "projection.glsl", "#version 330\nuniform mat4 ProjMat;\n");
+        writeText(INCLUDE + "helper.glsl", "#version 330\nuniform mat4 ProjMat;\n");
         writeText(CORE + "screenquad.vsh", "#version 330\n\nout vec2 texCoord;\n\nvoid main() {\n"
                 + "    vec2 uv = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2);\n"
                 + "#ifdef B3D_DEPTH_IS_ZERO_TO_ONE\n    float depth = 1.0;\n#endif\n}\n");
@@ -511,7 +511,7 @@ class ModernUpgrade91To96BehaviorTest extends PackUpgradeFixture {
                 .contains("#include <minecraft:projection.glsl>")
                 .contains("#version 330")
                 .doesNotContain("#moj_import");
-        assertThat(readText(INCLUDE + "projection.glsl")).isEqualTo("uniform mat4 ProjMat;\n");
+        assertThat(readText(INCLUDE + "helper.glsl")).isEqualTo("#include <minecraft:projection.glsl>\n");
         assertThat(readText(CORE + "screenquad.vsh"))
                 .contains("gl_VertexIndex")
                 .contains("#ifdef RENDERPEARL_DEPTH_IS_ZERO_TO_ONE")
@@ -568,6 +568,335 @@ class ModernUpgrade91To96BehaviorTest extends PackUpgradeFixture {
         assertThat(readText(CORE + "gui.vsh"))
                 .contains("layout(location = 8) in vec3 Custom;");
         assertThat(warnings).isNotEmpty();
+    }
+
+    @Test
+    void format93MovesBareVanillaUniformsIntoUboIncludesAndKeepsOpaqueSamplers() throws IOException {
+        writePack(92);
+        writeText(CORE + "rendertype_outline.vsh", join(
+                "#version 150",
+                "uniform mat4 ModelViewMat;",
+                "uniform mat4 ProjMat;",
+                "in vec3 Position;",
+                "in vec4 Color;",
+                "in vec2 UV0;",
+                "out vec4 vertexColor;",
+                "out vec2 texCoord0;",
+                "void main() {",
+                "    gl_Position = ProjMat * ModelViewMat * vec4(Position, 1.0);",
+                "    vertexColor = Color;",
+                "    texCoord0 = UV0;",
+                "}"));
+        writeText(CORE + "rendertype_outline.fsh", join(
+                "#version 150",
+                "uniform sampler2D Sampler0;",
+                "uniform vec4 ColorModulator;",
+                "uniform float GameTime;",
+                "in vec4 vertexColor;",
+                "in vec2 texCoord0;",
+                "out vec4 fragColor;",
+                "void main() {",
+                "    fragColor = texture(Sampler0, texCoord0) * vertexColor * ColorModulator * GameTime;",
+                "}"));
+        writeText(CORE + "position_color.vsh", join(
+                "#version 330",
+                "uniform mat4 ModelViewMat;",
+                "uniform mat4 ProjMat;",
+                "uniform vec2 ScreenSize;",
+                "in vec3 Position;",
+                "out vec4 vertexColor;",
+                "void main() {",
+                "    gl_Position = ProjMat * ModelViewMat * vec4(Position, 1.0);",
+                "    vertexColor = vec4(ScreenSize, 0.0, 1.0);",
+                "}"));
+        writeText(CORE + "position_color.fsh", join(
+                "#version 330",
+                "uniform vec4 ColorModulator;",
+                "uniform float GameTime;",
+                "in vec4 vertexColor;",
+                "out vec4 fragColor;",
+                "void main() {",
+                "    fragColor = vertexColor * ColorModulator * GameTime;",
+                "}"));
+        writeText(CORE + "position_tex.fsh", join(
+                "#version 330",
+                "uniform sampler2D Sampler0;",
+                "uniform vec4 ColorModulator;",
+                "uniform float GameTime;",
+                "in vec2 texCoord0;",
+                "out vec4 fragColor;",
+                "void main() {",
+                "    fragColor = texture(Sampler0, texCoord0) * ColorModulator * GameTime;",
+                "}"));
+        writeText(CORE + "rendertype_beacon_beam.vsh", join(
+                "#version 330",
+                "uniform mat4 ModelViewMat;",
+                "uniform mat4 ProjMat;",
+                "uniform vec4 ColorModulator;",
+                "in vec3 Position;",
+                "in vec4 Color;",
+                "in vec2 UV0;",
+                "out vec4 vertexColor;",
+                "out vec2 texCoord0;",
+                "void main() {",
+                "    gl_Position = ProjMat * ModelViewMat * vec4(Position, 1.0);",
+                "    vertexColor = Color * ColorModulator;",
+                "    texCoord0 = UV0;",
+                "}"));
+
+        List<String> warnings = upgrade(93);
+
+        assertThat(warnings).isEmpty();
+        assertThat(readText(CORE + "rendertype_outline.vsh"))
+                .contains("#include <minecraft:dynamictransforms.glsl>")
+                .contains("#include <minecraft:projection.glsl>")
+                .doesNotContain("uniform mat4 ModelViewMat;")
+                .doesNotContain("uniform mat4 ProjMat;")
+                .contains("gl_Position = ProjMat * ModelViewMat * vec4(Position, 1.0);");
+        assertThat(readText(CORE + "rendertype_outline.fsh"))
+                .contains("#include <minecraft:dynamictransforms.glsl>")
+                .contains("#include <minecraft:globals.glsl>")
+                .contains("uniform sampler2D Sampler0;")
+                .doesNotContain("uniform vec4 ColorModulator;")
+                .doesNotContain("uniform float GameTime;");
+        assertThat(readText(CORE + "position_color.vsh"))
+                .contains("#include <minecraft:dynamictransforms.glsl>")
+                .contains("#include <minecraft:projection.glsl>")
+                .contains("#include <minecraft:globals.glsl>")
+                .doesNotContain("uniform mat4 ModelViewMat;");
+        assertThat(readText(CORE + "position_color.fsh"))
+                .contains("#include <minecraft:dynamictransforms.glsl>")
+                .contains("#include <minecraft:globals.glsl>")
+                .doesNotContain("uniform vec4 ColorModulator;")
+                .doesNotContain("uniform float GameTime;");
+        assertThat(readText(CORE + "position_tex.fsh"))
+                .contains("#include <minecraft:dynamictransforms.glsl>")
+                .contains("#include <minecraft:globals.glsl>")
+                .contains("uniform sampler2D Sampler0;")
+                .doesNotContain("uniform vec4 ColorModulator;");
+        assertThat(readText(CORE + "rendertype_beacon_beam.vsh"))
+                .contains("#include <minecraft:dynamictransforms.glsl>")
+                .contains("#include <minecraft:projection.glsl>")
+                .doesNotContain("uniform mat4 ModelViewMat;")
+                .doesNotContain("uniform vec4 ColorModulator;");
+    }
+
+    @Test
+    void format93UsesVanillaInlineUboDefinitionsForStartupLightmapCloudsAndPostStages() throws IOException {
+        writePack(92);
+        writeText(CORE + "gui.vsh", join(
+                "#version 330",
+                "uniform mat4 ModelViewMat;",
+                "uniform mat4 ProjMat;",
+                "in vec3 Position;",
+                "in vec4 Color;",
+                "out vec4 vertexColor;",
+                "void main() {",
+                "    gl_Position = ProjMat * ModelViewMat * vec4(Position, 1.0);",
+                "    vertexColor = Color;",
+                "}"));
+        writeText(CORE + "lightmap.fsh", join(
+                "#version 330",
+                "uniform float SkyFactor;",
+                "uniform float BrightnessFactor;",
+                "uniform sampler2D Sampler0;",
+                "in vec2 texCoord;",
+                "out vec4 fragColor;",
+                "void main() {",
+                "    fragColor = texture(Sampler0, texCoord) * SkyFactor * BrightnessFactor;",
+                "}"));
+        writeText(CORE + "clouds.vsh", join(
+                "#version 330",
+                "uniform mat4 ModelViewMat;",
+                "uniform vec4 CloudColor;",
+                "uniform vec3 CloudOffset;",
+                "uniform vec3 CellSize;",
+                "out vec4 vertexColor;",
+                "void main() {",
+                "    gl_Position = ModelViewMat * vec4(CloudOffset, 1.0);",
+                "    vertexColor = CloudColor * vec4(CellSize, 1.0);",
+                "}"));
+        writeText(SHADERS + "post/box_blur.fsh", join(
+                "#version 330",
+                "uniform float Radius;",
+                "uniform vec2 BlurDir;",
+                "uniform vec2 InSize;",
+                "uniform vec2 OutSize;",
+                "uniform float GameTime;",
+                "in vec2 texCoord;",
+                "out vec4 fragColor;",
+                "void main() {",
+                "    fragColor = vec4(Radius, BlurDir.x, InSize.x, OutSize.y) * GameTime;",
+                "}"));
+
+        List<String> warnings = upgrade(93);
+
+        assertThat(warnings).isEmpty();
+        assertThat(readText(CORE + "gui.vsh"))
+                .contains("layout(std140) uniform DynamicTransforms {")
+                .contains("layout(std140) uniform Projection {")
+                .doesNotContain("#include <minecraft:dynamictransforms.glsl>")
+                .doesNotContain("#include <minecraft:projection.glsl>")
+                .doesNotContain("uniform mat4 ModelViewMat;")
+                .doesNotContain("uniform mat4 ProjMat;");
+        assertThat(readText(CORE + "lightmap.fsh"))
+                .contains("layout(std140) uniform LightmapInfo {")
+                .contains("float SkyFactor;")
+                .contains("float BrightnessFactor;")
+                .doesNotContain("uniform float SkyFactor;")
+                .doesNotContain("lightmapInfo.");
+        assertThat(readText(CORE + "clouds.vsh"))
+                .contains("layout(std140) uniform CloudInfo {")
+                .contains("vec4 CloudColor;")
+                .contains("vec3 CloudOffset;")
+                .contains("vec3 CellSize;")
+                .contains("#include <minecraft:dynamictransforms.glsl>")
+                .doesNotContain("uniform vec4 CloudColor;");
+        assertThat(readText(SHADERS + "post/box_blur.fsh"))
+                .contains("layout(std140) uniform BlurConfig {")
+                .contains("vec2 BlurDir;")
+                .contains("float Radius;")
+                .contains("layout(std140) uniform SamplerInfo {")
+                .contains("vec2 OutSize;")
+                .contains("vec2 InSize;")
+                .contains("#include <minecraft:globals.glsl>")
+                .doesNotContain("uniform float Radius;")
+                .doesNotContain("uniform float GameTime;");
+    }
+
+    @Test
+    void format93RoutesModelViewMatIntoChunkSectionWhenTheStageUsesChunkSectionMembers() throws IOException {
+        writePack(92);
+        writeText(CORE + "terrain.vsh", join(
+                "#version 330",
+                "uniform mat4 ModelViewMat;",
+                "uniform mat4 ProjMat;",
+                "uniform vec3 ChunkPosition;",
+                "uniform float ChunkVisibility;",
+                "uniform vec2 TextureSize;",
+                "uniform vec3 CameraOffset;",
+                "in vec3 Position;",
+                "out vec4 vertexColor;",
+                "void main() {",
+                "    gl_Position = ProjMat * ModelViewMat * vec4(Position + ChunkPosition + CameraOffset, 1.0);",
+                "    vertexColor = vec4(ChunkVisibility, TextureSize, 1.0);",
+                "}"));
+
+        List<String> warnings = upgrade(93);
+
+        assertThat(warnings).isEmpty();
+        assertThat(readText(CORE + "terrain.vsh"))
+                .contains("#include <minecraft:chunksection.glsl>")
+                .contains("#include <minecraft:projection.glsl>")
+                .contains("#include <minecraft:globals.glsl>")
+                .doesNotContain("#include <minecraft:dynamictransforms.glsl>")
+                .doesNotContain("uniform mat4 ModelViewMat;")
+                .doesNotContain("uniform vec3 ChunkPosition;");
+    }
+
+    @Test
+    void format93RemovesStagesWithUnmappableBareUniformsAndLeavesOpaqueSamplersAndCustomNamespaces() throws IOException {
+        writePack(92);
+        writeText(CORE + "position.fsh", join(
+                "#version 330",
+                "uniform sampler2D Sampler0;",
+                "uniform vec3 MyCustomColor;",
+                "in float sphericalVertexDistance;",
+                "in float cylindricalVertexDistance;",
+                "out vec4 fragColor;",
+                "void main() {",
+                "    fragColor = texture(Sampler0, vec2(sphericalVertexDistance, cylindricalVertexDistance)) * vec4(MyCustomColor, 1.0);",
+                "}"));
+        writeText(CORE + "position_color.fsh", join(
+                "#version 330",
+                "uniform sampler2D Sampler0;",
+                "in vec4 vertexColor;",
+                "out vec4 fragColor;",
+                "void main() {",
+                "    fragColor = texture(Sampler0, vertexColor.xy) * vertexColor;",
+                "}"));
+        String custom = join(
+                "#version 330",
+                "uniform mat4 ModelViewMat;",
+                "uniform vec3 MyCustomColor;",
+                "out vec4 fragColor;",
+                "void main() {",
+                "    fragColor = vec4(MyCustomColor, 1.0) * ModelViewMat[0];",
+                "}") + "\n";
+        writeText("assets/mypack/shaders/core/custom.fsh", custom);
+
+        List<String> warnings = upgrade(93);
+
+        assertThat(exists(CORE + "position.fsh")).isFalse();
+        assertThat(warnings)
+                .anyMatch(warning -> warning.contains(CORE + "position.fsh"))
+                .anyMatch(warning -> warning.contains("non-opaque"));
+        assertThat(warnings).noneMatch(warning -> warning.contains("position_color.fsh"));
+        assertThat(warnings).noneMatch(warning -> warning.contains("assets/mypack/"));
+        assertThat(readText(CORE + "position_color.fsh")).contains("uniform sampler2D Sampler0;");
+        assertThat(readText("assets/mypack/shaders/core/custom.fsh")).isEqualTo(custom);
+    }
+
+    @Test
+    void format93RemovesStandardIncludeOverrideWithBareOwnUboMembersAndWarns() throws IOException {
+        writePack(92);
+        writeText(INCLUDE + "projection.glsl", "#version 330\nuniform mat4 ProjMat;\n");
+        writeText(INCLUDE + "dynamictransforms.glsl", "#version 330\nuniform mat4 ModelViewMat;\n");
+
+        List<String> warnings = upgrade(93);
+
+        assertThat(exists(INCLUDE + "projection.glsl")).isFalse();
+        assertThat(exists(INCLUDE + "dynamictransforms.glsl")).isFalse();
+        assertThat(warnings)
+                .anyMatch(warning -> warning.contains(INCLUDE + "projection.glsl"))
+                .anyMatch(warning -> warning.contains(INCLUDE + "dynamictransforms.glsl"));
+    }
+
+    @Test
+    void format93DoesNotDuplicateExistingUboIncludesAndPreservesCrlf() throws IOException {
+        writePack(92);
+        String block = join(
+                "#version 330",
+                "#include <minecraft:dynamictransforms.glsl>",
+                "uniform mat4 ModelViewMat;",
+                "uniform vec4 ColorModulator;",
+                "in vec3 Position;",
+                "out vec4 vertexColor;",
+                "void main() {",
+                "    gl_Position = ModelViewMat * vec4(Position, 1.0);",
+                "    vertexColor = ColorModulator;",
+                "}") + "\n";
+        writeText(CORE + "block.vsh", block.replace("\n", "\r\n"));
+
+        List<String> warnings = upgrade(93);
+
+        assertThat(warnings).isEmpty();
+        String migrated = readText(CORE + "block.vsh");
+        assertThat(migrated.split("minecraft:dynamictransforms.glsl", -1)).hasSize(2);
+        assertThat(migrated)
+                .doesNotContain("uniform mat4 ModelViewMat;")
+                .doesNotContain("uniform vec4 ColorModulator;");
+        assertThat(migrated.replace("\r\n", "")).doesNotContain("\n");
+    }
+
+    @Test
+    void format93RemovesStageThatNeedsBothChunkSectionAndDynamicTransforms() throws IOException {
+        writePack(92);
+        writeText(CORE + "terrain.fsh", join(
+                "#version 330",
+                "uniform sampler2D Sampler0;",
+                "uniform vec4 ColorModulator;",
+                "uniform float ChunkVisibility;",
+                "in vec2 texCoord0;",
+                "out vec4 fragColor;",
+                "void main() {",
+                "    fragColor = texture(Sampler0, texCoord0) * ColorModulator * ChunkVisibility;",
+                "}"));
+
+        List<String> warnings = upgrade(93);
+
+        assertThat(exists(CORE + "terrain.fsh")).isFalse();
+        assertThat(warnings).anyMatch(warning -> warning.contains(CORE + "terrain.fsh"));
     }
 
     // ------------------------------------------------------------------ 94.0
